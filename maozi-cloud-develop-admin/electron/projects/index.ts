@@ -7,32 +7,33 @@ import os from 'node:os'
 import path from 'node:path'
 import crypto from 'node:crypto'
 import {
-  activateProject,
-  clearBinding,
-  createProject,
-  deactivateProject,
-  getBinding,
-  isDbInitialized,
-  listProjects,
-  markDbInitialized,
-  parseConfigContent,
-  parseConfigFile,
-  removeProject,
-  saveBinding,
-  updateProject,
-  userDataStateFile
+    activateProject,
+    clearBinding,
+    createProject,
+    deactivateProject,
+    getBinding,
+    isDbInitialized,
+    listProjects,
+    markDbInitialized,
+    parseConfigContent,
+    parseConfigFile,
+    removeProject,
+    saveBinding,
+    updateProject,
+    userDataStateFile
 } from './store'
 import {listConfigs} from '../configs/store'
 import {selectPlatform} from '../platform'
 import type {EnvFile, EnvVarEntry, HostsEntry} from '../platform/types'
 import {getShellPath} from '../system/sysinfo'
 import type {
-  AppServiceEntry,
-  ComposeServiceStats,
-  EnvSettingGroup,
-  EnvSettingItem,
-  EnvSettingSection,
-  ProjectBinding
+    AppServiceEntry,
+    ComposeServiceStats,
+    EnvSettingGroup,
+    EnvSettingItem,
+    EnvSettingSection,
+    ProjectBinding,
+    TraceLogEntry
 } from './types'
 
 const exec = promisify(execFile)
@@ -1462,6 +1463,91 @@ function parseLogTs(line: string): number {
   if (!m) return 0
   const ms = m[7] ? parseInt(m[7], 10) : 0
   return new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6], ms).getTime()
+}
+
+/** 全链路日志抽取：单容器缓冲的命中日志总行数上限（超出淘汰更早的命中；行数而非条数设限，是因为带堆栈时单条可达数百行） */
+const TRACE_LOG_MAX_LINES = 20000
+/** 全链路日志抽取：单条日志最多保留的行数（超出只留前面的行，并在末尾标注省略行数） */
+const TRACE_LOG_ENTRY_MAX_LINES = 5000
+
+/**
+ * 全链路日志抽取 awk 程序（在服务容器内执行；只用 POSIX 语法，mawk / busybox awk / BSD awk 上输出一致）。
+ * 日志文件里一条日志占多行：首行带 [ 时间 ] [ Level ] [ TID ] …，其后是异常堆栈 / 多行消息，
+ * 而 TID 只出现在首行——直接 grep 关键字会丢掉堆栈。这里以「下一条日志首行」为界切分日志，任一行命中即保留整条。
+ * 日志首行特征：[ yyyy-MM-dd HH:mm:ss:SSS ]（与 parseLogTs 同源，见 logback-spring.xml 的 LOG_PATTERN）。
+ * 入参（-v）：kw 关键字（忽略大小写）；n 最多保留最近 n 条；cap 缓冲总行数上限；emax 单条日志最多保留行数
+ * 输出：每条命中日志输出为一行，日志内各行以 US(0x1F) 分隔；有淘汰时追加末行 RS(0x1E) + 淘汰条数
+ */
+const TRACE_LOG_AWK = String.raw`function flush(   i, e) {
+  if (hit) {
+    if (skipped > 0) ev[nev++] = "... [单条日志超过 " emax " 行，已省略后 " skipped " 行]"
+    e = head + cnt
+    fst[e] = hi
+    for (i = 0; i < nev; i++) buf[hi++] = ev[i]
+    lst[e] = hi
+    cnt++
+    while (cnt > 1 && (cnt > n || hi - lo > cap)) {
+      for (i = lo; i < lst[head]; i++) delete buf[i]
+      lo = lst[head]
+      delete fst[head]
+      delete lst[head]
+      head++
+      cnt--
+      dropped++
+    }
+  }
+  delete ev
+  nev = 0
+  hit = 0
+  skipped = 0
+}
+BEGIN {
+  kw = tolower(kw)
+  US = sprintf("%c", 31)
+  ORS = US
+  lo = 1
+  hi = 1
+  head = 0
+  cnt = 0
+  dropped = 0
+  nev = 0
+  hit = 0
+  skipped = 0
+}
+FNR == 1 { flush() }
+/^\[ [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] [0-9][0-9]:[0-9][0-9]:[0-9][0-9]/ { flush() }
+{
+  if (index(tolower($0), kw)) hit = 1
+  if (nev < emax) ev[nev++] = $0
+  else skipped++
+}
+END {
+  flush()
+  for (e = head; e < head + cnt; e++) {
+    for (i = fst[e]; i < lst[e] - 1; i++) print buf[i]
+    printf "%s\n", buf[i]
+  }
+  if (dropped > 0) printf "%c%d\n", 30, dropped
+}`
+
+/** 全链路日志抽取的容器内命令：awk 程序与关键字经 sh 位置参数（$1~$5）传入，不经 shell 转义；日志路径通配由容器内 sh 展开 */
+const TRACE_LOG_SH =
+  'exec awk -v kw="$1" -v n="$2" -v cap="$3" -v emax="$4" "$5" /application/*/logs/*.log 2>/dev/null'
+
+/** 解析 TRACE_LOG_AWK 的输出：每行一条命中日志（行内以 US 分隔原日志各行），RS 开头的末行是被淘汰的条数 */
+function parseTraceLogOutput(stdout: string, service: string): { entries: TraceLogEntry[]; dropped: number } {
+  const entries: TraceLogEntry[] = []
+  let dropped = 0
+  for (const row of stdout.split('\n')) {
+    if (!row) continue
+    if (row.charCodeAt(0) === 0x1e && /^\d+$/.test(row.slice(1))) {
+      dropped = parseInt(row.slice(1), 10)
+      continue
+    }
+    const lines = row.split('\x1f')
+    entries.push({ service, ts: parseLogTs(lines[0]), lines })
+  }
+  return { entries, dropped }
 }
 
 /** 探测容器内 LOG_FILE 环境变量：返回容器名与日志文件路径（容器未运行或未设变量时 logFile 为空串）。
@@ -3560,8 +3646,9 @@ ipcMain.handle('projects:appServicesStats', async (_e, preferCacheArg?: boolean)
   })
 
   /**
-   * 全链路日志查询：按链路 ID（trace ID）检索分布式变体所有运行容器的日志，
-   * 逐容器在容器内各服务 logs 目录的 *.log（/application/<服务名>/logs/）grep 匹配、仅取最近 N 行，返回每个服务命中的日志行
+   * 全链路日志查询：按链路 ID（trace ID）检索分布式变体所有运行容器的日志文件（/application/<服务名>/logs/*.log）。
+   * 一条日志的首行带 TID，异常堆栈 / 多行消息在后续行（不含 TID）：由 TRACE_LOG_AWK 按整条日志抽取，
+   * 任一行命中即返回整条（含堆栈）；每容器只取最近 tail 条命中，返回按首行时间跨服务排序
    */
   ipcMain.handle('projects:traceLogQuery', async (_e, traceId: string, tailArg?: number) => {
     try {
@@ -3574,7 +3661,6 @@ ipcMain.handle('projects:appServicesStats', async (_e, preferCacheArg?: boolean)
       await checkDockerCompose()
       const pathEnv = await getShellPath()
       const env = { ...process.env, PATH: pathEnv }
-      const lowerKw = kw.toLowerCase()
 
       // 一次性拉所有运行中容器
       const { stdout: psOut } = await exec('docker', ['ps', '--format', '{{.Names}}'], { timeout: 15_000, env })
@@ -3591,14 +3677,9 @@ ipcMain.handle('projects:appServicesStats', async (_e, preferCacheArg?: boolean)
         svcNames[interpolateTemplate(svc, interp)] = interpolateTemplate(container, interp)
       }
 
-      // 逐容器并行 grep 日志文件
-      /** 命中的日志行（ts 为行首时间戳，用于跨服务排序） */
-      interface HitLine {
-        service: string
-        ts: number
-        line: string
-      }
-      const allHits: HitLine[] = []
+      // 逐容器并行抽取命中日志（含异常堆栈）
+      const allHits: TraceLogEntry[] = []
+      let dropped = 0
       const jobs: Promise<void>[] = []
       for (const [svc, container] of Object.entries(svcNames)) {
         if (!runningSet.has(container)) continue
@@ -3607,13 +3688,25 @@ ipcMain.handle('projects:appServicesStats', async (_e, preferCacheArg?: boolean)
             try {
               const { stdout } = await exec(
                 'docker',
-                ['exec', container, 'sh', '-c', `grep -i '${kw}' /application/*/logs/*.log 2>/dev/null | tail -${tail}`],
+                [
+                  'exec',
+                  container,
+                  'sh',
+                  '-c',
+                  TRACE_LOG_SH,
+                  // sh -c 的 $0 与位置参数：$1 关键字、$2 条数上限、$3 行数上限、$4 单条行数上限、$5 awk 程序
+                  'sh',
+                  kw,
+                  String(tail),
+                  String(TRACE_LOG_MAX_LINES),
+                  String(TRACE_LOG_ENTRY_MAX_LINES),
+                  TRACE_LOG_AWK
+                ],
                 { timeout: 30_000, env, maxBuffer: 64 * 1024 * 1024 }
               )
-              for (const l of stdout.split(/\r?\n/)) {
-                if (!l.trim()) continue
-                allHits.push({ service: svc, ts: parseLogTs(l), line: l })
-              }
+              const parsed = parseTraceLogOutput(stdout, svc)
+              for (const entry of parsed.entries) allHits.push(entry)
+              dropped += parsed.dropped
             } catch {
               /* 单个容器查询失败不影响整体 */
             }
@@ -3624,21 +3717,24 @@ ipcMain.handle('projects:appServicesStats', async (_e, preferCacheArg?: boolean)
 
       // 按时间戳升序（无时间戳的排最后）
       allHits.sort((a, b) => a.ts - b.ts)
-      const results = allHits.map((h) => `[${h.service}] ${h.line}`)
 
-      if (results.length === 0) {
-        return { ok: true, data: { results: [], message: `未在任何运行中的微服务日志中找到包含「${kw}」的记录` } }
+      if (allHits.length === 0) {
+        return { ok: true, data: { entries: [], message: `未在任何运行中的微服务日志中找到包含「${kw}」的记录` } }
       }
       const svcCount = new Set(allHits.map((h) => h.service)).size
+      const lineCount = allHits.reduce((sum, h) => sum + h.lines.length, 0)
       return {
         ok: true,
         data: {
-          results,
-          message: `共 ${svcCount} 个服务命中 ${results.length} 行，已按时间排序（检索范围：最近 ${tail} 行/容器）`
+          entries: allHits,
+          message:
+            `共 ${svcCount} 个服务命中 ${allHits.length} 条日志（含异常堆栈共 ${lineCount} 行），已按时间排序` +
+            `（检索范围：每服务最近 ${tail} 条命中日志）` +
+            (dropped > 0 ? `；另有 ${dropped} 条更早的命中超出展示上限未展示` : '')
         }
       }
     } catch (err) {
-      return { ok: false, error: (err as Error).message, data: { results: [], message: '' } }
+      return { ok: false, error: (err as Error).message, data: { entries: [], message: '' } }
     }
   })
 

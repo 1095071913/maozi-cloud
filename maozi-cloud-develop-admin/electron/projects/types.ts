@@ -98,3 +98,13 @@ export interface ComposeServiceStats {
   /** CPU 配额（核数，如 2 = 2 核）；0 = 未设置限制 */
   cpusLimit: number
 }
+
+/** 全链路日志查询：单条命中日志（保持日志文件原样，含异常堆栈 / 多行消息等后续行） */
+export interface TraceLogEntry {
+  /** 服务名（compose 服务名，${VAR} 占位已插值） */
+  service: string
+  /** 日志首行时间戳（毫秒）；首行无时间戳时为 0，排序时排最后 */
+  ts: number
+  /** 日志各行：lines[0] 为首行（[ 时间 ] [ Level ] [ TID ] …），其余为异常堆栈 / 多行消息 */
+  lines: string[]
+}

@@ -110,7 +110,7 @@ contextBridge.exposeInMainWorld('api', {
       ipcRenderer.invoke('projects:appServiceAction', variant, file, service, action, sid),
     appServiceAll: (variant: string, action: string, sid?: string, opts?: { foreground?: boolean }) =>
       ipcRenderer.invoke('projects:appServiceAll', variant, action, sid, opts),
-    /** 全链路日志查询：按链路 ID 检索分布式变体所有运行容器的日志 */
+    /** 全链路日志查询：按链路 ID 检索分布式变体所有运行容器的日志（每条命中日志含异常堆栈） */
     traceLogQuery: (traceId: string, tail?: number) => ipcRenderer.invoke('projects:traceLogQuery', traceId, tail),
     /** 远程服务器（SSH）：密钥列表 / 连接测试 / 目录浏览 / 绑定 / git 检测 / 远程 clone */
     sshConfigs: () => ipcRenderer.invoke('projects:sshConfigs'),

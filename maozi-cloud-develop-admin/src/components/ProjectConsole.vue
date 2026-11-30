@@ -2517,6 +2517,9 @@
             <span class="pcd-log-dot" :class="{ running: !!logFollowSid }"></span>
             <span class="mono-text pc-log-cmd">{{ logCmdText }}</span>
             <span v-if="logFollowSid && !logFollowEnded" class="plg-live"><i></i>LIVE</span>
+            <button v-if="logStackCount > 0" class="ptq-act ptq-toggle-all" type="button" @click="toggleLogAllBody">
+              {{ logAllCollapsed ? '▸ 全部展开堆栈' : '▾ 全部收起堆栈' }}
+            </button>
             <span class="pcd-log-status">{{ logViewStatusText }}</span>
           </div>
 
@@ -2571,22 +2574,32 @@
               <span>{{ logError }}</span>
             </div>
             <template v-else>
-              <div
-                v-for="(m, i) in logLineModels"
-                :key="i"
-                class="plg-row"
-                :class="m.level ? `has-${m.level}` : ''"
-              >
-                <span class="plg-no">{{ i + 1 }}</span>
-                <span v-if="m.prefix" class="plg-prefix">{{ m.prefix }}</span>
-                <span class="plg-text" :class="m.level ? `lv-${m.level}` : ''">
-                  <template v-for="(seg, si) in m.segments" :key="si">
-                    <mark v-if="seg.hit" class="plg-hit">{{ seg.text }}</mark>
-                    <template v-else>{{ seg.text }}</template>
-                  </template>
-                </span>
-              </div>
-              <div v-if="logLineModels.length === 0 && !logLoading" class="plg-empty">
+              <!-- 每条日志：首行（等级着色）+ 可收起的异常堆栈 / 多行消息正文（默认收起） -->
+              <template v-for="(m, i) in logEntryModels" :key="i">
+                <div class="plg-row" :class="m.level ? `has-${m.level}` : ''">
+                  <span class="plg-no">{{ i + 1 }}</span>
+                  <span v-if="m.prefix" class="plg-prefix">{{ m.prefix }}</span>
+                  <span class="plg-text" :class="m.level ? `lv-${m.level}` : ''">
+                    <template v-for="(seg, si) in m.segments" :key="si">
+                      <mark v-if="seg.hit" class="plg-hit">{{ seg.text }}</mark>
+                      <template v-else>{{ seg.text }}</template>
+                    </template>
+                  </span>
+                  <div v-if="m.body.length" class="ptq-acts">
+                    <button
+                      class="ptq-act"
+                      :class="{ 'is-open': !m.collapsed }"
+                      type="button"
+                      :title="m.collapsed ? `展开异常堆栈（${m.body.length} 行）` : '收起异常堆栈'"
+                      @click="toggleLogBody(i)"
+                    >堆栈</button>
+                  </div>
+                </div>
+                <div v-if="m.body.length && !m.collapsed" class="ptq-stack">
+                  <div v-for="(l, li) in m.body" :key="li" class="ptq-l" :class="traceLineClass(l)">{{ l }}</div>
+                </div>
+              </template>
+              <div v-if="logEntryModels.length === 0 && !logLoading" class="plg-empty">
                 <svg v-if="logFilter.trim()" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="plg-empty-ico">
                   <circle cx="11" cy="11" r="7" />
                   <path d="m20 20-3.5-3.5" />
@@ -2596,7 +2609,7 @@
                   <polyline points="22 12 16 12 14 15 10 15 8 12 2 12" />
                   <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />
                 </svg>
-                <span>{{ logFilter.trim() ? '没有匹配关键字的日志行' : '暂无日志输出 · 服务启动后日志将在这里展示' }}</span>
+                <span>{{ logFilter.trim() ? '没有匹配关键字的日志条目' : '暂无日志输出 · 服务启动后日志将在这里展示' }}</span>
               </div>
               <div v-if="logLoading" class="plg-empty">
                 <span class="pc-env-spin"></span>
@@ -2609,7 +2622,7 @@
 
       <template #footer>
         <div class="pcd-footer plg-footer">
-          <span class="plg-foot-hint">等级自动着色 · 行号为当前过滤结果序号 · LIVE 跟踪自动滚动到底部</span>
+          <span class="plg-foot-hint">等级自动着色 · 条号为当前过滤结果序号 · 堆栈默认收起 · LIVE 跟踪自动滚动到底部</span>
           <button class="pcd-btn ghost" type="button" @click="onCloseLog">关闭</button>
         </div>
       </template>
@@ -3029,7 +3042,7 @@
       modal-class="pc-dlg ptq-dlg"
       :show-close="false"
       :close-on-click-modal="false"
-      @closed="traceResults = []; traceError = ''; traceSummary = ''"
+      @closed="traceEntries = []; traceError = ''; traceSummary = ''; traceCollapsed = {}"
     >
       <template #header>
         <div class="pcd-header ptq-header">
@@ -3045,7 +3058,7 @@
             </div>
             <div>
               <div class="pcd-title">全链路日志查询</div>
-              <div class="pcd-subtitle">输入链路 ID（trace ID），跨所有运行中的微服务检索日志</div>
+              <div class="pcd-subtitle">输入链路 ID（trace ID），跨所有运行中的微服务检索日志（含异常堆栈）</div>
             </div>
           </div>
           <button class="pcd-close" type="button" @click="traceVisible = false">✕</button>
@@ -3081,20 +3094,48 @@
         <!-- 结果 -->
         <template v-else>
           <div v-if="traceSummary" class="ptq-summary">{{ traceSummary }}</div>
-          <div v-if="traceResults.length" class="pcd-log-box">
+          <div v-if="traceModels.length" class="pcd-log-box">
             <div class="pcd-log-head">
               <span class="pcd-log-dot"></span>
               <span class="mono-text">全链路日志 · {{ traceId.trim() }}</span>
+              <button v-if="traceBodyCount > 0" class="ptq-act ptq-toggle-all" type="button" @click="toggleTraceAll">
+                {{ traceAllCollapsed ? '▸ 全部展开堆栈' : '▾ 全部收起堆栈' }}
+              </button>
               <span class="pcd-log-status">按时间排序</span>
             </div>
             <div class="pcd-log ptq-lines">
-              <div v-for="(l, i) in traceResults" :key="i" class="plg-row">
-                <span class="plg-no">{{ i + 1 }}</span>
-                <span class="plg-text">{{ l }}</span>
+              <!-- 每条命中日志：首行 + 其异常堆栈 / 多行消息（按日志文件原样） -->
+              <div v-for="(m, i) in traceModels" :key="i" class="ptq-entry">
+                <div class="plg-row ptq-head-row" :class="m.level ? `has-${m.level}` : ''">
+                  <span class="plg-no">{{ i + 1 }}</span>
+                  <span class="ptq-svc" :title="m.entry.service">{{ appSvcName(m.entry.service) }}</span>
+                  <span class="plg-text" :class="m.level ? `lv-${m.level}` : ''">
+                    <template v-for="(seg, si) in m.segments" :key="si">
+                      <mark v-if="seg.hit" class="plg-hit">{{ seg.text }}</mark>
+                      <template v-else>{{ seg.text }}</template>
+                    </template>
+                  </span>
+                  <!-- 操作按钮纵排：复制在上，堆栈开关在复制按钮下面；两字等宽，尺寸与复制按钮一致，
+                       行数与展开/收起状态放 title 提示，展开时按钮加 is-open 高亮指示 -->
+                  <div class="ptq-acts">
+                    <button class="ptq-act" type="button" title="复制这条日志（含异常堆栈）" @click="copyTraceEntry(m.entry)">复制</button>
+                    <button
+                      v-if="m.body.length"
+                      class="ptq-act"
+                      :class="{ 'is-open': !m.collapsed }"
+                      type="button"
+                      :title="m.collapsed ? `展开异常堆栈（${m.body.length} 行）` : '收起异常堆栈'"
+                      @click="toggleTraceBody(i)"
+                    >堆栈</button>
+                  </div>
+                </div>
+                <div v-if="m.body.length && !m.collapsed" class="ptq-stack">
+                  <div v-for="(l, li) in m.body" :key="li" class="ptq-l" :class="traceLineClass(l)">{{ l }}</div>
+                </div>
               </div>
             </div>
           </div>
-          <div v-if="!traceLoading && traceResults.length === 0 && traceSummary" class="plg-empty">
+          <div v-if="!traceLoading && traceModels.length === 0 && traceSummary" class="plg-empty">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="plg-empty-ico">
               <circle cx="11" cy="11" r="7" />
               <path d="m20 20-3.5-3.5" />
@@ -3107,7 +3148,7 @@
 
       <template #footer>
         <div class="pcd-footer">
-          <span v-if="traceResults.length > 0" class="ptq-foot-info mono-text">共 {{ traceResults.length }} 行 · 按时间排序</span>
+          <span v-if="traceModels.length > 0" class="ptq-foot-info mono-text">共 {{ traceModels.length }} 条 · {{ traceLineCount }} 行 · 按时间排序</span>
           <button class="pcd-btn ghost" type="button" @click="traceVisible = false">关闭</button>
         </div>
       </template>
@@ -3209,7 +3250,7 @@
 // 项目控制台：项目管理/创建绑定向导 + 基础服务与应用服务（单体/微服务）的启停、日志、资源与配置管理
 import { computed, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { api, type AppServiceEntry, type ComposeServiceStats, type ConfigEntry, type EnvFile, type EnvSettingGroup, type EnvSettingItem, type EnvSettingSection, type ProjectBinding, type ProjectEntry } from '../api'
+import { api, type AppServiceEntry, type ComposeServiceStats, type ConfigEntry, type EnvFile, type EnvSettingGroup, type EnvSettingItem, type EnvSettingSection, type ProjectBinding, type ProjectEntry, type TraceLogEntry } from '../api'
 
 // KeepAlive include 按组件名缓存，显式声明避免依赖文件名推断
 defineOptions({ name: 'ProjectConsole' })
@@ -3910,10 +3951,38 @@ const logBoxEl = ref<HTMLElement>()
 /** 缓冲上限：超出丢弃最旧行，避免长时间跟踪内存膨胀 */
 const LOG_MAX_LINES = 5000
 
-/** 关键字（大小写不敏感）过滤后的日志行 */
-const filteredLogLines = computed(() => {
+/** 日志首行特征：[ yyyy-MM-dd HH:mm:ss(:SSS) ]（与后端 TRACE_LOG_AWK / parseLogTs 同源，见 logback-spring.xml 的 LOG_PATTERN） */
+const LOG_HEAD_RE = /^\[ \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/
+
+/** 原始行分组出的日志条目：首行（带 [ 时间 ] [ Level ] …）+ 其异常堆栈 / 多行消息正文（行内保留 compose 容器前缀） */
+interface RawLogEntry {
+  lines: string[]
+}
+
+/** 行 → 条目分组：LOG_HEAD_RE 开头的行为首行，其后连续行归入该条正文；
+ *  不带首行特征的散行（基础服务 nginx/redis 等非 maozi 日志格式）各自独立成条、不合并，保持逐行展示 */
+const groupedLogEntries = computed<RawLogEntry[]>(() => {
+  const entries: RawLogEntry[] = []
+  let lastIsMaoziHead = false
+  for (const l of logLines.value) {
+    const { text } = parseLogLine(l)
+    if (LOG_HEAD_RE.test(text)) {
+      entries.push({ lines: [l] })
+      lastIsMaoziHead = true
+    } else if (lastIsMaoziHead) {
+      entries[entries.length - 1].lines.push(l)
+    } else {
+      entries.push({ lines: [l] })
+    }
+  }
+  return entries
+})
+
+/** 关键字（大小写不敏感）过滤后的日志条目：任一行命中即保留整条（含异常堆栈），避免堆栈与首行脱节 */
+const filteredLogEntries = computed(() => {
   const kw = logFilter.value.trim().toLowerCase()
-  return kw ? logLines.value.filter((l) => l.toLowerCase().includes(kw)) : logLines.value
+  if (!kw) return groupedLogEntries.value
+  return groupedLogEntries.value.filter((e) => e.lines.some((l) => l.toLowerCase().includes(kw)))
 })
 
 /** 日志行解析：拆出容器前缀（隐藏项目前缀）与等级，用于行号 / 着色 / 等级统计 */
@@ -3965,14 +4034,58 @@ function parseLogLine(l: string): LogLineModel {
   return { prefix, text, level: lm ? (LOG_LEVEL_MAP[lm[1]] ?? '') : '' }
 }
 
-/** 带关键字高亮分段的日志行模型 */
-const logLineModels = computed(() => {
+/** 带堆栈的日志条目展示模型：首行解析等级 + 关键字高亮；正文行（异常堆栈 / 多行消息）剥前缀后按行归类着色 */
+interface LogEntryModel {
+  prefix: string
+  text: string
+  level: LogLineModel['level']
+  segments: Array<{ text: string; hit: boolean }>
+  body: string[]
+  collapsed: boolean
+}
+
+/** 各条是否收起正文（序号 → false=展开，未写入/true=收起，默认收起；跟踪追加的新条目同样默认收起） */
+const logCollapsed = ref<Record<number, boolean>>({})
+
+const logEntryModels = computed<LogEntryModel[]>(() => {
   const kw = logFilter.value.trim()
-  return filteredLogLines.value.map((l) => {
-    const parsed = parseLogLine(l)
-    return { ...parsed, segments: highlightSegments(parsed.text, kw) }
+  return filteredLogEntries.value.map((e, i) => {
+    const head = parseLogLine(e.lines[0])
+    const body = e.lines.slice(1).map((l) => parseLogLine(l).text)
+    return {
+      prefix: head.prefix,
+      text: head.text,
+      level: head.level,
+      segments: highlightSegments(head.text, kw),
+      body,
+      collapsed: logCollapsed.value[i] !== false
+    }
   })
 })
+
+/** 带正文（异常堆栈 / 多行消息）的条目数（控制「全部展开/收起堆栈」按钮显隐） */
+const logStackCount = computed(() => logEntryModels.value.filter((m) => m.body.length > 0).length)
+
+/** 带正文的条目是否都已收起（无正文的不参与） */
+const logAllCollapsed = computed(() => logEntryModels.value.every((m) => m.body.length === 0 || m.collapsed))
+
+/** 展开 / 收起单条正文（未写入 = 默认收起：点击即展开） */
+function toggleLogBody(i: number): void {
+  logCollapsed.value[i] = logCollapsed.value[i] === false
+}
+
+/** 全部展开 / 全部收起正文 */
+function toggleLogAllBody(): void {
+  const collapse = !logAllCollapsed.value
+  logEntryModels.value.forEach((m, i) => {
+    if (m.body.length > 0) logCollapsed.value[i] = collapse
+  })
+}
+
+/** 过滤后条目的总行数（跟踪新行到达 / 过滤变化时触发滚动） */
+const filteredLogLineCount = computed(() =>
+  filteredLogEntries.value.reduce((sum, e) => sum + e.lines.length, 0)
+)
 
 /** 各等级行数（统计全部行，不受过滤影响） */
 const logLevelCounts = computed(() => {
@@ -4001,29 +4114,29 @@ const logHeaderIcon = computed(() => {
   return svcVisual(logService.value).icon || svcName(logService.value).charAt(0).toUpperCase()
 })
 
-/** 日志窗口状态文案（跟踪中 / 读取中 / 行数与匹配数） */
+/** 日志窗口状态文案（跟踪中 / 读取中 / 条数与匹配数） */
 const logViewStatusText = computed(() => {
   if (logFollowSid.value) {
     if (logFollowEnded.value) return '跟踪已结束'
     const kw = logFilter.value.trim()
     return kw
-      ? `匹配 ${filteredLogLines.value.length} / ${logLines.value.length} 行 · 跟踪中`
+      ? `匹配 ${filteredLogEntries.value.length} / ${groupedLogEntries.value.length} 条 · 跟踪中`
       : '实时跟踪中 · 自动滚动'
   }
   if (logLoading.value) return '读取中…'
-  const total = logLines.value.length
+  const total = groupedLogEntries.value.length
   if (!total) return '暂无日志'
-  const shown = filteredLogLines.value.length
-  return logFilter.value.trim() ? `匹配 ${shown} / ${total} 行` : `共 ${total} 行`
+  const shown = filteredLogEntries.value.length
+  return logFilter.value.trim() ? `匹配 ${shown} / ${total} 条` : `共 ${total} 条`
 })
 
 function scrollLogBottom(): void {
   void nextTick(() => logBoxEl.value?.scrollTo({ top: 10_000_000 }))
 }
 
-// 可见行数变化后滚动到底部
+// 可见行数变化后滚动到底部（跟踪时正文行追加到既有条目也会触发）
 watch(
-  () => filteredLogLines.value.length,
+  () => filteredLogLineCount.value,
   () => scrollLogBottom()
 )
 
@@ -4055,6 +4168,7 @@ async function fetchLogs(): Promise<void> {
   logLoading.value = true
   logError.value = ''
   logLines.value = []
+  logCollapsed.value = {}
   try {
     const r = await api.projects.composeLogs(logService.value, logTail.value, logCtx.value)
     if (r.ok) logLines.value = r.data ?? []
@@ -4077,6 +4191,7 @@ async function toggleLogFollow(): Promise<void> {
   logFollowEnded.value = false
   logError.value = ''
   logLines.value = []
+  logCollapsed.value = {}
   try {
     // 正常返回 = 跟踪结束（服务停止或输出流关闭）；用户主动停止在 finally 按 sid 匹配收尾
     const r = await api.projects.composeLogsFollow(logService.value, logTail.value, sid, logCtx.value)
@@ -4098,9 +4213,11 @@ function stopLogFollow(): void {
 }
 
 async function copyLogs(): Promise<void> {
-  if (filteredLogLines.value.length === 0) return
-  await api.util.copy(filteredLogLines.value.join('\n'))
-  ElMessage.success(`已复制 ${filteredLogLines.value.length} 行日志到剪贴板`)
+  const entries = filteredLogEntries.value
+  if (entries.length === 0) return
+  const lines = entries.flatMap((e) => e.lines)
+  await api.util.copy(lines.join('\n'))
+  ElMessage.success(`已复制 ${entries.length} 条日志（共 ${lines.length} 行）到剪贴板`)
 }
 
 /** 关闭日志窗口（同时停止跟踪）；before-close 同理 */
@@ -5550,16 +5667,79 @@ async function confirmSshClone(): Promise<void> {
   }
 }
 
-/** ===== 全链路日志查询：按链路 ID 检索所有运行中微服务容器的日志 ===== */
+/** ===== 全链路日志查询：按链路 ID 检索所有运行中微服务容器的日志（每条含异常堆栈） ===== */
 const traceVisible = ref(false)
 const traceId = ref('')
 const traceLoading = ref(false)
 const traceError = ref('')
-const traceResults = ref<string[]>([])
+const traceEntries = ref<TraceLogEntry[]>([])
 const traceSummary = ref('')
+/** 各条日志是否收起异常堆栈（序号 → true）；默认收起，点「堆栈」或「全部展开堆栈」查看 */
+const traceCollapsed = ref<Record<number, boolean>>({})
 
 function openTraceQuery(): void {
   traceVisible.value = true
+}
+
+/** 展示模型：首行识别等级并按关键字高亮，其余行（异常堆栈 / 多行消息）作为正文 */
+interface TraceEntryModel {
+  entry: TraceLogEntry
+  level: LogLineModel['level']
+  segments: Array<{ text: string; hit: boolean }>
+  body: string[]
+  collapsed: boolean
+}
+
+const traceModels = computed<TraceEntryModel[]>(() => {
+  const kw = traceId.value.trim()
+  return traceEntries.value.map((entry, i) => {
+    const [head, ...body] = entry.lines
+    const lm = (head ?? '').toUpperCase().match(LOG_LEVEL_RE)
+    return {
+      entry,
+      level: lm ? (LOG_LEVEL_MAP[lm[1]] ?? '') : '',
+      segments: highlightSegments(head ?? '', kw),
+      body,
+      collapsed: traceCollapsed.value[i] === true
+    }
+  })
+})
+
+/** 带异常堆栈 / 多行正文的日志条数、日志总行数 */
+const traceBodyCount = computed(() => traceModels.value.filter((m) => m.body.length > 0).length)
+const traceLineCount = computed(() => traceModels.value.reduce((sum, m) => sum + m.entry.lines.length, 0))
+/** 带正文的日志是否都已收起（无正文的日志不参与） */
+const traceAllCollapsed = computed(() => traceModels.value.every((m) => m.body.length === 0 || m.collapsed))
+
+function toggleTraceBody(i: number): void {
+  traceCollapsed.value[i] = !traceCollapsed.value[i]
+}
+
+/** 全部展开 / 全部收起堆栈 */
+function toggleTraceAll(): void {
+  const collapse = !traceAllCollapsed.value
+  for (let i = 0; i < traceModels.value.length; i++) traceCollapsed.value[i] = collapse
+}
+
+/** 复制单条日志（首行 + 异常堆栈）到剪贴板 */
+async function copyTraceEntry(e: TraceLogEntry): Promise<void> {
+  await api.util.copy(e.lines.join('\n'))
+  ElMessage.success(`已复制 ${e.lines.length} 行日志到剪贴板`)
+}
+
+/** 项目自身代码的包前缀：堆栈中属于它的帧高亮，便于在一长串框架帧里定位业务代码 */
+const TRACE_OWN_PKG = 'com.maozi.'
+
+/** 异常堆栈 / 多行消息正文的行归类（着色）：cause = Caused by / Suppressed 根因行；ex = 异常首行；
+ *  frame = 堆栈帧（own = 项目自身代码）；more = 省略帧提示；note = 单条日志超长被截断的标注；空串 = 普通文本 */
+function traceLineClass(l: string): string {
+  if (/^[ \t]*(Caused by|Suppressed):/.test(l)) return 'is-cause'
+  // 堆栈帧必带缩进（\tat …）；零缩进的「at …」是多行消息里的普通行
+  if (/^[ \t]+at /.test(l)) return l.includes(TRACE_OWN_PKG) ? 'is-frame is-own' : 'is-frame'
+  if (/^[ \t]*\.\.\. \d+ (common frames omitted|more)$/.test(l)) return 'is-more'
+  if (/^\.\.\. \[单条日志超过 \d+ 行，已省略后 \d+ 行\]$/.test(l)) return 'is-note'
+  if (/^[\w$.]+(Exception|Error|Throwable)(:|$)/.test(l)) return 'is-ex'
+  return ''
 }
 
 /** 按链路 ID 查询全链路日志 */
@@ -5571,12 +5751,18 @@ async function runTraceQuery(): Promise<void> {
   }
   traceLoading.value = true
   traceError.value = ''
-  traceResults.value = []
+  traceEntries.value = []
+  traceCollapsed.value = {}
+  traceSummary.value = ''
   try {
     const r = await api.projects.traceLogQuery(kw)
     if (r.ok && r.data) {
-      traceResults.value = r.data.results
+      traceEntries.value = r.data.entries
       traceSummary.value = r.data.message
+      // 结果默认全部收起堆栈（traceCollapsed[i] === true），逐条点「堆栈」或「全部展开堆栈」查看
+      const collapsed: Record<number, boolean> = {}
+      r.data.entries.forEach((_, i) => (collapsed[i] = true))
+      traceCollapsed.value = collapsed
     } else {
       traceError.value = r.error ?? '查询失败'
     }
@@ -11791,14 +11977,137 @@ onMounted(loadState)
   margin-bottom: 10px;
 }
 
+/* 结果区：每条日志 = 首行 + 异常堆栈；带堆栈时放宽高度，同时给弹窗其余部分留出视口空间 */
 .ptq-lines {
   height: auto;
-  max-height: 240px;
+  max-height: clamp(240px, calc(100vh - 430px), 62vh);
   padding-top: 8px;
   /* 与日志弹窗同款深色控制台 */
   background: #0b1220;
   border: 1px solid #1e293b;
   border-radius: 10px;
+}
+
+/* 命中很多条时跳过屏外日志的渲染（高度按上次渲染尺寸记忆） */
+.ptq-entry {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 34px;
+}
+
+/* 首行：服务标签 + 原始日志首行 + 操作按钮 */
+.ptq-head-row {
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+
+/* 固定宽度 + 居中：跨服务（oauth / gateway …）名长不同时正文起始列仍对齐，超长名截断省略（title 提示全名） */
+.ptq-svc {
+  flex-shrink: 0;
+  width: 72px;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0 7px;
+  box-sizing: border-box;
+  border-radius: 5px;
+  background: rgba(45, 212, 191, 0.12);
+  color: #5eead4;
+  font-size: 10.5px;
+  line-height: 18px;
+}
+
+/* 首行右侧操作按钮组：纵排（复制在上、展开/收起堆栈在下面），贴右对齐；
+   行内基线对齐会使按钮组贴到行顶，这里整体在行内垂直居中 */
+.ptq-acts {
+  flex-shrink: 0;
+  align-self: center;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+/* 深色控制台内的小操作按钮（展开/收起堆栈、复制、全部展开/收起） */
+.ptq-act {
+  flex-shrink: 0;
+  align-self: center;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid #26364d;
+  border-radius: 6px;
+  background: rgba(148, 163, 184, 0.06);
+  color: #8ea2bd;
+  font-size: 11px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+/* 纵排组内的按钮取消行内垂直居中（align-self 会覆盖组的右对齐），改为贴右 */
+.ptq-acts .ptq-act {
+  align-self: flex-end;
+}
+
+/* 堆栈已展开时的开关按钮：与悬停同款高亮指示展开状态（尺寸不变，仍与复制按钮一致） */
+.ptq-acts .ptq-act.is-open {
+  color: #7dd3fc;
+  border-color: #3b82f6;
+  background: rgba(59, 130, 246, 0.16);
+}
+
+.ptq-act:hover {
+  color: #e2e8f0;
+  border-color: #3b82f6;
+  background: rgba(59, 130, 246, 0.16);
+}
+
+/* 异常堆栈 / 多行消息正文：缩进到首行文本下方，左侧竖线标明归属上一行日志 */
+.ptq-stack {
+  margin: 0 12px 8px 44px;
+  padding: 4px 8px;
+  border-left: 2px solid #1e3a5f;
+  border-radius: 0 6px 6px 0;
+  background: rgba(148, 163, 184, 0.04);
+  font-size: 11px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.ptq-l {
+  color: #9fb1c9;
+}
+
+.ptq-l.is-frame {
+  color: #6f829c;
+}
+
+/* 项目自身代码的堆栈帧 */
+.ptq-l.is-frame.is-own {
+  color: #7dd3fc;
+  font-weight: 600;
+}
+
+/* 异常首行 */
+.ptq-l.is-ex {
+  color: #e2e8f0;
+  font-weight: 600;
+}
+
+/* Caused by / Suppressed：真正的根因 */
+.ptq-l.is-cause {
+  color: #fcd34d;
+  font-weight: 700;
+}
+
+.ptq-l.is-more {
+  color: #55688a;
+  font-style: italic;
+}
+
+.ptq-l.is-note {
+  color: #fcd34d;
 }
 
 /* 底部信息 */

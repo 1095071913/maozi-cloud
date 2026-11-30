@@ -2,35 +2,36 @@
  * 渲染进程对 preload 暴露能力的类型化封装
  */
 import type {
-  EnvFile,
-  EnvSaveParams,
-  EnvVarEntry,
-  HostsEntry,
-  LaunchctlParams,
-  PlatformResult
+    EnvFile,
+    EnvSaveParams,
+    EnvVarEntry,
+    HostsEntry,
+    LaunchctlParams,
+    PlatformResult
 } from '../electron/platform/types'
 import type {
-  DevToolInfo,
-  GpuInfo,
-  JdkDownloadProgress,
-  JdkEntry,
-  NetInterface,
-  ProxyInfo,
-  PublicIPInfo,
-  SysDynamicInfo,
-  SysStaticInfo
+    DevToolInfo,
+    GpuInfo,
+    JdkDownloadProgress,
+    JdkEntry,
+    NetInterface,
+    ProxyInfo,
+    PublicIPInfo,
+    SysDynamicInfo,
+    SysStaticInfo
 } from '../electron/system/sysinfo'
 import type {Bookmark, PageMeta} from '../electron/bookmarks/types'
 import type {AuthType, ConfigEntry, ConfigType, ToolAvailability} from '../electron/configs/types'
 import type {RenameOptions, RenameProgress, RenameRule, RenameStats} from '../electron/rename/types'
 import type {
-  AppServiceEntry,
-  ComposeServiceStats,
-  EnvSettingGroup,
-  EnvSettingItem,
-  EnvSettingSection,
-  ProjectBinding,
-  ProjectEntry
+    AppServiceEntry,
+    ComposeServiceStats,
+    EnvSettingGroup,
+    EnvSettingItem,
+    EnvSettingSection,
+    ProjectBinding,
+    ProjectEntry,
+    TraceLogEntry
 } from '../electron/projects/types'
 
 export type { EnvFile, EnvVarEntry, EnvSaveParams, LaunchctlParams, HostsEntry, PlatformResult }
@@ -49,6 +50,7 @@ export type {
   EnvSettingSection,
   ComposeServiceStats,
   AppServiceEntry,
+  TraceLogEntry,
   RenameRule,
   RenameOptions,
   RenameStats,
@@ -173,11 +175,11 @@ export interface ElectronApi {
     ) => Promise<PlatformResult>
     /** 应用服务全量启动/关闭（start 前自动互斥关闭另一变体） */
     appServiceAll: (variant: string, action: string, sid?: string, opts?: { foreground?: boolean }) => Promise<PlatformResult>
-    /** 全链路日志查询：按链路 ID 检索所有运行中微服务容器的日志行 */
+    /** 全链路日志查询：按链路 ID 检索所有运行中微服务容器的日志，每条命中日志含异常堆栈 / 多行消息 */
     traceLogQuery: (
       traceId: string,
       tail?: number
-    ) => Promise<IpcResult<{ results: string[]; message: string }>>
+    ) => Promise<IpcResult<{ entries: TraceLogEntry[]; message: string }>>
     /** 远程服务器（SSH）：可用 Linux 密钥列表 */
     sshConfigs: () => Promise<IpcResult<Array<{ id: string; name: string; address: string }>>>
     /** SSH 连接测试 */

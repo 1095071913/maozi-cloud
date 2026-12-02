@@ -91,7 +91,9 @@ public class MachineRegistryController {
         }
         String sentinelVersion = StringUtil.isBlank(v) ? "unknown" : v;
 
-        version = version == null ? System.currentTimeMillis() : version;
+        // 缓存本次心跳接收时间戳，缺省版本号与最近心跳时间共用，避免同一方法内重复调用
+        long currentTime = System.currentTimeMillis();
+        version = version == null ? currentTime : version;
         try {
             MachineInfo machineInfo = new MachineInfo();
             machineInfo.setApp(app);
@@ -100,7 +102,7 @@ public class MachineRegistryController {
             machineInfo.setIp(ip);
             machineInfo.setPort(port);
             machineInfo.setHeartbeatVersion(version);
-            machineInfo.setLastHeartbeat(System.currentTimeMillis());
+            machineInfo.setLastHeartbeat(currentTime);
             machineInfo.setVersion(sentinelVersion);
             appManagement.addMachine(machineInfo);
             return Result.ofSuccessMsg(Result.DEFAULT_SUCCESS_MSG);

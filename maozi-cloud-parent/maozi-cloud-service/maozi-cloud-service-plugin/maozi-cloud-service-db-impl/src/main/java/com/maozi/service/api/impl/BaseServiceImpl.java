@@ -321,6 +321,8 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
     public String[] getColumns(Class<?> clazz, Boolean isJoin) {
 
         List<String> columns = CollectionUtil.newArrayList(COLUMN_LIST_INIT_CAPACITY);
+        // 是否关联查询在遍历全部父类与字段期间保持不变，提前计算避免循环内重复判断
+        boolean joinQuery = Boolean.TRUE.equals(isJoin);
 
         for (; Objects.nonNull(clazz) && !clazz.isAssignableFrom(Object.class); clazz = clazz.getSuperclass()) {
 
@@ -338,7 +340,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
 
                     // 无注解：字段名转下划线，关联模式下追加默认表别名前缀
                     String columnName = StrUtil.toUnderlineCase(fieldName);
-                    columns.add(Boolean.TRUE.equals(isJoin)
+                    columns.add(joinQuery
                             ? String.join(SymbolConstant.DOT, QueryEnvironmentContext.defaultOrderKey, columnName)
                             : columnName);
 
@@ -363,7 +365,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
 
                         String columnName = hasAnnotationField ? annotationField : StrUtil.toUnderlineCase(fieldName);
 
-                        if (Boolean.TRUE.equals(isJoin)) {
+                        if (joinQuery) {
                             columnName = String.join(SymbolConstant.DOT, tableName, columnName);
                         }
 
@@ -1695,9 +1697,15 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
     private void setBatchListRelationField(List<?> responses, Field field, Object service,
             String relationFieldName) {
 
-        Set<Long> relationIds = CollectionUtil.newHashSet(responses.size());
+        int responseSize = responses.size();
+        // 按响应顺序缓存每条记录的 ID，回填阶段直接复用，避免两次遍历重复反射调用 getId()
+        Long[] responseIds = new Long[responseSize];
+        Set<Long> relationIds = CollectionUtil.newHashSet(responseSize);
+        int index = 0;
         for (Object response : responses) {
-            relationIds.add(ReflectUtil.invokeFunGetId(response));
+            Long id = ReflectUtil.invokeFunGetId(response);
+            responseIds[index++] = id;
+            relationIds.add(id);
         }
 
         if (CollectionUtil.isEmpty(relationIds)) {
@@ -1709,11 +1717,14 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
                 relationFieldName, getColumns(field.getType()));
         Map<Long, List<?>> resultData = rpcResult.getResultNotNullDataThrowError(getResourceName());
 
+        // 缓存目标字段名，避免在回填循环内重复调用 field.getName()
+        String fieldName = field.getName();
+        index = 0;
         for (Object response : responses) {
-            Long id = ReflectUtil.invokeFunGetId(response);
+            Long id = responseIds[index++];
             List<?> list = resultData.get(id);
             if (CollectionUtil.isNotEmpty(list)) {
-                ReflectUtil.invokeSet(response, field.getName(), list);
+                ReflectUtil.invokeSet(response, fieldName, list);
             }
         }
 

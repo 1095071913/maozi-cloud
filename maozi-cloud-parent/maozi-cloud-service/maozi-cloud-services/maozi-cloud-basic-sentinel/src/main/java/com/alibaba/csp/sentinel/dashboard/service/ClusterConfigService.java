@@ -103,7 +103,12 @@ public class ClusterConfigService {
      */
     public CompletableFuture<Void> modifyClusterServerConfig(ClusterServerModifyRequest request) {
         // 请求或端口缺失时后续取值/拆箱会抛 NPE，统一按非法参数处理
-        if (request == null || request.getPort() == null) {
+        if (request == null) {
+            throw new IllegalArgumentException("Invalid request");
+        }
+        // 缓存端口值，避免判空校验与后续下发配置时重复调用 getter
+        Integer requestPort = request.getPort();
+        if (requestPort == null) {
             throw new IllegalArgumentException("Invalid request");
         }
         ServerTransportConfig transportConfig = request.getTransportConfig();
@@ -120,7 +125,7 @@ public class ClusterConfigService {
         }
         String app = request.getApp();
         String ip = request.getIp();
-        int port = request.getPort();
+        int port = requestPort;
         return sentinelApiClient.modifyClusterServerNamespaceSet(app, ip, port, namespaceSet)
                 .thenCompose(v -> sentinelApiClient.modifyClusterServerTransportConfig(app, ip, port, transportConfig))
                 .thenCompose(v -> sentinelApiClient.modifyClusterServerFlowConfig(app, ip, port, flowConfig))
@@ -207,25 +212,25 @@ public class ClusterConfigService {
      */
     public CompletableFuture<ClusterUniversalStateVO> getClusterUniversalState(String app, String ip, int port) {
         return sentinelApiClient.fetchClusterMode(ip, port)
-                .thenApply(e -> new ClusterUniversalStateVO().setStateInfo(e))
-                .thenCompose(vo -> {
+                .thenCompose(stateInfo -> {
+                    ClusterUniversalStateVO vo = new ClusterUniversalStateVO().setStateInfo(stateInfo);
                     // 机器未返回模式信息（如客户端版本不支持）时无客户端/服务端信息可补充，直接返回
-                    if (vo.getStateInfo() == null) {
+                    if (stateInfo == null) {
                         return CompletableFuture.completedFuture(vo);
                     }
-                    if (Boolean.TRUE.equals(vo.getStateInfo().getClientAvailable())) {
-                        return sentinelApiClient.fetchClusterClientInfoAndConfig(ip, port)
-                                .thenApply(cc -> vo.setClient(new ClusterClientStateVO().setClientConfig(cc)));
-                    } else {
-                        return CompletableFuture.completedFuture(vo);
-                    }
-                }).thenCompose(vo -> {
-                    if (Boolean.TRUE.equals(vo.getStateInfo().getServerAvailable())) {
-                        return sentinelApiClient.fetchClusterServerBasicInfo(ip, port)
-                                .thenApply(vo::setServer);
-                    } else {
-                        return CompletableFuture.completedFuture(vo);
-                    }
+                    // 直接复用已拉取的 stateInfo，避免后续步骤重复调用 vo.getStateInfo()
+                    CompletableFuture<ClusterUniversalStateVO> clientFuture =
+                            Boolean.TRUE.equals(stateInfo.getClientAvailable())
+                                    ? sentinelApiClient.fetchClusterClientInfoAndConfig(ip, port)
+                                            .thenApply(cc -> vo.setClient(new ClusterClientStateVO().setClientConfig(cc)))
+                                    : CompletableFuture.completedFuture(vo);
+                    return clientFuture.thenCompose(updatedVo -> {
+                        if (Boolean.TRUE.equals(stateInfo.getServerAvailable())) {
+                            return sentinelApiClient.fetchClusterServerBasicInfo(ip, port)
+                                    .thenApply(updatedVo::setServer);
+                        }
+                        return CompletableFuture.completedFuture(updatedVo);
+                    });
                 });
     }
 

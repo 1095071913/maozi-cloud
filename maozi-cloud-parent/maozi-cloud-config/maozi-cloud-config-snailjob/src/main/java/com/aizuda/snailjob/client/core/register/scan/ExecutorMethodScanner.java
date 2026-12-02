@@ -75,6 +75,9 @@ public class ExecutorMethodScanner implements Scanner, ApplicationContextAware {
         List<RetryerInfo> retryerInfoList = CollectionUtil.newArrayList();
         String[] beanDefinitionNames = applicationContext.getBeanNamesForType(Object.class, false, true);
 
+        // 缓存统一重试处理器类名，避免在遍历全部 Spring Bean 时重复获取
+        String retryExecutorTaskClassName = RetryExecutorTask.class.getName();
+
         for (String beanDefinitionName : beanDefinitionNames) {
             Object bean = applicationContext.getBean(beanDefinitionName);
             ExecutorMethodRegister annotation = bean.getClass().getAnnotation(ExecutorMethodRegister.class);
@@ -83,7 +86,7 @@ public class ExecutorMethodScanner implements Scanner, ApplicationContextAware {
                 Optional.ofNullable(retryerInfo).ifPresent(newRetryerInfo -> {
 
                     // 扫描到自定义统一重试处理器时，为所有 @RetryTask 方法绑定该处理器
-                    if (RetryExecutorTask.class.getName().equals(newRetryerInfo.getExecutorClassName())) {
+                    if (retryExecutorTaskClassName.equals(newRetryerInfo.getExecutorClassName())) {
 
                         for (String retryBeanDefinitionName : beanDefinitionNames) {
                             Object beanObj = applicationContext.getBean(retryBeanDefinitionName);
@@ -184,10 +187,13 @@ public class ExecutorMethodScanner implements Scanner, ApplicationContextAware {
             TimeUnit unit = retryable.unit();
             boolean forceReport = retryable.forceReport();
 
+            // 复用不可变空列表用于构造 include/exclude 集合，避免同一方法内重复调用
+            List<Class<? extends Throwable>> emptyExceptions = Collections.emptyList();
+
             return new RetryerInfo(retryable.scene(),
                     executorClassName,
-                    new HashSet<>(Collections.emptyList()),
-                    new HashSet<>(Collections.emptyList()),
+                    new HashSet<>(emptyExceptions),
+                    new HashSet<>(emptyExceptions),
                     executor,
                     executorMethodName,
                     RetryType.ONLY_REMOTE,

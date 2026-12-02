@@ -270,11 +270,14 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
 
         List<D> responseItems = CglibUtil.copyList(domains, () -> ReflectUtil.newInstance(resultClass));
 
-        // 按关联字段值分组；关联字段为 null 的记录无法归入任何分组，跳过（groupingBy 不允许 null 键）
-        Map<Long, List<D>> relationIdToItems = responseItems.stream()
-                .filter(resultData -> Objects.nonNull(ReflectUtil.invokeGet(resultData, relationField)))
-                .collect(Collectors.groupingBy(
-                        resultData -> ReflectUtil.invokeGet(resultData, relationField), Collectors.toList()));
+        // 按关联字段值分组；提前取出关联字段值复用，避免先判空再分组导致同一元素重复反射取值（跳过 null 键）
+        Map<Long, List<D>> relationIdToItems = CollectionUtil.newHashMap(ids.size());
+        for (D resultData : responseItems) {
+            Long relationId = ReflectUtil.invokeGet(resultData, relationField);
+            if (Objects.nonNull(relationId)) {
+                relationIdToItems.computeIfAbsent(relationId, key -> CollectionUtil.newArrayList()).add(resultData);
+            }
+        }
 
         return ResultUtil.success(relationIdToItems);
 

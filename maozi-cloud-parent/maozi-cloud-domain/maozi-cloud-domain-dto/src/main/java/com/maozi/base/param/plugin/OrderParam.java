@@ -115,7 +115,8 @@ public interface OrderParam {
 
             List<String> orderDescFields = CollectionUtil.newArrayList(orderMainFieldsSize);
 
-            // 表别名仅取决于当前主表，内层循环外转换一次
+            // 表别名及其判空结果仅取决于当前主表，内层循环外计算一次
+            boolean keyEmpty = StringUtils.isEmpty(key);
             String underlineCase = StrUtil.toUnderlineCase(key);
 
             for (Map.Entry<String, Boolean> orderMainFieldEntry : orderMainFields.entrySet()) {
@@ -130,7 +131,7 @@ public interface OrderParam {
 
                     // 表别名非空时拼接为 "表别名.下划线字段名"；
                     // 为空时仅取表别名的下划线形式（结果不含字段名）
-                    String field = StringUtils.isEmpty(key)
+                    String field = keyEmpty
                             ? underlineCase
                             : String.join(SymbolConstant.DOT, underlineCase, StrUtil.toUnderlineCase(orderMainField));
 

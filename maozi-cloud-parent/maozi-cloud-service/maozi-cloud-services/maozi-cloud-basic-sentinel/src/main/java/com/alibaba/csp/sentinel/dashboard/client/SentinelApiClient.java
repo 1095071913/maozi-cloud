@@ -1034,14 +1034,19 @@ public class SentinelApiClient {
      */
     public CompletableFuture<Void> modifyClusterServerTransportConfig(String app, String ip, int port,
             ServerTransportConfig config) {
-        if (StringUtil.isBlank(ip) || port <= 0 || config == null || config.getPort() == null
-                || config.getIdleSeconds() == null) {
+        if (StringUtil.isBlank(ip) || port <= 0 || config == null) {
+            return AsyncUtils.newFailedFuture(new IllegalArgumentException("Invalid parameter"));
+        }
+        // 缓存服务端通信端口与空闲超时秒数，避免判空校验与组装参数时重复调用 getter
+        Integer configPort = config.getPort();
+        Integer idleSeconds = config.getIdleSeconds();
+        if (configPort == null || idleSeconds == null) {
             return AsyncUtils.newFailedFuture(new IllegalArgumentException("Invalid parameter"));
         }
         try {
             Map<String, String> params = new HashMap<>(2);
-            params.put(PARAM_PORT, config.getPort().toString());
-            params.put(PARAM_IDLE_SECONDS, config.getIdleSeconds().toString());
+            params.put(PARAM_PORT, configPort.toString());
+            params.put(PARAM_IDLE_SECONDS, idleSeconds.toString());
             return executeCommand(app, ip, port, MODIFY_CLUSTER_SERVER_TRANSPORT_CONFIG_PATH, params, false)
                     .thenCompose(e -> {
                         if (CommandConstants.MSG_SUCCESS.equals(e)) {

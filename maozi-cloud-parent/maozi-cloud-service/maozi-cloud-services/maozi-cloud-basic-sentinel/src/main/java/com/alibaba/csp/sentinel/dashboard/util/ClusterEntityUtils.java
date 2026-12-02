@@ -23,6 +23,7 @@ import com.alibaba.csp.sentinel.dashboard.domain.cluster.state.AppClusterClientS
 import com.alibaba.csp.sentinel.dashboard.domain.cluster.state.AppClusterServerStateWrapVO;
 import com.alibaba.csp.sentinel.dashboard.domain.cluster.state.ClusterClientStateVO;
 import com.alibaba.csp.sentinel.dashboard.domain.cluster.state.ClusterServerStateVO;
+import com.alibaba.csp.sentinel.dashboard.domain.cluster.state.ClusterStateSimpleEntity;
 import com.alibaba.csp.sentinel.dashboard.domain.cluster.state.ClusterUniversalStatePairVO;
 import com.alibaba.csp.sentinel.dashboard.domain.cluster.state.ClusterUniversalStateVO;
 import com.alibaba.csp.sentinel.util.StringUtil;
@@ -60,77 +61,79 @@ public final class ClusterEntityUtils {
         if (list == null || list.isEmpty()) {
             return new ArrayList<>();
         }
-        Map<String, AppClusterServerStateWrapVO> map = new HashMap<>(list.size());
-        Set<String> tokenServerSet = new HashSet<>(list.size());
+        // 缓存列表容量，避免多处集合初始化重复调用 size()
+        int listSize = list.size();
+        Map<String, AppClusterServerStateWrapVO> map = new HashMap<>(listSize);
+        Set<String> tokenServerSet = new HashSet<>(listSize);
+        // 首轮遍历顺带收集客户端状态，避免第二轮重复遍历并重复调用 state/stateInfo/mode getter
+        List<ClusterUniversalStateVO> clientStates = new ArrayList<>();
         // 处理属于本应用的 Token 服务端
         for (ClusterUniversalStatePairVO stateVO : list) {
             ClusterUniversalStateVO state = stateVO.getState();
-
-            // 机器未返回模式信息（如客户端版本不支持）时无法判断模式，跳过
-            if (state == null || state.getStateInfo() == null) {
+            if (state == null) {
                 continue;
             }
 
-            Integer mode = state.getStateInfo().getMode();
+            // 机器未返回模式信息（如客户端版本不支持）时无法判断模式，跳过
+            ClusterStateSimpleEntity stateInfo = state.getStateInfo();
+            if (stateInfo == null) {
+                continue;
+            }
+
+            Integer mode = stateInfo.getMode();
 
             if (Objects.equals(mode, ClusterStateManager.CLUSTER_SERVER)) {
                 String ip = stateVO.getIp();
                 String serverId = ip + MachineUtils.MACHINE_ID_SEPARATOR + stateVO.getCommandPort();
                 ClusterServerStateVO serverStateVO = state.getServer();
                 Integer serverStatePort = serverStateVO.getPort();
-                map.computeIfAbsent(serverId, v -> new AppClusterServerStateWrapVO()
-                        .setId(serverId)
-                        .setIp(ip)
-                        .setPort(serverStatePort)
-                        .setState(serverStateVO)
-                        .setBelongToApp(true)
-                        .setConnectedCount(serverStateVO.getConnection() == null ? 0
-                                : serverStateVO.getConnection().stream()
-                                .mapToInt(ConnectionGroupVO::getConnectedCount)
-                                .sum()
-                        )
-                );
+                map.computeIfAbsent(serverId, v -> {
+                    // 缓存连接分组列表，避免判空与求连接总数时重复调用 getter
+                    List<ConnectionGroupVO> connections = serverStateVO.getConnection();
+                    int connectedCount = connections == null ? 0
+                            : connections.stream()
+                            .mapToInt(ConnectionGroupVO::getConnectedCount)
+                            .sum();
+                    return new AppClusterServerStateWrapVO()
+                            .setId(serverId)
+                            .setIp(ip)
+                            .setPort(serverStatePort)
+                            .setState(serverStateVO)
+                            .setBelongToApp(true)
+                            .setConnectedCount(connectedCount);
+                });
                 tokenServerSet.add(ip + ADDRESS_SEPARATOR + serverStatePort);
+            } else if (Objects.equals(mode, ClusterStateManager.CLUSTER_CLIENT)) {
+                clientStates.add(state);
             }
         }
         // 处理来自其他应用的 Token 服务端
-        for (ClusterUniversalStatePairVO stateVO : list) {
-            ClusterUniversalStateVO state = stateVO.getState();
-
-            // 机器未返回模式信息（如客户端版本不支持）时无法判断模式，跳过
-            if (state == null || state.getStateInfo() == null) {
+        for (ClusterUniversalStateVO state : clientStates) {
+            ClusterClientStateVO clientState = state.getClient();
+            if (clientState == null) {
                 continue;
             }
-
-            Integer mode = state.getStateInfo().getMode();
-
-            if (Objects.equals(mode, ClusterStateManager.CLUSTER_CLIENT)) {
-                ClusterClientStateVO clientState = state.getClient();
-                if (clientState == null) {
-                    continue;
-                }
-                ClusterClientInfoVO clientConfig = clientState.getClientConfig();
-                if (clientConfig == null) {
-                    continue;
-                }
-                String serverIp = clientConfig.getServerHost();
-                Integer serverPort = clientConfig.getServerPort();
-                // 外部 Token 服务端地址缺失或非法时跳过
-                if (StringUtil.isBlank(serverIp) || serverPort == null || serverPort <= 0) {
-                    continue;
-                }
-                if (tokenServerSet.contains(serverIp + ADDRESS_SEPARATOR + serverPort)) {
-                    continue;
-                }
-                // 无法直接获取外部 Token 服务端的命令端口
-                String serverId = serverIp + ADDRESS_SEPARATOR + serverPort;
-                map.computeIfAbsent(serverId, v -> new AppClusterServerStateWrapVO()
-                        .setId(serverId)
-                        .setIp(serverIp)
-                        .setPort(serverPort)
-                        .setBelongToApp(false)
-                );
+            ClusterClientInfoVO clientConfig = clientState.getClientConfig();
+            if (clientConfig == null) {
+                continue;
             }
+            String serverIp = clientConfig.getServerHost();
+            Integer serverPort = clientConfig.getServerPort();
+            // 外部 Token 服务端地址缺失或非法时跳过
+            if (StringUtil.isBlank(serverIp) || serverPort == null || serverPort <= 0) {
+                continue;
+            }
+            if (tokenServerSet.contains(serverIp + ADDRESS_SEPARATOR + serverPort)) {
+                continue;
+            }
+            // 无法直接获取外部 Token 服务端的命令端口
+            String serverId = serverIp + ADDRESS_SEPARATOR + serverPort;
+            map.computeIfAbsent(serverId, v -> new AppClusterServerStateWrapVO()
+                    .setId(serverId)
+                    .setIp(serverIp)
+                    .setPort(serverPort)
+                    .setBelongToApp(false)
+            );
         }
         return new ArrayList<>(map.values());
     }
@@ -147,13 +150,17 @@ public final class ClusterEntityUtils {
         Map<String, AppClusterClientStateWrapVO> map = new HashMap<>(list.size());
         for (ClusterUniversalStatePairVO stateVO : list) {
             ClusterUniversalStateVO state = stateVO.getState();
-
-            // 机器未返回模式信息（如客户端版本不支持）时无法判断模式，跳过
-            if (state == null || state.getStateInfo() == null) {
+            if (state == null) {
                 continue;
             }
 
-            Integer mode = state.getStateInfo().getMode();
+            // 机器未返回模式信息（如客户端版本不支持）时无法判断模式，跳过
+            ClusterStateSimpleEntity stateInfo = state.getStateInfo();
+            if (stateInfo == null) {
+                continue;
+            }
+
+            Integer mode = stateInfo.getMode();
 
             if (Objects.equals(mode, ClusterStateManager.CLUSTER_CLIENT)) {
                 String ip = stateVO.getIp();
@@ -181,16 +188,21 @@ public final class ClusterEntityUtils {
             return new ArrayList<>();
         }
         Map<String, ClusterGroupEntity> map = new HashMap<>(list.size());
+        // 首轮先处理服务端并暂存客户端绑定信息，避免二次遍历重复调用 state/stateInfo/mode/ip/commandPort
+        List<ClientBinding> pendingClients = new ArrayList<>();
         for (ClusterUniversalStatePairVO stateVO : list) {
             ClusterUniversalStateVO state = stateVO.getState();
-
-            // 机器未返回模式信息（如客户端版本不支持）时无法判断模式，跳过
-            if (state == null || state.getStateInfo() == null) {
+            if (state == null) {
                 continue;
             }
 
-            Integer mode = state.getStateInfo().getMode();
-            String ip = stateVO.getIp();
+            // 机器未返回模式信息（如客户端版本不支持）时无法判断模式，跳过
+            ClusterStateSimpleEntity stateInfo = state.getStateInfo();
+            if (stateInfo == null) {
+                continue;
+            }
+
+            Integer mode = stateInfo.getMode();
             if (Objects.equals(mode, ClusterStateManager.CLUSTER_SERVER)) {
                 ClusterServerStateVO serverStateVO = state.getServer();
                 if (serverStateVO == null) {
@@ -200,6 +212,7 @@ public final class ClusterEntityUtils {
                 if (port == null || port <= 0) {
                     continue;
                 }
+                String ip = stateVO.getIp();
                 String serverAddress = getIp(ip);
                 String targetAddress = serverAddress + ADDRESS_SEPARATOR + port;
                 map.computeIfAbsent(targetAddress, v -> {
@@ -210,19 +223,7 @@ public final class ClusterEntityUtils {
                     group.setPort(port);
                     return group;
                 });
-            }
-        }
-        for (ClusterUniversalStatePairVO stateVO : list) {
-            ClusterUniversalStateVO state = stateVO.getState();
-
-            // 机器未返回模式信息（如客户端版本不支持）时无法判断模式，跳过
-            if (state == null || state.getStateInfo() == null) {
-                continue;
-            }
-
-            Integer mode = state.getStateInfo().getMode();
-            String ip = stateVO.getIp();
-            if (Objects.equals(mode, ClusterStateManager.CLUSTER_CLIENT)) {
+            } else if (Objects.equals(mode, ClusterStateManager.CLUSTER_CLIENT)) {
                 ClusterClientStateVO targetClientState = state.getClient();
                 if (targetClientState == null) {
                     continue;
@@ -236,17 +237,24 @@ public final class ClusterEntityUtils {
                 if (StringUtil.isBlank(targetServer) || targetPort == null || targetPort <= 0) {
                     continue;
                 }
-                String targetAddress = targetServer + ADDRESS_SEPARATOR + targetPort;
-                ClusterGroupEntity group = map.computeIfAbsent(targetAddress, v -> {
-                    ClusterGroupEntity serverGroup = new ClusterGroupEntity();
-                    serverGroup.setBelongToApp(true);
-                    serverGroup.setMachineId(targetServer);
-                    serverGroup.setIp(targetServer);
-                    serverGroup.setPort(targetPort);
-                    return serverGroup;
-                });
-                group.getClientSet().add(ip + MachineUtils.MACHINE_ID_SEPARATOR + stateVO.getCommandPort());
+                String clientId = stateVO.getIp() + MachineUtils.MACHINE_ID_SEPARATOR + stateVO.getCommandPort();
+                pendingClients.add(new ClientBinding(targetServer, targetPort, clientId));
             }
+        }
+        // 待全部服务端分组建立完毕后再挂载客户端，确保本应用服务端优先保留带命令端口的 machineId
+        for (ClientBinding pendingClient : pendingClients) {
+            String targetServer = pendingClient.targetServer;
+            Integer targetPort = pendingClient.targetPort;
+            String targetAddress = targetServer + ADDRESS_SEPARATOR + targetPort;
+            ClusterGroupEntity group = map.computeIfAbsent(targetAddress, v -> {
+                ClusterGroupEntity serverGroup = new ClusterGroupEntity();
+                serverGroup.setBelongToApp(true);
+                serverGroup.setMachineId(targetServer);
+                serverGroup.setIp(targetServer);
+                serverGroup.setPort(targetPort);
+                return serverGroup;
+            });
+            group.getClientSet().add(pendingClient.clientId);
         }
         return new ArrayList<>(map.values());
     }
@@ -264,4 +272,22 @@ public final class ClusterEntityUtils {
 
     /** 私有构造方法，防止实例化 */
     private ClusterEntityUtils() {}
+
+    /**
+     * 待挂载到 Token 服务端分组的客户端绑定信息（首轮遍历暂存，避免二次遍历重复取值）
+     */
+    private static final class ClientBinding {
+        /** 目标服务端主机地址 */
+        private final String targetServer;
+        /** 目标服务端端口 */
+        private final Integer targetPort;
+        /** 客户端机器标识（ip@commandPort） */
+        private final String clientId;
+
+        private ClientBinding(String targetServer, Integer targetPort, String clientId) {
+            this.targetServer = targetServer;
+            this.targetPort = targetPort;
+            this.clientId = clientId;
+        }
+    }
 }

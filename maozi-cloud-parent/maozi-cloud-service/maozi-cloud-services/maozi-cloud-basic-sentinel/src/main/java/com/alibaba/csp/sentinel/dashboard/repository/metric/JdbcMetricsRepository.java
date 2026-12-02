@@ -201,6 +201,8 @@ public class JdbcMetricsRepository implements MetricsRepository<MetricEntity> {
      */
     @PostConstruct
     public void init() {
+        // 缓存 INFO 日志开关，避免在聚合配置与清理配置两个分支中重复判断
+        boolean infoEnabled = logger.isInfoEnabled();
         if (aggregateSeconds > 1) {
             bucketFlushScheduler = new ScheduledThreadPoolExecutor(1, runnable -> {
                 Thread thread = new Thread(runnable, "sentinel-metric-bucket-flusher");
@@ -209,13 +211,13 @@ public class JdbcMetricsRepository implements MetricsRepository<MetricEntity> {
             });
             bucketFlushScheduler.scheduleWithFixedDelay(this::flushDirtyBucketsQuietly,
                     BUCKET_FLUSH_INTERVAL_SECONDS, BUCKET_FLUSH_INTERVAL_SECONDS, TimeUnit.SECONDS);
-            if (logger.isInfoEnabled()) {
+            if (infoEnabled) {
                 logger.info("Metric aggregation enabled: {} seconds per bucket, buckets are persisted as data arrives "
                         + "and the tail is flushed every {} seconds", aggregateSeconds, BUCKET_FLUSH_INTERVAL_SECONDS);
             }
         }
         if (retentionDays <= 0) {
-            if (logger.isInfoEnabled()) {
+            if (infoEnabled) {
                 logger.info("Metric retention cleanup is disabled (sentinel.metric.retention-days={})", retentionDays);
             }
             return;
@@ -419,6 +421,8 @@ public class JdbcMetricsRepository implements MetricsRepository<MetricEntity> {
      * 保证指标拉取循环永不中断
      */
     private void doUpsert(List<MetricEntity> validMetrics) {
+        // 缓存待写入指标数，批量回调与异常日志共用，避免同一方法内重复调用 size()
+        int batchSize = validMetrics.size();
         try {
             jdbcTemplate.batchUpdate(UPSERT_SQL, new BatchPreparedStatementSetter() {
                 /** 将第 i 个指标的各字段绑定到 upsert 语句 */
@@ -447,12 +451,12 @@ public class JdbcMetricsRepository implements MetricsRepository<MetricEntity> {
                 /** 返回待写入的指标数量 */
                 @Override
                 public int getBatchSize() {
-                    return validMetrics.size();
+                    return batchSize;
                 }
             });
         } catch (Exception e) {
             // 数据库异常也不能中断指标拉取循环
-            logger.error("Error when saving metrics to MySQL, size={}", validMetrics.size(), e);
+            logger.error("Error when saving metrics to MySQL, size={}", batchSize, e);
         }
     }
 

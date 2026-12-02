@@ -84,9 +84,13 @@ public class CodeConfig {
                 field.setAccessible(true);
 
                 // 仅提取 ErrorCode 类型且错误码值非空的字段（ConcurrentHashMap 不允许 null 键）
-                if (field.get(errorCodeBean) instanceof ErrorCode errorCode && Objects.nonNull(errorCode.getCode())) {
-                    // 以错误码值为键注册到全局映射表
-                    ERROR_CODES.put(errorCode.getCode(), errorCode);
+                if (field.get(errorCodeBean) instanceof ErrorCode errorCode) {
+                    // 缓存错误码值，避免判空与写入映射表时重复调用 getter
+                    Integer code = errorCode.getCode();
+                    if (Objects.nonNull(code)) {
+                        // 以错误码值为键注册到全局映射表
+                        ERROR_CODES.put(code, errorCode);
+                    }
                 }
 
             }

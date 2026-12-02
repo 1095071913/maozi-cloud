@@ -29,7 +29,9 @@ import com.maozi.oauth.client.enums.AuthTypeEnum;
 import com.maozi.oauth.token.config.service.Oauth2AuthorizationService;
 import com.maozi.oauth.token.param.ClientUserParam;
 import com.maozi.redis.utils.RedisUtil;
+import org.springframework.data.redis.core.SetOperations;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.lang.Nullable;
 import org.springframework.security.jackson2.SecurityJackson2Modules;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
@@ -314,8 +316,10 @@ public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationS
         List<String> types = CollectionUtil.newArrayList(fallbackTypes.length + 1);
         types.add(type);
         Collections.addAll(types, fallbackTypes);
+        // 提前获取 String 操作句柄，避免在循环内重复调用 opsForValue()
+        ValueOperations<String, String> valueOperations = this.redisTemplate.opsForValue();
         for (String candidateType : types) {
-            String id = this.redisTemplate.opsForValue().get(indexKey(candidateType, token));
+            String id = valueOperations.get(indexKey(candidateType, token));
             if (StringUtils.hasText(id)) {
                 return findById(id);
             }
@@ -619,16 +623,23 @@ public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationS
         List<String> principalIndexKeys = CollectionUtil.newArrayList(clientUserSize);
         // 预估容量：每个用户可能持有多个授权 ID，按用户数放大预分配减少扩容 rehash
         Set<String> allAuthIds = new HashSet<>(Math.max(AUTH_ID_MIN_CAPACITY, clientUserSize * AUTH_IDS_PER_USER));
+        // 提前获取 Set 操作句柄，避免在循环内重复调用 opsForSet()
+        SetOperations<String, String> setOperations = this.redisTemplate.opsForSet();
         for (ClientUserParam clientUser : clientUsers) {
-            // 条目或其客户端ID、用户名缺失时无法定位授权记录，跳过
-            if (clientUser == null || clientUser.getClientId() == null
-                    || !StringUtils.hasText(clientUser.getUsername())) {
+            if (clientUser == null) {
+                continue;
+            }
+            // 缓存客户端 ID 与用户名，避免校验与组装主体索引键时重复调用 getter
+            Long clientId = clientUser.getClientId();
+            String username = clientUser.getUsername();
+            // 客户端ID或用户名缺失时无法定位授权记录，跳过
+            if (clientId == null || !StringUtils.hasText(username)) {
                 continue;
             }
 
-            String principalKey = principalIndexKey(clientUser.getClientId().toString(), clientUser.getUsername());
+            String principalKey = principalIndexKey(clientId.toString(), username);
             principalIndexKeys.add(principalKey);
-            Set<String> ids = this.redisTemplate.opsForSet().members(principalKey);
+            Set<String> ids = setOperations.members(principalKey);
             if (ids != null) {
                 allAuthIds.addAll(ids);
             }

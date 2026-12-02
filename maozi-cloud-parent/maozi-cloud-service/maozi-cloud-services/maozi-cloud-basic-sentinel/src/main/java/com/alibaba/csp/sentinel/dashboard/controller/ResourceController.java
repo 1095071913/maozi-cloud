@@ -87,9 +87,11 @@ public class ResourceController {
         if (StringUtil.isNotEmpty(searchKey)) {
             String lowerSearchKey = searchKey.toLowerCase();
             nodeVos = nodeVos.stream()
-                    // 客户端上报的资源名可能为空，判空后再匹配，避免 NPE
-                    .filter(node -> node.getResource() != null
-                            && node.getResource().toLowerCase().contains(lowerSearchKey))
+                    // 客户端上报的资源名可能为空，缓存后判空再匹配，避免 NPE 与重复调用 getter
+                    .filter(node -> {
+                        String resource = node.getResource();
+                        return resource != null && resource.toLowerCase().contains(lowerSearchKey);
+                    })
                     .collect(Collectors.toList());
         }
         return Result.ofSuccess(ResourceVO.fromNodeVoList(nodeVos));

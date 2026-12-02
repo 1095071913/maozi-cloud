@@ -326,6 +326,9 @@ public class ChatServiceImpl implements ChatService {
      */
     protected List<ChatItemResult> convertMessageList(List<Message> messages) {
 
+        // 缓存系统默认时区，避免遍历消息列表转换时间戳时重复获取
+        ZoneId systemZoneId = ZoneId.systemDefault();
+
         return messages.stream()
                 .map(message -> {
 
@@ -341,7 +344,7 @@ public class ChatServiceImpl implements ChatService {
 
                     String id = idValue.toString();
                     LocalDateTime createTime = Instant.ofEpochMilli(Long.parseLong(createTimeValue.toString()))
-                            .atZone(ZoneId.systemDefault())
+                            .atZone(systemZoneId)
                             .toLocalDateTime();
 
                     List<String> images = CollectionUtil.newArrayList();

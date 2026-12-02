@@ -120,9 +120,10 @@ public class MetricController {
             return Result.ofSuccess(null);
         }
 
-        // 缓存资源总数，调试日志与分页计算共用，避免同一方法内重复调用
+        // 缓存资源总数与调试日志开关，避免同一方法内重复调用
         int totalCount = resources.size();
-        if (logger.isDebugEnabled()) {
+        boolean debugEnabled = logger.isDebugEnabled();
+        if (debugEnabled) {
             logger.debug("queryTopResourceMetric(), resources.size()={}", totalCount);
         }
         if (!desc) {
@@ -135,7 +136,7 @@ public class MetricController {
         }
         int totalPage = (totalCount + pageSize - 1) / pageSize;
         List<String> topResources = pageResources(resources, pageIndex, pageSize, totalCount, totalPage);
-        if (logger.isDebugEnabled()) {
+        if (debugEnabled) {
             logger.debug("topResource={}", topResources);
         }
         Map<String, Iterable<MetricVO>> metrics = queryResourceMetrics(app, topResources, alignedStartTime,
@@ -192,15 +193,17 @@ public class MetricController {
             long startTime, long endTime) {
         Map<String, Iterable<MetricVO>> metrics = new LinkedHashMap<>();
         long beginTime = System.currentTimeMillis();
+        // 缓存调试日志开关，避免在资源循环与耗时输出中重复调用
+        boolean debugEnabled = logger.isDebugEnabled();
         for (String resource : resources) {
             List<MetricEntity> entities = metricStore.queryByAppAndResourceBetween(app, resource, startTime, endTime);
-            if (logger.isDebugEnabled()) {
+            if (debugEnabled) {
                 logger.debug("resource={}, entities.size()={}", resource, entities == null ? "null" : entities.size());
             }
             List<MetricVO> metricVos = MetricVO.fromMetricEntities(entities, resource);
             metrics.put(resource, sortMetricVoAndDistinct(metricVos));
         }
-        if (logger.isDebugEnabled()) {
+        if (debugEnabled) {
             logger.debug("queryResourceMetrics() total query time={} ms", System.currentTimeMillis() - beginTime);
         }
         return metrics;

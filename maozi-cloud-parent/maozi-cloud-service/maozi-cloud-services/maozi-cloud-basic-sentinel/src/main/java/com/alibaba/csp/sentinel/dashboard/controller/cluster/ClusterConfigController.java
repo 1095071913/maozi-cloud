@@ -145,10 +145,12 @@ public class ClusterConfigController {
 
     /** 将 ExecutionException 转换为版本不支持结果或原因异常对应的错误结果。 */
     private <T> Result<T> errorResponse(ExecutionException ex) {
-        if (isNotSupported(ex.getCause())) {
+        // 缓存底层原因异常，避免版本判断与构建失败响应时重复调用 getCause()
+        Throwable cause = ex.getCause();
+        if (isNotSupported(cause)) {
             return unsupportedVersion();
         }
-        return Result.ofThrowable(Result.CODE_ERROR, ex.getCause());
+        return Result.ofThrowable(Result.CODE_ERROR, cause);
     }
 
     /** 获取应用指定单台机器的通用集群状态。 */

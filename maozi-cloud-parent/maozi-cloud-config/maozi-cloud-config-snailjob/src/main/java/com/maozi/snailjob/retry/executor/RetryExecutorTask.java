@@ -136,9 +136,14 @@ public class RetryExecutorTask implements ExecutorMethod {
 
             // 仅解包反射调用的目标异常（InvocationTargetException）；
             // 其余异常（如带原因的业务异常）保留自身，避免丢失外层上下文
-            Throwable cause = e instanceof InvocationTargetException invocationTargetException
-                    && Objects.nonNull(invocationTargetException.getTargetException())
-                    ? invocationTargetException.getTargetException() : e;
+            Throwable cause = e;
+            if (e instanceof InvocationTargetException invocationTargetException) {
+                // 缓存目标异常，避免判空与取值时重复调用 getTargetException()
+                Throwable targetException = invocationTargetException.getTargetException();
+                if (Objects.nonNull(targetException)) {
+                    cause = targetException;
+                }
+            }
 
             // 异常时无论环境均记录请求参数
             ex = cause;

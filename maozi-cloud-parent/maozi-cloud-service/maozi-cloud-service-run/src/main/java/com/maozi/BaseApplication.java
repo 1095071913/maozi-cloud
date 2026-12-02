@@ -288,13 +288,14 @@ public class BaseApplication {
         String applicationProjectAbbreviation = applicationName.replace(PROJECT_PREFIX, SymbolConstant.EMPTY);
 
         // 截取前先校验长度：服务名须形如 maozi-cloud-{项目简称}-service，否则截取项目简称会越界
-        if (applicationProjectAbbreviation.length() <= PROJECT_NAME_SUFFIX_LENGTH) {
+        int abbreviationLength = applicationProjectAbbreviation.length();
+        if (abbreviationLength <= PROJECT_NAME_SUFFIX_LENGTH) {
             throw new ApplicationBootstrapException(
                     "服务名格式非法，应形如 maozi-cloud-{项目简称}-service：" + applicationName);
         }
 
         applicationProjectAbbreviation = applicationProjectAbbreviation.substring(0,
-                applicationProjectAbbreviation.length() - PROJECT_NAME_SUFFIX_LENGTH);
+                abbreviationLength - PROJECT_NAME_SUFFIX_LENGTH);
 
         // 设置应用名、项目简称及基础启动参数（关闭启动信息日志、允许循环依赖）
         properties.put(SpringPropertyConstant.SPRING_APPLICATION_NAME, applicationName);

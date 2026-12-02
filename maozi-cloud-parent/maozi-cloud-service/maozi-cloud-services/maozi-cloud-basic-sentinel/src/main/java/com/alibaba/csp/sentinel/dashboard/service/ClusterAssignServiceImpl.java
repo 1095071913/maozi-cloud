@@ -24,6 +24,8 @@ import com.alibaba.csp.sentinel.dashboard.domain.cluster.config.ClusterClientCon
 import com.alibaba.csp.sentinel.dashboard.domain.cluster.config.ServerFlowConfig;
 import com.alibaba.csp.sentinel.dashboard.domain.cluster.config.ServerTransportConfig;
 import com.alibaba.csp.sentinel.dashboard.domain.cluster.request.ClusterAppAssignMap;
+import com.alibaba.csp.sentinel.dashboard.domain.cluster.state.ClusterClientStateVO;
+import com.alibaba.csp.sentinel.dashboard.domain.cluster.state.ClusterStateSimpleEntity;
 import com.alibaba.csp.sentinel.dashboard.domain.cluster.state.ClusterUniversalStatePairVO;
 import com.alibaba.csp.sentinel.dashboard.domain.cluster.state.ClusterUniversalStateVO;
 import com.alibaba.csp.sentinel.dashboard.util.MachineUtils;
@@ -109,14 +111,22 @@ public class ClusterAssignServiceImpl implements ClusterAssignService {
                     .filter(pair -> {
                         ClusterUniversalStateVO state = pair.getState();
                         // 状态信息或客户端配置缺失的机器不是 Token 客户端，直接跳过
-                        if (state == null || state.getStateInfo() == null || state.getClient() == null
-                                || state.getClient().getClientConfig() == null) {
+                        if (state == null) {
                             return false;
                         }
-                        if (!Objects.equals(state.getStateInfo().getMode(), ClusterStateManager.CLUSTER_CLIENT)) {
+                        // 缓存状态信息与客户端状态，避免判空与模式判断时重复调用 getter
+                        ClusterStateSimpleEntity stateInfo = state.getStateInfo();
+                        ClusterClientStateVO client = state.getClient();
+                        if (stateInfo == null || client == null) {
                             return false;
                         }
-                        ClusterClientInfoVO clientConfig = state.getClient().getClientConfig();
+                        ClusterClientInfoVO clientConfig = client.getClientConfig();
+                        if (clientConfig == null) {
+                            return false;
+                        }
+                        if (!Objects.equals(stateInfo.getMode(), ClusterStateManager.CLUSTER_CLIENT)) {
+                            return false;
+                        }
                         String serverAddress = clientConfig.getServerHost() + NOT_IN_APP_ADDRESS_SEPARATOR
                                 + clientConfig.getServerPort();
                         return machineId.equals(serverAddress);
@@ -202,15 +212,17 @@ public class ClusterAssignServiceImpl implements ClusterAssignService {
     public ClusterAppAssignResultVO unbindClusterServers(String app, Set<String> machineIdSet) {
         AssertUtil.assertNotBlank(app, "app cannot be blank");
         AssertUtil.isTrue(machineIdSet != null && !machineIdSet.isEmpty(), "machineIdSet cannot be empty");
-        ClusterAppAssignResultVO result = new ClusterAppAssignResultVO()
-                .setFailedClientSet(new HashSet<>())
-                .setFailedServerSet(new HashSet<>());
+        // 提前持有失败集合引用，避免在循环内重复调用 result 的 getter
+        Set<String> failedClientSet = new HashSet<>();
+        Set<String> failedServerSet = new HashSet<>();
         for (String machineId : machineIdSet) {
             ClusterAppAssignResultVO resultVO = unbindClusterServer(app, machineId);
-            result.getFailedClientSet().addAll(resultVO.getFailedClientSet());
-            result.getFailedServerSet().addAll(resultVO.getFailedServerSet());
+            failedClientSet.addAll(resultVO.getFailedClientSet());
+            failedServerSet.addAll(resultVO.getFailedServerSet());
         }
-        return result;
+        return new ClusterAppAssignResultVO()
+                .setFailedClientSet(failedClientSet)
+                .setFailedServerSet(failedServerSet);
     }
 
     /**

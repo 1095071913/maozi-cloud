@@ -121,11 +121,14 @@ public class GrayRoundRobinLoadBalancer implements ReactorServiceInstanceLoadBal
         // 从请求头获取调用方携带的版本号（可能为空，为空时不参与灰度匹配）
         String version = headers.getFirst(VersionContext.KEY);
 
+        // 缓存实例总数，避免两次预分配分组容量时重复调用 size()
+        int instanceSize = instances.size();
+
         // 主版本（main）实例分组，按实例数预分配容量避免扩容
-        List<ServiceInstance> mainApplicationClients = CollectionUtil.newArrayList(instances.size());
+        List<ServiceInstance> mainApplicationClients = CollectionUtil.newArrayList(instanceSize);
 
         // 与请求版本匹配的灰度实例分组，按实例数预分配容量避免扩容
-        List<ServiceInstance> grayApplicationClients = CollectionUtil.newArrayList(instances.size());
+        List<ServiceInstance> grayApplicationClients = CollectionUtil.newArrayList(instanceSize);
 
         // 请求版本是否非空在循环内保持不变，提到循环外只判断一次
         boolean hasVersion = StringUtils.isNotBlank(version);

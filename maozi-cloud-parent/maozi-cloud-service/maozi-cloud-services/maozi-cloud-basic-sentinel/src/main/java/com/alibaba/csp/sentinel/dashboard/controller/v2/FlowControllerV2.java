@@ -72,8 +72,12 @@ public class FlowControllerV2 extends AbstractFlowRuleController {
             for (FlowRuleEntity entity : rules) {
                 entity.setApp(app);
                 ClusterFlowConfig clusterConfig = entity.getClusterConfig();
-                if (clusterConfig != null && clusterConfig.getFlowId() != null) {
-                    entity.setId(clusterConfig.getFlowId());
+                if (clusterConfig != null) {
+                    // 缓存集群流控 ID，避免判空与回填实体 ID 时重复调用 getter
+                    Long flowId = clusterConfig.getFlowId();
+                    if (flowId != null) {
+                        entity.setId(flowId);
+                    }
                 }
             }
         });

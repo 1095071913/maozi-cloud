@@ -104,17 +104,23 @@ public class ClientServiceImpl extends BaseServiceImpl<ClientMapper, ClientDO> i
     @Transactional(rollbackFor = Exception.class)
     public Long adminSaveUpdate(Long id, ClientSaveUpdateParam param) {
 
+        // 缓存访问令牌与刷新令牌有效期，避免新增补默认值与构建令牌配置时重复调用 getter
+        Long accessTokenValiditySeconds = param.getAccessTokenValiditySeconds();
+        Long refreshTokenValiditySeconds = param.getRefreshTokenValiditySeconds();
+
         if (Objects.isNull(id)) {
 
             // 新增：自动生成客户端标识（clientId）
             param.setClientId(String.valueOf(IdWorker.getId()));
 
-            if (Objects.isNull(param.getAccessTokenValiditySeconds())) {
-                param.setAccessTokenValiditySeconds(DEFAULT_ACCESS_TOKEN_VALIDITY_SECONDS);
+            if (Objects.isNull(accessTokenValiditySeconds)) {
+                accessTokenValiditySeconds = DEFAULT_ACCESS_TOKEN_VALIDITY_SECONDS;
+                param.setAccessTokenValiditySeconds(accessTokenValiditySeconds);
             }
 
-            if (Objects.isNull(param.getRefreshTokenValiditySeconds())) {
-                param.setRefreshTokenValiditySeconds(DEFAULT_REFRESH_TOKEN_VALIDITY_SECONDS);
+            if (Objects.isNull(refreshTokenValiditySeconds)) {
+                refreshTokenValiditySeconds = DEFAULT_REFRESH_TOKEN_VALIDITY_SECONDS;
+                param.setRefreshTokenValiditySeconds(refreshTokenValiditySeconds);
             }
 
             // 不需要确认授权
@@ -132,8 +138,6 @@ public class ClientServiceImpl extends BaseServiceImpl<ClientMapper, ClientDO> i
             param.setClientSecret(PASSWORD_ENCODER.encode(clientSecret));
         }
 
-        Long accessTokenValiditySeconds = param.getAccessTokenValiditySeconds();
-        Long refreshTokenValiditySeconds = param.getRefreshTokenValiditySeconds();
         if (ObjectUtil.isNotNull(accessTokenValiditySeconds)
                 && ObjectUtil.isNotNull(refreshTokenValiditySeconds)) {
 

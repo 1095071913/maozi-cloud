@@ -7,6 +7,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.server.reactive.ServerHttpRequest;
 
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.util.List;
 import java.util.Objects;
@@ -133,12 +134,18 @@ public final class WebUtil {
      */
     private static String getRemoteHostAddress(InetSocketAddress remoteAddress) {
 
-        // 远程地址或其解析出的 IP 可能为 null（未解析的地址），此时无法获取，返回 unknown
-        if (Objects.isNull(remoteAddress) || Objects.isNull(remoteAddress.getAddress())) {
+        // 远程地址为空时无法获取 IP，返回 unknown
+        if (Objects.isNull(remoteAddress)) {
             return com.maozi.common.WebUtil.UNKNOWN;
         }
 
-        return remoteAddress.getAddress().getHostAddress();
+        // 缓存解析出的 IP 地址，避免判空与获取主机地址字符串时重复调用 getAddress()
+        InetAddress address = remoteAddress.getAddress();
+        if (Objects.isNull(address)) {
+            return com.maozi.common.WebUtil.UNKNOWN;
+        }
+
+        return address.getHostAddress();
 
     }
 

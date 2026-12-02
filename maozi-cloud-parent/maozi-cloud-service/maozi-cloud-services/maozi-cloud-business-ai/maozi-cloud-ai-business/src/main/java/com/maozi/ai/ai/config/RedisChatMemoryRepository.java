@@ -206,10 +206,11 @@ public class RedisChatMemoryRepository implements ChatMemoryRepository {
             return;
         }
 
-        // 消息主体与两个索引均按消息条数预留容量，避免写入过程中扩容
-        Map<String, String> messageMap = CollectionUtil.newHashMap(messages.size());
-        Set<ZSetOperations.TypedTuple<String>> orderTuples = CollectionUtil.newHashSet(messages.size());
-        Set<ZSetOperations.TypedTuple<String>> recordTuples = CollectionUtil.newHashSet(messages.size());
+        // 缓存消息条数，消息主体与两个索引按消息条数预留容量，避免重复调用 size() 与写入扩容
+        int messageCount = messages.size();
+        Map<String, String> messageMap = CollectionUtil.newHashMap(messageCount);
+        Set<ZSetOperations.TypedTuple<String>> orderTuples = CollectionUtil.newHashSet(messageCount);
+        Set<ZSetOperations.TypedTuple<String>> recordTuples = CollectionUtil.newHashSet(messageCount);
         messages.forEach(message -> {
 
             Map<String, Object> metadata = message.getMetadata();
@@ -231,15 +232,16 @@ public class RedisChatMemoryRepository implements ChatMemoryRepository {
 
             messageMap.put(messageId, Objects.requireNonNull(messageToJson(message)));
 
-            // 缓存写入时间戳分值，顺序索引与用户对话记录索引共用，避免同一方法内重复调用
+            // 缓存写入时间戳分值与不可变 ZSET 索引条目，顺序索引与用户对话记录索引共用，避免同一方法内重复构造
             double createTimeScore = Double.parseDouble(createTime);
-            orderTuples.add(ZSetOperations.TypedTuple.of(messageId, createTimeScore));
+            ZSetOperations.TypedTuple<String> messageTuple = ZSetOperations.TypedTuple.of(messageId, createTimeScore);
+            orderTuples.add(messageTuple);
 
             MessageType messageType = message.getMessageType();
 
             // 用户对话记录索引仅收集 USER / ASSISTANT 消息
             if (MessageType.USER == messageType || MessageType.ASSISTANT == messageType) {
-                recordTuples.add(ZSetOperations.TypedTuple.of(messageId, createTimeScore));
+                recordTuples.add(messageTuple);
             }
 
         });

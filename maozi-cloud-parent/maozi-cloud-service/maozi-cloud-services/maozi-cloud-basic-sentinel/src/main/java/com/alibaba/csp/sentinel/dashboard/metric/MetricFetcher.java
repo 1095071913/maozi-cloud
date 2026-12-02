@@ -295,9 +295,12 @@ public class MetricFetcher {
             return;
         }
 
+        // 缓存 INFO 日志开关，避免在循环与异常处理中重复判断
+        boolean infoEnabled = logger.isInfoEnabled();
+
         // 应用失活时自动移除
         if (appInfo.isDead()) {
-            if (logger.isInfoEnabled()) {
+            if (infoEnabled) {
                 logger.info("Dead app removed: {}", app);
             }
             appManagement.removeApp(app);
@@ -326,7 +329,7 @@ public class MetricFetcher {
                 int machinePort = machine.getPort();
                 // 复用方法开头获取的应用信息，避免同一方法内重复调用
                 appInfo.removeMachine(machineIp, machinePort);
-                if (logger.isInfoEnabled()) {
+                if (infoEnabled) {
                     logger.info("Unhealthy machine removed: {}:{} of {}", machineIp, machinePort, app);
                 }
                 continue;
@@ -337,11 +340,11 @@ public class MetricFetcher {
             latch.await(maxWaitSeconds, TimeUnit.SECONDS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            if (logger.isInfoEnabled()) {
+            if (infoEnabled) {
                 logger.info("{} metric, wait http client error:", msg, e);
             }
         } catch (Exception e) {
-            if (logger.isInfoEnabled()) {
+            if (infoEnabled) {
                 logger.info("{} metric, wait http client error:", msg, e);
             }
         }
@@ -482,6 +485,9 @@ public class MetricFetcher {
             return;
         }
 
+        // 缓存机器所属应用名，循环内所有指标行共享同一机器，避免逐行重复调用 getter
+        String app = machine.getApp();
+
         for (String line : lines) {
             try {
                 MetricNode node = MetricNode.fromThinString(line);
@@ -489,8 +495,7 @@ public class MetricFetcher {
                 if (shouldFilterOut(resource)) {
                     continue;
                 }
-                // 缓存应用名与秒级时间戳，聚合 key 与实体初始化共用，避免同一方法内重复调用
-                String app = machine.getApp();
+                // 缓存秒级时间戳，聚合 key 与实体初始化共用，避免同一方法内重复调用
                 long timestamp = node.getTimestamp();
                 String key = buildMetricKey(app, resource, timestamp);
 

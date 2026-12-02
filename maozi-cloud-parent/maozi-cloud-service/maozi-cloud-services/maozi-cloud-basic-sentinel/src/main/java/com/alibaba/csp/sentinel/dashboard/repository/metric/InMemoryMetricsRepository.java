@@ -167,13 +167,14 @@ public class InMemoryMetricsRepository implements MetricsRepository<MetricEntity
             for (Entry<String, LinkedHashMap<Long, MetricEntity>> resourceMetrics : resourceMap.entrySet()) {
                 // 缓存资源名，避免同一方法内重复调用
                 String resourceName = resourceMetrics.getKey();
+                // 同一资源的各时间点共用同一聚合实体，避免内层循环重复查表 resourceCount.get(resourceName)
+                MetricEntity oldEntity = null;
                 for (Entry<Long, MetricEntity> metrics : resourceMetrics.getValue().entrySet()) {
                     long metricTime = metrics.getKey();
                     if (metricTime < startTime || metricTime > endTime) {
                         continue;
                     }
                     MetricEntity newEntity = metrics.getValue();
-                    MetricEntity oldEntity = resourceCount.get(resourceName);
                     if (oldEntity != null) {
                         oldEntity.addPassQps(newEntity.getPassQps());
                         oldEntity.addRtAndSuccessQps(newEntity.getRt(), newEntity.getSuccessQps());
@@ -181,7 +182,8 @@ public class InMemoryMetricsRepository implements MetricsRepository<MetricEntity
                         oldEntity.addExceptionQps(newEntity.getExceptionQps());
                         oldEntity.addCount(1);
                     } else {
-                        resourceCount.put(resourceName, MetricEntity.copyOf(newEntity));
+                        oldEntity = MetricEntity.copyOf(newEntity);
+                        resourceCount.put(resourceName, oldEntity);
                     }
                 }
             }

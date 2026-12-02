@@ -252,9 +252,11 @@ public class ChatServiceImpl implements ChatService {
         List<String> images = param.getImages();
         if (CollectionUtil.isNotEmpty(images)) {
             List<Media> medias = CollectionUtil.newArrayList(images.size());
+            // 缓存图片后缀与 MIME 类型映射条目，避免遍历图片列表时重复调用 entrySet()
+            Set<Map.Entry<String, MimeType>> imageMimeTypeEntries = IMAGE_MIME_TYPE_MAP.entrySet();
             for (String image : images) {
                 // 根据图片后缀解析对应的 MIME 类型
-                MimeType mimeType = IMAGE_MIME_TYPE_MAP.entrySet().stream()
+                MimeType mimeType = imageMimeTypeEntries.stream()
                         .filter(entry -> image.endsWith(entry.getKey()))
                         .map(Map.Entry::getValue)
                         .findFirst()

@@ -170,6 +170,10 @@ public class DemoController {
             long startTime = System.currentTimeMillis();
             ContextUtil.enter(String.valueOf(startTime));
 
+            // 缓存当前线程与线程本地随机数生成器，避免循环与异常处理中重复获取
+            Thread currentThread = Thread.currentThread();
+            ThreadLocalRandom random = ThreadLocalRandom.current();
+
             // 任务运行期间无论是否异常，都在 finally 中退出 Sentinel 上下文，避免上下文残留到线程池复用线程
             try {
                 boolean stop = false;
@@ -186,7 +190,7 @@ public class DemoController {
                         }
 
                     } catch (InterruptedException e) {
-                        Thread.currentThread().interrupt();
+                        currentThread.interrupt();
                         stop = true;
                     } catch (Exception e) {
                         // 进入演示资源被限流或系统异常：保留堆栈便于观察
@@ -197,9 +201,9 @@ public class DemoController {
                         }
                     }
                     try {
-                        TimeUnit.MILLISECONDS.sleep(ThreadLocalRandom.current().nextInt(LOOP_PAUSE_MAX_MILLIS));
+                        TimeUnit.MILLISECONDS.sleep(random.nextInt(LOOP_PAUSE_MAX_MILLIS));
                     } catch (InterruptedException e) {
-                        Thread.currentThread().interrupt();
+                        currentThread.interrupt();
                         stop = true;
                         logger.warn("Demo loop task interrupted", e);
                     }

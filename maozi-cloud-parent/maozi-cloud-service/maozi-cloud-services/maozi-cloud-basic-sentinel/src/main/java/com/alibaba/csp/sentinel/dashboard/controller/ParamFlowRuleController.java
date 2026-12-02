@@ -153,7 +153,9 @@ public class ParamFlowRuleController {
         if (checkResult != null) {
             return checkResult;
         }
-        if (!checkIfSupported(entity.getApp(), entity.getIp(), entity.getPort())) {
+        // 缓存应用名，版本支持校验与规则推送共用，避免同一方法内重复调用
+        String app = entity.getApp();
+        if (!checkIfSupported(app, entity.getIp(), entity.getPort())) {
             return unsupportedVersion();
         }
         entity.setId(null);
@@ -167,7 +169,7 @@ public class ParamFlowRuleController {
                 return Result.ofFail(Result.CODE_ERROR, "Failed to save parameter flow rule");
             }
 
-            publishRules(entity.getApp());
+            publishRules(app);
             return Result.ofSuccess(entity);
         } catch (Exception e) {
             logger.error("Error when adding new parameter flow rules", e);
@@ -232,7 +234,9 @@ public class ParamFlowRuleController {
         if (checkResult != null) {
             return checkResult;
         }
-        if (!checkIfSupported(entity.getApp(), entity.getIp(), entity.getPort())) {
+        // 缓存应用名，版本支持校验与规则推送共用，避免同一方法内重复调用
+        String app = entity.getApp();
+        if (!checkIfSupported(app, entity.getIp(), entity.getPort())) {
             return unsupportedVersion();
         }
         entity.setId(id);
@@ -247,7 +251,7 @@ public class ParamFlowRuleController {
                 return Result.ofFail(Result.CODE_ERROR, "Failed to save parameter flow rule");
             }
 
-            publishRules(entity.getApp());
+            publishRules(app);
             return Result.ofSuccess(entity);
         } catch (Exception e) {
             logger.error("Error when updating parameter flow rules, id={}", id, e);

@@ -283,11 +283,14 @@ public class RetryTaskReportAop {
     private LocalRetryResult localRetry(int localTimes, int localInterval, ProceedingJoinPoint proceedingJoinPoint,
             RetryTask retryTask) {
 
+        // 缓存当前线程引用，避免在本地重试循环内重复调用 Thread.currentThread()
+        Thread currentThread = Thread.currentThread();
+
         // 按注解约定的次数执行本地重试（localTimes 小于等于 0 时不执行本地重试）
         for (int currentLocalTimes = 0; currentLocalTimes < localTimes; currentLocalTimes++) {
 
             // 线程已被中断时不再继续本地重试，直接判定本地重试失败
-            if (Thread.currentThread().isInterrupted()) {
+            if (currentThread.isInterrupted()) {
                 break;
             }
 

@@ -201,6 +201,11 @@ public class RedisChatMemoryRepository implements ChatMemoryRepository {
         // 全量重写：先删除该会话原有数据
         deleteByConversationId(conversationId);
 
+        // 无消息时清空后直接返回：Redis 不接受空的 HMSET / ZADD，继续写入会抛出异常
+        if (CollectionUtil.isEmpty(messages)) {
+            return;
+        }
+
         // 消息主体与两个索引均按消息条数预留容量，避免写入过程中扩容
         Map<String, String> messageMap = CollectionUtil.newHashMap(messages.size());
         Set<ZSetOperations.TypedTuple<String>> orderTuples = CollectionUtil.newHashSet(messages.size());
@@ -211,12 +216,17 @@ public class RedisChatMemoryRepository implements ChatMemoryRepository {
             String messageId = (String) metadata.get(ChatMessageConstant.ID);
             String createTime = (String) metadata.get(ChatMessageConstant.CREATE_TIME);
 
-            // 首次写入的消息：生成雪花 ID 并记录写入时间戳到消息元数据
-            if (StringUtils.isEmpty(messageId)) {
+            // 写入时间戳缺失（首次写入或历史消息）时记录当前时间到消息元数据，
+            // 否则后续按时间戳转分值会因 null 抛出 NPE
+            if (StringUtils.isEmpty(createTime)) {
                 createTime = String.valueOf(System.currentTimeMillis());
+                metadata.put(ChatMessageConstant.CREATE_TIME, createTime);
+            }
+
+            // 首次写入的消息：生成雪花 ID 写入消息元数据
+            if (StringUtils.isEmpty(messageId)) {
                 messageId = String.valueOf(IdWorker.getId());
                 metadata.put(ChatMessageConstant.ID, messageId);
-                metadata.put(ChatMessageConstant.CREATE_TIME, createTime);
             }
 
             messageMap.put(messageId, Objects.requireNonNull(messageToJson(message)));
@@ -313,7 +323,7 @@ public class RedisChatMemoryRepository implements ChatMemoryRepository {
      *
      * @param json 消息 JSON
      * @return 消息对象
-     * @throws RuntimeException 消息数据非法（反序列化为空或消息类型缺失、无法识别）时抛出
+     * @throws BusinessResultException 消息数据非法（反序列化为空或消息类型缺失、无法识别）时抛出
      */
     private Message jsonToMessage(String json) {
 
@@ -327,8 +337,15 @@ public class RedisChatMemoryRepository implements ChatMemoryRepository {
             throw new BusinessResultException(SystemErrorCode.SYSTEM_ERROR).setExceptionMessage("消息类型缺失");
         }
 
-        // 按消息类型还原为对应的消息对象
-        MessageType messageType = MessageType.fromValue(messageTypeString);
+        // 按消息类型还原为对应的消息对象；类型值无法识别时枚举查找抛出 IllegalArgumentException，
+        // 在此统一转换为业务异常并保留原因，与上方数据非法的提示方式保持一致
+        MessageType messageType;
+        try {
+            messageType = MessageType.fromValue(messageTypeString);
+        } catch (IllegalArgumentException e) {
+            throw new BusinessResultException(SystemErrorCode.SYSTEM_ERROR, e)
+                    .setExceptionMessage("消息类型无法识别");
+        }
         switch (messageType) {
             case SYSTEM -> {
                 return new SystemMessage(chatMessage.getTextContent());

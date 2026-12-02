@@ -83,8 +83,8 @@ public class CodeConfig {
                 // 设置可访问私有字段
                 field.setAccessible(true);
 
-                // 仅提取 ErrorCode 类型的字段值
-                if (field.get(errorCodeBean) instanceof ErrorCode errorCode) {
+                // 仅提取 ErrorCode 类型且错误码值非空的字段（ConcurrentHashMap 不允许 null 键）
+                if (field.get(errorCodeBean) instanceof ErrorCode errorCode && Objects.nonNull(errorCode.getCode())) {
                     // 以错误码值为键注册到全局映射表
                     ERROR_CODES.put(errorCode.getCode(), errorCode);
                 }
@@ -105,6 +105,11 @@ public class CodeConfig {
      * @return 对应的错误码对象，不存在时返回 {@link SystemErrorCode#NOT_EXIST_CODE_ERROR}
      */
     public static ErrorCode getErrorCode(Integer code) {
+
+        // 错码值为空时直接返回默认错误码（ConcurrentHashMap 不允许 null 键）
+        if (Objects.isNull(code)) {
+            return SystemErrorCode.NOT_EXIST_CODE_ERROR;
+        }
 
         ErrorCode errorCode = ERROR_CODES.get(code);
 

@@ -30,7 +30,7 @@ public class UserListParam implements OrderParam, Serializable {
     @Serial
     private static final long serialVersionUID = 1L;
 
-    /** 用户名称（模糊查询） */
+    /** 用户名称（前缀模糊查询） */
     @Schema(description = "名称")
     @QueryPlugin(value = QueryBaseTypeEnum.LIKE)
     private String name;

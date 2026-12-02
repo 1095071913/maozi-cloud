@@ -47,8 +47,8 @@ public final class TokenRevocationAuthenticationProvider implements Authenticati
     /**
      * 执行令牌撤销认证
      * <p>
-     * 先委托给默认处理器执行撤销操作，然后根据撤销请求中的令牌信息
-     * 查找并物理删除对应的授权记录。
+     * 先根据撤销请求中的令牌信息查找对应的授权记录，
+     * 再委托给默认处理器执行撤销操作，最后物理删除该授权记录。
      * </p>
      *
      * @param authentication 包含撤销令牌信息的认证对象
@@ -56,15 +56,21 @@ public final class TokenRevocationAuthenticationProvider implements Authenticati
      */
     @Override
     public Authentication authenticate(Authentication authentication) {
-        Authentication result = this.delegate.authenticate(authentication);
+
+        // 必须在委托撤销之前查找：默认处理器撤销时会保存授权并清除被撤销令牌的索引，之后再查将查不到记录
+        OAuth2Authorization authorization = null;
         if (authentication instanceof OAuth2TokenRevocationAuthenticationToken tokenRequest) {
-            OAuth2TokenType tokenType = resolveTokenType(tokenRequest.getTokenTypeHint());
-            OAuth2Authorization authorization =
-                    this.authorizationService.findByToken(tokenRequest.getToken(), tokenType);
-            if (authorization != null) {
-                this.authorizationService.remove(authorization);
-            }
+            authorization = this.authorizationService.findByToken(tokenRequest.getToken(),
+                    resolveTokenType(tokenRequest.getTokenTypeHint()));
         }
+
+        Authentication result = this.delegate.authenticate(authentication);
+
+        // 物理删除授权记录，确保同一授权下的其它令牌（如刷新令牌）一并失效
+        if (authorization != null) {
+            this.authorizationService.remove(authorization);
+        }
+
         return result;
     }
 

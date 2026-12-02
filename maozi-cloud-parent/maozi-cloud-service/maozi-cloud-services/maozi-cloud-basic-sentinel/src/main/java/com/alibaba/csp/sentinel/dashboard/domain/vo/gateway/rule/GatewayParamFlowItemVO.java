@@ -32,18 +32,22 @@ public class GatewayParamFlowItemVO extends BasePatternItemVO {
     /** 提取字段名称，如 Header 名或参数名，取决于 parseStrategy */
     private String fieldName;
 
+    /** 获取从网关请求中提取参数的策略。 */
     public Integer getParseStrategy() {
         return parseStrategy;
     }
 
+    /** 设置从网关请求中提取参数的策略。 */
     public void setParseStrategy(Integer parseStrategy) {
         this.parseStrategy = parseStrategy;
     }
 
+    /** 获取提取字段名称。 */
     public String getFieldName() {
         return fieldName;
     }
 
+    /** 设置提取字段名称。 */
     public void setFieldName(String fieldName) {
         this.fieldName = fieldName;
     }

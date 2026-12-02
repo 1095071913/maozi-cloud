@@ -81,10 +81,10 @@ public abstract class AbstractRequestEntranceLogAop {
      * <p>
      * 执行流程：
      * <ol>
-     *   <li>记录请求开始时间和基本信息</li>
+     *   <li>记录请求基本信息</li>
      *   <li>执行业务方法</li>
-     *   <li>捕获异常并转换为统一错误结果（容器中注册的透传异常原样上抛）</li>
-     *   <li>在 finally 块中记录 SQL 日志、响应时间并按结果分类输出日志</li>
+     *   <li>捕获异常并转换为统一错误结果（容器中注册的透传异常原样上抛，Error 记录后原样上抛）</li>
+     *   <li>在 finally 块中记录 SQL 日志并按结果分类输出日志</li>
      * </ol>
      * </p>
      *
@@ -101,6 +101,9 @@ public abstract class AbstractRequestEntranceLogAop {
         Object resultData = null;
         Throwable ex = null;
 
+        // 是否已在异常分支输出过日志（透传异常与 Error）：为 true 时 finally 中不再按结果输出日志，避免被误记为成功
+        boolean loggedInCatch = false;
+
         // 执行目标业务方法
         try {
             resultData = proceedingJoinPoint.proceed();
@@ -114,10 +117,21 @@ public abstract class AbstractRequestEntranceLogAop {
             resultData = businessResultException.getErrorResult();
 
         // 未预期的系统异常：封装为统一的系统错误结果，并记录详细的错误日志
-        } catch (Exception e) {
+        } catch (Throwable e) {
 
-            // 透传异常（如 Spring Security 权限拒绝异常）原样上抛，交由对应框架处理
+            // Error 属于严重的虚拟机级错误：记录请求信息与异常后原样上抛，不转换为错误结果
+            if (e instanceof Error) {
+                logs.put(LogTag.PARAM, Arrays.toString(proceedingJoinPoint.getArgs()));
+                LogUtil.error(log, logs, e);
+                loggedInCatch = true;
+                throw e;
+            }
+
+            // 透传异常（如 Spring Security 权限拒绝异常）原样上抛，交由对应框架处理；
+            // 以 warn 记录请求信息与异常，避免 finally 中因无返回结果而被记为成功日志
             if (PassThroughExceptionContainer.contains(e)) {
+                log.warn(LogUtil.convertLog(logs), e);
+                loggedInCatch = true;
                 throw e;
             }
 
@@ -137,8 +151,6 @@ public abstract class AbstractRequestEntranceLogAop {
                 logs.put(LogTag.ERROR_USER, userId.toString());
             }
 
-            return resultData;
-
         } finally {
 
             // 记录本次请求过程中执行的 SQL 日志（从 ThreadLocal 中获取）
@@ -147,27 +159,46 @@ public abstract class AbstractRequestEntranceLogAop {
                 logs.put(LogTag.SQL, sqlLog.toString());
             }
 
-            // 判断结果是否为框架统一响应类型且请求失败（业务或系统错误）
-            if (ObjectUtil.isNotNull(resultData) && resultData instanceof AbstractBaseResult<?> result
-                    && !result.isSuccess()) {
-
-                // 获取错误详情，用于判断是业务错误还是系统错误
-                ErrorResult<?> errorResult = result.getErrorResult();
-                // 业务错误使用 warn 级别，系统错误使用 error 级别
-                if (errorResult.autoIdentifyHttpCode().isBusinessError()) {
-                    log.warn(LogUtil.convertLog(logs));
-                } else {
-                    LogUtil.error(log, logs, ex);
-                }
-
-            } else {
-                // 请求成功，记录 info 级别日志
-                LogUtil.info(log, logs);
+            // 透传异常与 Error 已在异常分支记录日志，不再重复输出（finally 中不使用 return，避免丢弃返回值）
+            if (!loggedInCatch) {
+                outputResultLog(resultData, logs, ex);
             }
 
         }
 
         return resultData;
+
+    }
+
+    /**
+     * 按请求结果分类输出日志
+     * <p>
+     * 结果为框架统一响应且失败时，业务错误使用 warn 级别、系统错误使用 error 级别（附异常堆栈）；
+     * 其余情况视为请求成功，记录 info 级别日志。
+     * </p>
+     *
+     * @param resultData 请求结果（可能为 null）
+     * @param logs 日志信息集合
+     * @param ex 捕获到的异常引用，无异常时为 null
+     */
+    private void outputResultLog(Object resultData, Map<String, String> logs, Throwable ex) {
+
+        // 判断结果是否为框架统一响应类型且请求失败（业务或系统错误）
+        if (resultData instanceof AbstractBaseResult<?> result && !result.isSuccess()) {
+
+            // 获取错误详情，用于判断是业务错误还是系统错误
+            ErrorResult<?> errorResult = result.getErrorResult();
+            // 业务错误使用 warn 级别，系统错误使用 error 级别
+            if (errorResult.autoIdentifyHttpCode().isBusinessError()) {
+                log.warn(LogUtil.convertLog(logs));
+            } else {
+                LogUtil.error(log, logs, ex);
+            }
+
+        } else {
+            // 请求成功，记录 info 级别日志
+            LogUtil.info(log, logs);
+        }
 
     }
 

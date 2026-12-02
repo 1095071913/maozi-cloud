@@ -2,7 +2,7 @@ package com.maozi.oauth.token.config.authorization.refresh;
 
 import com.maozi.common.CollectionUtil;
 import com.maozi.oauth.token.config.domain.SecurityUserDetails;
-import com.maozi.oauth.token.constants.Oauth2TokenUserClaimConstants;
+import com.maozi.oauth.token.constant.Oauth2TokenUserClaimConstants;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.AuthenticationProvider;

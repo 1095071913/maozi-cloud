@@ -1,5 +1,6 @@
 package com.maozi.service.api.impl.rest;
 
+import com.maozi.common.ObjectUtil;
 import com.maozi.common.ResultUtil;
 import com.maozi.common.enums.BaseEnum;
 import com.maozi.common.result.AbstractBaseResult;
@@ -11,6 +12,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -44,13 +46,17 @@ public class RestApplicationCode {
     /**
      * 根据枚举名称获取枚举常量列表
      *
-     * @param name 枚举名称（首字母小写）
+     * @param name 枚举名称（首字母小写），未命中任何枚举时返回空列表
      * @return 枚举常量列表
      */
     @Operation(description = "详情")
     @GetMapping(value = PATH + "/{name}/get")
     public AbstractBaseResult<List<BaseEnum>> get(@PathVariable("name") String name) {
-        return ResultUtil.success(EnumConfig.getEnums().get(name));
+
+        // 列表接口无数据时返回空集合而不是 null
+        List<BaseEnum> enums = EnumConfig.getEnums().get(name);
+        return ResultUtil.success(ObjectUtil.isNull(enums) ? Collections.emptyList() : enums);
+
     }
 
 }

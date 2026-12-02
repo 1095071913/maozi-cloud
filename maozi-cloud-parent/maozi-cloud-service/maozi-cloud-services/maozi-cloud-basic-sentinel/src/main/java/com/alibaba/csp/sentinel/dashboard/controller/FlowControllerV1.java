@@ -143,6 +143,10 @@ public class FlowControllerV1 extends AbstractFlowRuleController {
             entity.setGrade(grade);
         }
         if (count != null) {
+            // 与新增规则校验保持一致：阈值不能为负数
+            if (count < 0) {
+                return Result.ofFail(Result.CODE_ERROR, "count should be at lease zero");
+            }
             entity.setCount(count);
         }
         if (strategy != null) {
@@ -185,7 +189,7 @@ public class FlowControllerV1 extends AbstractFlowRuleController {
 
     /** 删除指定 id 的规则并推送应用的规则；id 不存在时直接成功返回（数据为 null）。 */
     @DeleteMapping("/delete.json")
-    @AuthAction(PrivilegeTypeEnum.WRITE_RULE)
+    @AuthAction(PrivilegeTypeEnum.DELETE_RULE)
     public Result<Long> apiDeleteFlowRule(Long id) {
         if (id == null) {
             return Result.ofFail(Result.CODE_ERROR, "id can't be null");

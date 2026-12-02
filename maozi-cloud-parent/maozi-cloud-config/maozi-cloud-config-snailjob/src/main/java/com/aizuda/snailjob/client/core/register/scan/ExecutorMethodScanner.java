@@ -205,7 +205,8 @@ public class ExecutorMethodScanner implements Scanner, ApplicationContextAware {
                     RetryCondition.NoRetry.class
             );
         } catch (Exception e) {
-            SnailJobLog.LOCAL.error("Error loading retry information for {}: {}", executorClass.getName(), e);
+            // 末尾异常对象单独作为堆栈参数，不占占位符
+            SnailJobLog.LOCAL.error("Error loading retry information for {}", executorClass.getName(), e);
         }
 
         return null;

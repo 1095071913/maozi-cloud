@@ -61,6 +61,11 @@ public class ApiDefinitionNacosProvider implements DynamicRuleProvider<List<ApiD
             return new ArrayList<>();
         }
         List<ApiDefinition> list = JSON.parseArray(rules, ApiDefinition.class);
+
+        // 配置内容为字面量 "null" 等情况时解析结果为 null，按空规则集处理，避免遍历 null 抛 NPE
+        if (list == null) {
+            return new ArrayList<>();
+        }
         return list.stream()
                 .map(api -> ApiDefinitionEntity.fromApiDefinition(appName, null, null, api))
                 .collect(Collectors.toList());

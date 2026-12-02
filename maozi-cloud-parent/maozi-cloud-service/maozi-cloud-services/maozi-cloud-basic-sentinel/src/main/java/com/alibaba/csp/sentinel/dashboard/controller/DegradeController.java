@@ -38,6 +38,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
@@ -94,6 +95,12 @@ public class DegradeController {
         }
         try {
             List<DegradeRuleEntity> rules = ruleProvider.getRules(app);
+
+            // 规则提供者未返回数据时按空规则集处理，避免遍历 null 抛 NPE
+            if (rules == null) {
+                rules = new ArrayList<>();
+            }
+
             for (DegradeRuleEntity entity : rules) {
                 entity.setApp(app);
                 entity.setIp(ip);
@@ -115,9 +122,15 @@ public class DegradeController {
         if (checkResult != null) {
             return checkResult;
         }
+
+        // 新增规则由仓储重新生成 id，忽略请求体携带的 id，避免误覆盖已有规则
+        entity.setId(null);
         entity.setGmtCreateAndModified(new Date());
         try {
             entity = repository.save(entity);
+            if (entity == null) {
+                return Result.ofFail(Result.CODE_ERROR, "Failed to save degrade rule");
+            }
         } catch (Exception e) {
             logger.error("Failed to add new degrade rule, app={}, ip={}", entity.getApp(), entity.getIp(), e);
             return Result.ofThrowable(Result.CODE_ERROR, e);
@@ -138,6 +151,12 @@ public class DegradeController {
         if (id == null || id <= 0) {
             return Result.ofFail(Result.CODE_ERROR, "id can't be null or negative");
         }
+
+        // 请求体为空（反序列化得到 null）时直接返回错误结果，避免后续取值抛 NPE
+        if (entity == null) {
+            return Result.ofFail(Result.CODE_ERROR, "bad rule body");
+        }
+
         DegradeRuleEntity oldEntity = repository.findById(id);
         if (oldEntity == null) {
             return Result.ofFail(Result.CODE_ERROR, "Degrade rule does not exist, id=" + id);
@@ -155,6 +174,9 @@ public class DegradeController {
         entity.setGmtModified(new Date());
         try {
             entity = repository.save(entity);
+            if (entity == null) {
+                return Result.ofFail(Result.CODE_ERROR, "Failed to save degrade rule");
+            }
         } catch (Exception e) {
             logger.error("Failed to save degrade rule, id={}, rule={}", id, entity, e);
             return Result.ofThrowable(Result.CODE_ERROR, e);

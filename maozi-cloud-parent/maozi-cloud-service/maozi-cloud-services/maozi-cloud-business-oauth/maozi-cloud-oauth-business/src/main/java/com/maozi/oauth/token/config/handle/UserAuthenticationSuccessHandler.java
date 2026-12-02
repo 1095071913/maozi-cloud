@@ -6,7 +6,6 @@ import com.maozi.common.constant.SymbolConstant;
 import com.maozi.oauth.token.dto.OauthTokenDTO;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.core.OAuth2AccessToken;
 import org.springframework.security.oauth2.core.OAuth2RefreshToken;
@@ -26,7 +25,6 @@ import java.time.Instant;
  * @author maozi
  * @date 2026/11/08
  */
-@Slf4j
 public class UserAuthenticationSuccessHandler
         implements org.springframework.security.web.authentication.AuthenticationSuccessHandler {
 

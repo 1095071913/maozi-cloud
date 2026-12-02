@@ -104,14 +104,18 @@ public class MybatisPlusLog implements Log {
             SqlLogContext.CONTEXT.set(sqlLog);
         }
 
+        // 入参为 null 时直接返回，避免调用 contains 抛 NPE
+        if (Objects.isNull(s)) {
+            return;
+        }
+
         // 处理 SQL 准备语句：提取 SQL 模板（包含 ? 占位符）
         if (s.contains(PREPARING_PREFIX)) {
             s = s.replace(PREPARING_PREFIX, SymbolConstant.EMPTY);
             sqlLog.append(s);
-        }
 
-        // 处理 SQL 参数：将参数值替换到 SQL 模板中的 ? 占位符位置
-        if (s.contains(PARAMETERS_PREFIX)) {
+        // 处理 SQL 参数：将参数值替换到 SQL 模板中的 ? 占位符位置（与准备语句互斥，使用 else if）
+        } else if (s.contains(PARAMETERS_PREFIX)) {
 
             s = s.replace(PARAMETERS_PREFIX, SymbolConstant.EMPTY);
 
@@ -122,10 +126,13 @@ public class MybatisPlusLog implements Log {
 
                 for (String param : params) {
 
-                    // 提取参数值部分（"(" 之前的字符串），并加上单引号包裹
-                    param = SymbolConstant.SINGLE_QUOTE
-                            + param.substring(0, param.indexOf(SymbolConstant.LEFT_PARENTHESIS))
-                            + SymbolConstant.SINGLE_QUOTE;
+                    // 提取参数值部分（"(" 之前的字符串），并加上单引号包裹；
+                    // 参数为 null 或不含 "(类型)" 后缀时无法按括号截取，直接保留原值
+                    int typeIndex = param.indexOf(SymbolConstant.LEFT_PARENTHESIS);
+                    if (typeIndex != -1) {
+                        param = SymbolConstant.SINGLE_QUOTE + param.substring(0, typeIndex)
+                                + SymbolConstant.SINGLE_QUOTE;
+                    }
 
                     // 在 SQL 模板中找到第一个 "?" 占位符，用参数值替换
                     int index = sqlLog.indexOf(SymbolConstant.QUESTION_MARK);

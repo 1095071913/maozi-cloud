@@ -56,6 +56,9 @@ public class RolePermissionServiceImpl extends BaseServiceImpl<RolePermissionMap
     /** 删除校验失败提示语：权限已被角色绑定 */
     private static final String BIND_FORBIDDEN_BY_ROLE_MESSAGE = "【权限】已被角色绑定";
 
+    /** 入参校验失败提示语：角色ID不能为空 */
+    private static final String ROLE_ID_REQUIRED_MESSAGE = "【角色ID】不能为空";
+
     /** 权限服务，用于校验权限是否存在 */
     @Resource(name = SystemServiceConstant.PERMISSION_SERVICE)
     private PermissionService permissionService;
@@ -74,8 +77,9 @@ public class RolePermissionServiceImpl extends BaseServiceImpl<RolePermissionMap
      */
     @Override
     public void checkRoleBindPermissionByPermission(Long permissionId) {
-        LambdaQueryWrapper<RolePermissionDO> wrapper =
-                Wrappers.lambdaQuery(RolePermissionDO.builder().permissionId(permissionId).build());
+        // 显式按权限 ID 限定查询条件：基于实体构造条件时，入参为 null 会退化为无条件的全表统计
+        LambdaQueryWrapper<RolePermissionDO> wrapper = Wrappers.lambdaQuery();
+        wrapper.eq(RolePermissionDO::getPermissionId, permissionId);
         ObjectUtil.checkConditionThrowError(super.count(wrapper) < 1,
                 SystemErrorCode.BUSINESS_ERROR_DEFAULT_CODE, BIND_FORBIDDEN_BY_ROLE_MESSAGE);
     }
@@ -85,17 +89,27 @@ public class RolePermissionServiceImpl extends BaseServiceImpl<RolePermissionMap
      * <p>批量绑定：对每个待绑定权限ID，校验权限存在且尚未绑定后进行保存；
      * 批量解绑：对每个待解绑权限ID，直接删除对应的绑定记录。</p>
      *
-     * @param roleId 角色ID
-     * @param bindPermissionIds 需要绑定的权限ID集合
-     * @param unbindPermissionIds 需要解绑的权限ID集合
+     * @param roleId 角色ID，不能为空
+     * @param bindPermissionIds 需要绑定的权限ID集合，其中的 null 元素会被跳过
+     * @param unbindPermissionIds 需要解绑的权限ID集合，其中的 null 元素会被跳过
+     * @throws com.maozi.common.result.error.exception.BusinessResultException 角色ID为空时抛出
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void updateBind(Long roleId, Set<Long> bindPermissionIds, Set<Long> unbindPermissionIds) {
 
+        // 角色ID为空时，更新与删除条件会缺失角色维度而误删其它数据，必须先校验
+        ObjectUtil.checkConditionThrowError(ObjectUtil.isNotNull(roleId), SystemErrorCode.PARAM_ERROR,
+                ROLE_ID_REQUIRED_MESSAGE);
+
         if (CollectionUtil.isNotEmpty(bindPermissionIds)) {
 
             Consumer<Long> consumer = (permissionId) -> {
+
+                // 入参中的 null 元素不参与绑定
+                if (ObjectUtil.isNull(permissionId)) {
+                    return;
+                }
 
                 RolePermissionDO domainSave =
                         RolePermissionDO.builder().roleId(roleId).permissionId(permissionId).build();
@@ -114,6 +128,12 @@ public class RolePermissionServiceImpl extends BaseServiceImpl<RolePermissionMap
         if (CollectionUtil.isNotEmpty(unbindPermissionIds)) {
 
             Consumer<Long> consumer = (permissionId) -> {
+
+                // 入参中的 null 元素不参与解绑：否则条件只剩角色ID，会删除该角色的全部权限绑定
+                if (ObjectUtil.isNull(permissionId)) {
+                    return;
+                }
+
                 super.remove(Wrappers.lambdaQuery(
                         RolePermissionDO.builder().roleId(roleId).permissionId(permissionId).build()));
             };
@@ -127,11 +147,16 @@ public class RolePermissionServiceImpl extends BaseServiceImpl<RolePermissionMap
     /**
      * 根据多个角色ID获取关联的权限ID集合（去重）
      *
-     * @param roleIds 角色ID列表
+     * @param roleIds 角色ID列表，为空时返回空集合
      * @return 权限ID集合
      */
     @Override
     public Collection<Long> listPermissionByRoleIds(List<Long> roleIds) {
+
+        // 角色ID列表为空时不拼接 IN 条件，否则会生成非法 SQL
+        if (CollectionUtil.isEmpty(roleIds)) {
+            return Set.of();
+        }
 
         LambdaQueryWrapper<RolePermissionDO> wrapper = Wrappers.lambdaQuery();
 
@@ -166,10 +191,14 @@ public class RolePermissionServiceImpl extends BaseServiceImpl<RolePermissionMap
      * 解除角色与所有权限的绑定关系
      * <p>删除指定角色关联的所有角色权限记录。</p>
      *
-     * @param roleId 角色ID
+     * @param roleId 角色ID，不能为空
+     * @throws com.maozi.common.result.error.exception.BusinessResultException 角色ID为空时抛出
      */
     @Override
     public void roleUnbind(Long roleId) {
+        // 角色ID为空时删除条件为空，会演变为全表删除，必须先校验
+        ObjectUtil.checkConditionThrowError(ObjectUtil.isNotNull(roleId), SystemErrorCode.PARAM_ERROR,
+                ROLE_ID_REQUIRED_MESSAGE);
         super.remove(Wrappers.lambdaQuery(RolePermissionDO.builder().roleId(roleId).build()));
     }
 

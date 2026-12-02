@@ -35,9 +35,13 @@ public final class RuleEntityValidator {
 
     /**
      * 校验全部规则实体共有的基础机器字段（app、ip、port）；
-     * 返回首个错误结果，校验通过返回 null。
+     * 返回首个错误结果（实体为空时同样返回错误结果），校验通过返回 null。
      */
     public static <R> Result<R> checkBaseFields(RuleEntity entity) {
+        // 请求体为空（反序列化得到 null）时直接返回错误结果，避免后续取值抛 NPE
+        if (entity == null) {
+            return Result.ofFail(Result.CODE_ERROR, "invalid rule body");
+        }
         if (StringUtil.isBlank(entity.getApp())) {
             return Result.ofFail(Result.CODE_ERROR, "app can't be null or empty");
         }
@@ -72,6 +76,10 @@ public final class RuleEntityValidator {
      * 返回首个错误结果，校验通过返回 null。
      */
     public static <R> Result<R> checkFlowRuleFields(FlowRuleEntity entity) {
+        // 请求体为空（反序列化得到 null）时直接返回错误结果，避免后续取值抛 NPE
+        if (entity == null) {
+            return Result.ofFail(Result.CODE_ERROR, "invalid rule body");
+        }
         if (StringUtil.isBlank(entity.getLimitApp())) {
             return Result.ofFail(Result.CODE_ERROR, "limitApp can't be null or empty");
         }

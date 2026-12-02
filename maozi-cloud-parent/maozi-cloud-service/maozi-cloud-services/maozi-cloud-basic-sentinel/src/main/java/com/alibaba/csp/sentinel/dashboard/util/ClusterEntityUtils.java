@@ -47,6 +47,9 @@ public final class ClusterEntityUtils {
     /** 地址（ip:port）中 ip 与端口之间的分隔符 */
     private static final String ADDRESS_SEPARATOR = ":";
 
+    /** 字符串仅由分隔符组成、取不到 ip 时返回的空串 */
+    private static final String IP_NOT_FOUND = "";
+
     /**
      * 将机器状态封装为应用级 Token 服务端状态：先处理运行在本应用机器上的
      * Token 服务端（含连接数），再处理从客户端配置推断出的外部 Token 服务端
@@ -62,6 +65,12 @@ public final class ClusterEntityUtils {
         // 处理属于本应用的 Token 服务端
         for (ClusterUniversalStatePairVO stateVO : list) {
             ClusterUniversalStateVO state = stateVO.getState();
+
+            // 机器未返回模式信息（如客户端版本不支持）时无法判断模式，跳过
+            if (state == null || state.getStateInfo() == null) {
+                continue;
+            }
+
             Integer mode = state.getStateInfo().getMode();
 
             if (Objects.equals(mode, ClusterStateManager.CLUSTER_SERVER)) {
@@ -75,7 +84,8 @@ public final class ClusterEntityUtils {
                         .setPort(serverStatePort)
                         .setState(serverStateVO)
                         .setBelongToApp(true)
-                        .setConnectedCount(serverStateVO.getConnection().stream()
+                        .setConnectedCount(serverStateVO.getConnection() == null ? 0
+                                : serverStateVO.getConnection().stream()
                                 .mapToInt(ConnectionGroupVO::getConnectedCount)
                                 .sum()
                         )
@@ -86,6 +96,12 @@ public final class ClusterEntityUtils {
         // 处理来自其他应用的 Token 服务端
         for (ClusterUniversalStatePairVO stateVO : list) {
             ClusterUniversalStateVO state = stateVO.getState();
+
+            // 机器未返回模式信息（如客户端版本不支持）时无法判断模式，跳过
+            if (state == null || state.getStateInfo() == null) {
+                continue;
+            }
+
             Integer mode = state.getStateInfo().getMode();
 
             if (Objects.equals(mode, ClusterStateManager.CLUSTER_CLIENT)) {
@@ -131,6 +147,12 @@ public final class ClusterEntityUtils {
         Map<String, AppClusterClientStateWrapVO> map = new HashMap<>(list.size());
         for (ClusterUniversalStatePairVO stateVO : list) {
             ClusterUniversalStateVO state = stateVO.getState();
+
+            // 机器未返回模式信息（如客户端版本不支持）时无法判断模式，跳过
+            if (state == null || state.getStateInfo() == null) {
+                continue;
+            }
+
             Integer mode = state.getStateInfo().getMode();
 
             if (Objects.equals(mode, ClusterStateManager.CLUSTER_CLIENT)) {
@@ -161,6 +183,12 @@ public final class ClusterEntityUtils {
         Map<String, ClusterGroupEntity> map = new HashMap<>(list.size());
         for (ClusterUniversalStatePairVO stateVO : list) {
             ClusterUniversalStateVO state = stateVO.getState();
+
+            // 机器未返回模式信息（如客户端版本不支持）时无法判断模式，跳过
+            if (state == null || state.getStateInfo() == null) {
+                continue;
+            }
+
             Integer mode = state.getStateInfo().getMode();
             String ip = stateVO.getIp();
             if (Objects.equals(mode, ClusterStateManager.CLUSTER_SERVER)) {
@@ -186,6 +214,12 @@ public final class ClusterEntityUtils {
         }
         for (ClusterUniversalStatePairVO stateVO : list) {
             ClusterUniversalStateVO state = stateVO.getState();
+
+            // 机器未返回模式信息（如客户端版本不支持）时无法判断模式，跳过
+            if (state == null || state.getStateInfo() == null) {
+                continue;
+            }
+
             Integer mode = state.getStateInfo().getMode();
             String ip = stateVO.getIp();
             if (Objects.equals(mode, ClusterStateManager.CLUSTER_CLIENT)) {
@@ -219,10 +253,13 @@ public final class ClusterEntityUtils {
 
     /** 返回 {@code ip:port} 字符串的 ip 部分，不含冒号时返回整个字符串 */
     private static String getIp(String str) {
-        if (str.contains(ADDRESS_SEPARATOR)) {
-            return str.split(ADDRESS_SEPARATOR)[0];
+        if (!str.contains(ADDRESS_SEPARATOR)) {
+            return str;
         }
-        return str;
+        String[] segments = str.split(ADDRESS_SEPARATOR);
+
+        // 按 split 结果做索引访问前先校验长度：字符串仅由分隔符组成（如 ":"）时结果为空数组
+        return segments.length > 0 ? segments[0] : IP_NOT_FOUND;
     }
 
     /** 私有构造方法，防止实例化 */

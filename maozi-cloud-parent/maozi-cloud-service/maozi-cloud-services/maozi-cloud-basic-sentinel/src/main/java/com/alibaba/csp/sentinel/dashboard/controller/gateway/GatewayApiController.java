@@ -40,9 +40,12 @@ import org.springframework.web.bind.annotation.RestController;
 import javax.servlet.http.HttpServletRequest;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 import static com.alibaba.csp.sentinel.adapter.gateway.common.SentinelGatewayConstants.URL_MATCH_STRATEGY_EXACT;
 import static com.alibaba.csp.sentinel.adapter.gateway.common.SentinelGatewayConstants.URL_MATCH_STRATEGY_PREFIX;
@@ -61,6 +64,13 @@ public class GatewayApiController {
 
     /** 日志记录器。 */
     private static final Logger logger = LoggerFactory.getLogger(GatewayApiController.class);
+
+    /**
+     * 合法的 URL 匹配策略集合（只读），避免在循环体内重复创建临时集合。
+     * 本模块沿用 Sentinel 官方父工程、按 Java 8 编译，不能使用 Java 9 才提供的 Set.of。
+     */
+    private static final Set<Integer> URL_MATCH_STRATEGIES = Collections.unmodifiableSet(new HashSet<>(
+            Arrays.asList(URL_MATCH_STRATEGY_EXACT, URL_MATCH_STRATEGY_PREFIX, URL_MATCH_STRATEGY_REGEX)));
 
     /** 保存网关 API 分组的内存仓储。 */
     private final InMemApiDefinitionStore repository;
@@ -91,6 +101,12 @@ public class GatewayApiController {
 
         try {
             List<ApiDefinitionEntity> apis = ruleProvider.getRules(app);
+
+            // 规则提供者未返回数据时按空规则集处理，避免遍历 null 抛 NPE
+            if (apis == null) {
+                apis = new ArrayList<>();
+            }
+
             for (ApiDefinitionEntity entity : apis) {
                 entity.setApp(app);
                 entity.setIp(ip);
@@ -111,6 +127,11 @@ public class GatewayApiController {
     @PostMapping("/new.json")
     @AuthAction(AuthService.PrivilegeTypeEnum.WRITE_RULE)
     public Result<ApiDefinitionEntity> addApi(HttpServletRequest request, @RequestBody AddApiReqVO reqVo) {
+
+        // 请求体为空（反序列化得到 null）时直接返回错误结果，避免后续取值抛 NPE
+        if (reqVo == null) {
+            return Result.ofFail(Result.CODE_ERROR, "bad request body");
+        }
 
         // 缓存应用、IP、端口与 API 名称，避免同一方法内重复调用
         String app = reqVo.getApp();
@@ -154,13 +175,20 @@ public class GatewayApiController {
 
         entity.setGmtCreateAndModified(new Date());
 
-        return saveAndPublish(entity, app, "add");
+        // 持久化与推送均使用去除首尾空白后的应用名，保证推送的应用与刚保存的数据一致
+        return saveAndPublish(entity, trimmedApp, "add");
     }
 
     /** 更新指定 id 的 API 分组的断言条目，随后将应用的 API 分组推送至 Nacos。 */
     @PostMapping("/save.json")
     @AuthAction(AuthService.PrivilegeTypeEnum.WRITE_RULE)
     public Result<ApiDefinitionEntity> updateApi(@RequestBody UpdateApiReqVO reqVo) {
+
+        // 请求体为空（反序列化得到 null）时直接返回错误结果，避免后续取值抛 NPE
+        if (reqVo == null) {
+            return Result.ofFail(Result.CODE_ERROR, "bad request body");
+        }
+
         String app = reqVo.getApp();
         if (StringUtil.isBlank(app)) {
             return Result.ofFail(Result.CODE_ERROR, "app can't be null or empty");
@@ -187,7 +215,8 @@ public class GatewayApiController {
 
         entity.setGmtModified(new Date());
 
-        return saveAndPublish(entity, app, "update");
+        // 以已保存实体所属的应用为准推送，避免请求体应用名与实体不一致时推错应用
+        return saveAndPublish(entity, entity.getApp(), "update");
     }
 
     /** 删除指定 id 的 API 分组并推送应用的 API 分组；id 不存在时直接成功返回（数据为 null）。 */
@@ -239,10 +268,14 @@ public class GatewayApiController {
 
         List<ApiPredicateItemEntity> entities = new ArrayList<>(predicateItems.size());
         for (ApiPredicateItemVO predicateItem : predicateItems) {
+            // 列表元素为 null（前端传入 [null]）时直接拒绝，避免取值抛 NPE
+            if (predicateItem == null) {
+                throw new IllegalArgumentException("predicateItem can't be null");
+            }
+
             // 匹配策略
             Integer matchStrategy = predicateItem.getMatchStrategy();
-            if (!Arrays.asList(URL_MATCH_STRATEGY_EXACT, URL_MATCH_STRATEGY_PREFIX,
-                    URL_MATCH_STRATEGY_REGEX).contains(matchStrategy)) {
+            if (!URL_MATCH_STRATEGIES.contains(matchStrategy)) {
                 throw new IllegalArgumentException("invalid matchStrategy: " + matchStrategy);
             }
 
@@ -264,6 +297,10 @@ public class GatewayApiController {
     private Result<ApiDefinitionEntity> saveAndPublish(ApiDefinitionEntity entity, String app, String action) {
         try {
             entity = repository.save(entity);
+            // 仓储保存失败（返回 null）时不再推送规则
+            if (entity == null) {
+                return Result.ofFail(Result.CODE_ERROR, "Failed to save gateway api");
+            }
         } catch (Exception e) {
             logger.error("{} gateway api error:", action, e);
             return Result.ofThrowable(Result.CODE_ERROR, e);

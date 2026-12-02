@@ -280,12 +280,19 @@ public class BaseApplication {
             properties.put(APPLICATION_VERSION_KEY, version);
         }
 
-        // 推导应用名并截取项目简称，服务名读取失败时终止启动
+        // 推导应用名并截取项目简称，服务名读取失败或格式不符时终止启动
         String applicationName = getApplicationName();
         if (StringUtils.isEmpty(applicationName)) {
             throw new ApplicationBootstrapException("服务名读取失败");
         }
         String applicationProjectAbbreviation = applicationName.replace(PROJECT_PREFIX, SymbolConstant.EMPTY);
+
+        // 截取前先校验长度：服务名须形如 maozi-cloud-{项目简称}-service，否则截取项目简称会越界
+        if (applicationProjectAbbreviation.length() <= PROJECT_NAME_SUFFIX_LENGTH) {
+            throw new ApplicationBootstrapException(
+                    "服务名格式非法，应形如 maozi-cloud-{项目简称}-service：" + applicationName);
+        }
+
         applicationProjectAbbreviation = applicationProjectAbbreviation.substring(0,
                 applicationProjectAbbreviation.length() - PROJECT_NAME_SUFFIX_LENGTH);
 

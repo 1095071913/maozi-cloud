@@ -20,7 +20,8 @@ CREATE TABLE IF NOT EXISTS `sentinel_metric` (
   `success_qps`   BIGINT       NOT NULL DEFAULT 0 COMMENT '成功QPS',
   `block_qps`     BIGINT       NOT NULL DEFAULT 0 COMMENT '拒绝QPS',
   `exception_qps` BIGINT       NOT NULL DEFAULT 0 COMMENT '异常QPS',
-  `rt`            DOUBLE       NOT NULL DEFAULT 0 COMMENT '总RT（平均RT*成功QPS）',
+  -- 小数一律使用 decimal（建表规约禁止 float/double）；总 RT 为平均 RT × 成功 QPS，保留 4 位小数足够
+  `rt`            DECIMAL(20, 4) NOT NULL DEFAULT 0 COMMENT '总RT（平均RT*成功QPS）',
   `count`         INT          NOT NULL DEFAULT 0 COMMENT '聚合条数',
   PRIMARY KEY (`id`),
   -- Semantic uniqueness: one aggregated row per app/resource/timestamp, re-pulled data is overwritten by upsert.

@@ -120,9 +120,14 @@ public class RestTemplate extends org.springframework.web.client.RestTemplate {
                 logs.put(LogTag.DATA, data.toString());
             }
 
-            // 非生产环境才记录请求参数，避免生产环境敏感信息写入日志
+            // 非生产环境才记录请求参数，避免生产环境敏感信息写入日志；
+            // 辅助日志读取失败不得影响已经成功的业务请求结果，单独隔离
             if (EnvironmentUtil.notEnvironment(EnvironmentTypeEnum.PROD)) {
-                appendRequestParamLog(request, logs);
+                try {
+                    appendRequestParamLog(request, logs);
+                } catch (Exception e) {
+                    log.warn("Read request param for log failed", e);
+                }
             }
 
             return data;
@@ -140,6 +145,17 @@ public class RestTemplate extends org.springframework.web.client.RestTemplate {
             // RestClientException 原样上抛，其他异常包装为 RestClientException
             throw ex instanceof RestClientException restClientException ? restClientException
                     : new RestClientException(ex.getMessage(), ex);
+
+        } catch (Error e) {
+
+            // Error 同样记录链路日志后原样上抛，避免 finally 中因无返回结果被误记为成功
+            error = true;
+            ex = e;
+
+            // 记录异常相关的用户与请求参数到日志
+            fillErrorLog(request, logs, ex);
+
+            throw e;
 
         } finally {
 
@@ -165,9 +181,13 @@ public class RestTemplate extends org.springframework.web.client.RestTemplate {
      */
     private void outputFinallyLog(ClientHttpResponse response, Map<String, String> logs, boolean error, Throwable ex) {
 
-        // 确保响应流被关闭，防止资源泄漏
+        // 确保响应流被关闭，防止资源泄漏；关闭失败不向外抛出，避免覆盖 try 块中的原始异常并跳过后续日志输出
         if (response != null) {
-            response.close();
+            try {
+                response.close();
+            } catch (Exception e) {
+                log.warn("Close response failed", e);
+            }
         }
 
         // 收集本次请求链路中累积的 SQL 日志
@@ -193,9 +213,10 @@ public class RestTemplate extends org.springframework.web.client.RestTemplate {
      * @throws Exception 流读取异常，由调用方决定处理方式
      */
     private void appendRequestParamLog(ClientHttpRequest request, Map<String, String> logs) throws Exception {
-        InputStream paramData = parse(request.getBody());
-        String requestParam = new String(readStream(paramData), StandardCharsets.UTF_8);
-        logs.put(LogTag.PARAM, requestParam);
+        try (InputStream paramData = parse(request.getBody())) {
+            String requestParam = new String(readStream(paramData), StandardCharsets.UTF_8);
+            logs.put(LogTag.PARAM, requestParam);
+        }
     }
 
     /**
@@ -235,11 +256,19 @@ public class RestTemplate extends org.springframework.web.client.RestTemplate {
      * 以便在日志中记录请求参数。
      * </p>
      *
-     * @param out 输出流（实际类型为 ByteArrayOutputStream）
+     * @param out 输出流（缓冲型请求实现的请求体为 ByteArrayOutputStream）
      * @return 包含相同字节数据的输入流
+     * @throws IllegalStateException 请求体不是缓冲型输出流、无法读取时抛出
      */
     private ByteArrayInputStream parse(final OutputStream out) {
-        ByteArrayOutputStream byteArrayOutputStream = (ByteArrayOutputStream) out;
+
+        // 流式请求实现（如流式/非缓冲的请求工厂）的请求体不是 ByteArrayOutputStream，直接强转会抛 ClassCastException
+        if (!(out instanceof ByteArrayOutputStream byteArrayOutputStream)) {
+            String bodyType = ObjectUtil.isNull(out) ? "null" : out.getClass().getName();
+            throw new IllegalStateException(
+                    "Request body is not buffered and cannot be read for logging: " + bodyType);
+        }
+
         return new ByteArrayInputStream(byteArrayOutputStream.toByteArray());
     }
 

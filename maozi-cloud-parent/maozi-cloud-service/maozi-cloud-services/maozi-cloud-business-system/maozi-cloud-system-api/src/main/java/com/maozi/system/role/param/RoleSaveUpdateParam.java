@@ -2,6 +2,7 @@ package com.maozi.system.role.param;
 
 import com.maozi.base.enums.StatusEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.NotBlank;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -30,6 +31,7 @@ public class RoleSaveUpdateParam implements Serializable {
 
     /** 角色名称 */
     @Schema(description = "名称")
+    @NotBlank(message = "名称不能为空")
     private String name;
 
     /** 角色描述 */

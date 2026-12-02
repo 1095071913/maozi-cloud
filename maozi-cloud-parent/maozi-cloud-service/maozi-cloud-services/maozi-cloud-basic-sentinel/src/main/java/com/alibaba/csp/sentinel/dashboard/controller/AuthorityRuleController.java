@@ -38,6 +38,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
@@ -99,6 +100,12 @@ public class AuthorityRuleController {
         }
         try {
             List<AuthorityRuleEntity> rules = ruleProvider.getRules(app);
+
+            // 规则提供者未返回数据时按空规则集处理，避免遍历 null 抛 NPE
+            if (rules == null) {
+                rules = new ArrayList<>();
+            }
+
             for (AuthorityRuleEntity entity : rules) {
                 entity.setApp(app);
                 entity.setIp(ip);
@@ -154,12 +161,17 @@ public class AuthorityRuleController {
         entity.setGmtCreateAndModified(new Date());
         try {
             entity = repository.save(entity);
+            if (entity == null) {
+                return Result.ofFail(Result.CODE_ERROR, "Failed to save authority rule");
+            }
         } catch (Exception e) {
             logger.error("Failed to add authority rule", e);
             return Result.ofThrowable(Result.CODE_ERROR, e);
         }
         if (!publishRules(entity.getApp())) {
-            logger.info("Publish authority rules failed after rule add");
+            if (logger.isInfoEnabled()) {
+                logger.info("Publish authority rules failed after rule add");
+            }
         }
         return Result.ofSuccess(entity);
     }
@@ -190,7 +202,9 @@ public class AuthorityRuleController {
             return Result.ofThrowable(Result.CODE_ERROR, e);
         }
         if (!publishRules(entity.getApp())) {
-            logger.info("Publish authority rules failed after rule update");
+            if (logger.isInfoEnabled()) {
+                logger.info("Publish authority rules failed after rule update");
+            }
         }
         return Result.ofSuccess(entity);
     }
@@ -209,6 +223,8 @@ public class AuthorityRuleController {
         try {
             repository.delete(id);
         } catch (Exception e) {
+            // 捕获异常必须记录日志，保留堆栈便于定位删除失败原因
+            logger.error("Failed to delete authority rule, id={}", id, e);
             return Result.ofFail(Result.CODE_ERROR, e.getMessage());
         }
         if (!publishRules(oldEntity.getApp())) {

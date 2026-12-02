@@ -17,6 +17,7 @@ package com.alibaba.csp.sentinel.dashboard.rule;
 
 import com.alibaba.csp.sentinel.dashboard.client.SentinelApiClient;
 import com.alibaba.csp.sentinel.dashboard.datasource.entity.rule.FlowRuleEntity;
+import com.alibaba.csp.sentinel.dashboard.discovery.AppInfo;
 import com.alibaba.csp.sentinel.dashboard.discovery.AppManagement;
 import com.alibaba.csp.sentinel.dashboard.discovery.MachineInfo;
 import com.alibaba.csp.sentinel.util.StringUtil;
@@ -49,14 +50,19 @@ public class FlowRuleApiProvider implements DynamicRuleProvider<List<FlowRuleEnt
 
     /**
      * 从应用的 Sentinel 客户端拉取当前流控规则。健康机器按最近心跳时间排序，
-     * 从心跳最新的机器读取规则；应用名为空或无健康机器时返回空列表
+     * 从心跳最新的机器读取规则；应用名为空、应用未注册或无健康机器时返回空列表
      */
     @Override
     public List<FlowRuleEntity> getRules(String appName) throws Exception {
         if (StringUtil.isBlank(appName)) {
             return new ArrayList<>();
         }
-        List<MachineInfo> list = appManagement.getDetailApp(appName).getMachines()
+        // 应用未注册（或已被移除）时 getDetailApp 返回 null，按无规则处理
+        AppInfo appInfo = appManagement.getDetailApp(appName);
+        if (appInfo == null) {
+            return new ArrayList<>();
+        }
+        List<MachineInfo> list = appInfo.getMachines()
                 .stream()
                 .filter(MachineInfo::isHealthy)
                 .sorted((e1, e2) -> Long.compare(e2.getLastHeartbeat(),

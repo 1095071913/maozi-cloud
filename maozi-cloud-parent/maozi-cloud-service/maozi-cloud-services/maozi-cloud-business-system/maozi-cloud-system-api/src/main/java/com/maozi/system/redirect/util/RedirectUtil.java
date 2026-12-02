@@ -29,11 +29,11 @@ public final class RedirectUtil {
      * 将重定向类型的值写入 {@code X-Redirect} 响应头；当前线程无响应上下文时不做处理。
      * </p>
      *
-     * @param redirectType 重定向类型
+     * @param redirectType 重定向类型，为 null 时不做处理
      */
     public static void redirect(RedirectTypeEnum redirectType) {
         HttpServletResponse response = WebUtil.getResponse();
-        if (ObjectUtil.isNotNull(response)) {
+        if (ObjectUtil.isNotNull(response) && ObjectUtil.isNotNull(redirectType)) {
             response.setHeader(REDIRECT_KEY, redirectType.getValue().toString());
         }
     }

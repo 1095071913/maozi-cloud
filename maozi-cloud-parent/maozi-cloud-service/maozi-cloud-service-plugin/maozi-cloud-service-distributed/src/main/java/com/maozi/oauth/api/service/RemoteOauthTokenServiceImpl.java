@@ -4,7 +4,7 @@ import com.maozi.common.ObjectUtil;
 import com.maozi.oauth.token.api.OauthTokenService;
 import com.maozi.oauth.token.api.rest.RestOauthTokenService;
 import com.maozi.oauth.token.api.rpc.RpcOauthTokenService;
-import com.maozi.oauth.token.constants.Oauth2TokenUserClaimConstants;
+import com.maozi.oauth.token.constant.Oauth2TokenUserClaimConstants;
 import com.maozi.service.api.annotation.RemoteResource;
 import com.maozi.service.config.RemoteOauthTokenServiceConfiguration;
 import jakarta.annotation.Resource;
@@ -31,6 +31,9 @@ public class RemoteOauthTokenServiceImpl implements OauthTokenService {
 
     /** 内省调用模式：RPC（Dubbo） */
     private static final String MODE_RPC = "rpc";
+
+    /** 资源名称：令牌内省结果，用于异常提示信息 */
+    private static final String RESOURCE_NAME_INTROSPECT = "令牌内省结果";
 
     /** 内省调用模式：rpc 走 Dubbo，其余走 REST；未配置时视为 rpc */
     @Value("${spring.security.oauth2.resourceserver.opaquetoken.mode:}")
@@ -59,9 +62,10 @@ public class RemoteOauthTokenServiceImpl implements OauthTokenService {
 
         if (StringUtils.isNotEmpty(mode) && !MODE_RPC.equalsIgnoreCase(mode)) {
 
-            // REST 返回的时间与用户 ID 为字符串，还原为内省器所需的 Instant/Long 类型
+            // REST 返回的时间与用户 ID 为字符串，还原为内省器所需的 Instant/Long 类型；
+            // 远程调用结果必须非空，为空直接抛出异常，避免后续取值抛 NPE
             Map<String, Object> introspectResultData = restOauthTokenService.introspectResult(token)
-                    .getResultDataThrowError();
+                    .getResultNotNullDataThrowError(RESOURCE_NAME_INTROSPECT);
 
             Object iatObj = introspectResultData.get(OAuth2TokenIntrospectionClaimNames.IAT);
             if (ObjectUtil.isNotNull(iatObj)) {
@@ -86,7 +90,8 @@ public class RemoteOauthTokenServiceImpl implements OauthTokenService {
             return introspectResultData;
 
         } else {
-            return rpcOauthTokenService.introspectResult(token).getResultDataThrowError();
+            return rpcOauthTokenService.introspectResult(token)
+                    .getResultNotNullDataThrowError(RESOURCE_NAME_INTROSPECT);
         }
 
     }

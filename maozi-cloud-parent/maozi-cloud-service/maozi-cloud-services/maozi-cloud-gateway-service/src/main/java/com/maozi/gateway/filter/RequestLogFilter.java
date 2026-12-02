@@ -36,9 +36,9 @@ import java.util.Objects;
 /**
  * 请求日志全局过滤器。
  * <p>
- * 在网关层面记录每个请求的基本信息（IP、类型、URL、方法），
+ * 在网关层面收集每个请求的基本信息（IP、类型、URL、方法），
  * 并通过 {@link ServerHttpResponseAgent} 代理响应对象，
- * 在响应返回时自动补充响应耗时（RT）和响应数据。
+ * 在响应返回时由代理统一输出网关请求日志。
  * </p>
  *
  * @author maozi
@@ -53,10 +53,9 @@ public class RequestLogFilter implements GlobalFilter, Ordered {
     /**
      * 过滤器核心逻辑。
      * <p>
-     * 1. 记录请求开始时间戳；
-     * 2. 收集请求 IP、日志类型、请求 URL、HTTP 方法等基本信息；
-     * 3. 使用 {@link ServerHttpResponseAgent} 包装原始响应，
-     *    使得响应写入时自动记录日志和注入链路追踪 ID。
+     * 1. 收集请求 IP、日志类型、请求 URL、HTTP 方法等基本信息；
+     * 2. 使用 {@link ServerHttpResponseAgent} 包装原始响应，
+     *    使得响应写入时自动记录日志。
      * </p>
      *
      * @param exchange 服务端 Web 交换上下文
@@ -66,7 +65,7 @@ public class RequestLogFilter implements GlobalFilter, Ordered {
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
 
-        // 构建日志信息 Map（后续固定写入 IP/TYPE/URL/METHOD 及 RT/DATA 标签，指定初始容量）
+        // 构建日志信息 Map（固定写入 IP/TYPE/URL/METHOD 标签，指定初始容量）
         Map<String, String> logs = new LinkedHashMap<>(LOG_MAP_INITIAL_CAPACITY);
 
         ServerHttpRequest request = exchange.getRequest();

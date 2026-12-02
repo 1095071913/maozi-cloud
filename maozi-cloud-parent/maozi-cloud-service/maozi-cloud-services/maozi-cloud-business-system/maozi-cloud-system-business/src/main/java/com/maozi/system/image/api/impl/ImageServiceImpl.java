@@ -107,7 +107,8 @@ public class ImageServiceImpl implements ImageService {
 
         // 保存路径为所有文件共用的目录前缀，循环外获取一次即可
         String path = param.getPath();
-    files.forEach(file -> results.add(handler.upload(file, path)));
+
+        files.forEach(file -> results.add(handler.upload(file, path)));
 
         return results;
 

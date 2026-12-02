@@ -48,9 +48,9 @@ import java.util.function.Consumer;
  * Stream 消息入口日志切面
  * <p>
  * 拦截 Spring Cloud Stream 消费者方法，在消息处理前后记录日志信息，
- * 包括消息 ID、Topic、处理函数名、消息参数、SQL 日志和响应时间。
+ * 包括消息 ID、Topic、处理函数名、消息参数和 SQL 日志。
  * 从消息头中恢复版本号、测试流量标记与当前登录用户信息到链路上下文。
- * 异常时记录错误信息和堆栈行号。
+ * 异常时以 error 级别记录异常信息与堆栈。
  * </p>
  *
  * @author maozi
@@ -120,11 +120,12 @@ public class StreamEntranceLogAop {
         // 记录消息类型、消息 ID、Topic 与消费方法
         fillMessageLogs(headers, logs, proceedingJoinPoint.getSignature());
 
-        // 从消息头中恢复版本号、测试流量标记与当前登录用户信息到链路上下文
-        restoreContextFromHeaders(headers);
-
-        Exception ex = null;
+        Throwable ex = null;
         try {
+
+            // 从消息头中恢复版本号、测试流量标记与当前登录用户信息到链路上下文；
+            // 放在 try 内：恢复过程中任一步失败，已在 try 之前写入的上下文也能在 finally 中被清理
+            restoreContextFromHeaders(headers);
 
             // 执行消息消费逻辑
             resultData.accept(message);
@@ -134,29 +135,33 @@ public class StreamEntranceLogAop {
                 logs.put(LogTag.PARAM, message.getPayload().toString());
             }
 
-        } catch (Exception e) {
+        } catch (Throwable e) {
 
             ex = e;
 
             // 生产环境异常时补充记录消息参数
             logs.put(LogTag.PARAM, message.getPayload().toString());
 
-            // 异常原样上抛，交由消息容器按消费失败处理
+            // 异常原样上抛，交由消息容器按消费失败处理（含 Error，避免被误记为消费成功）
             throw e;
 
         } finally {
 
-            // 记录消息处理过程中的 SQL 日志
-            StringBuilder sqlLog = SqlLogContext.CONTEXT.get();
-            if (ObjectUtil.isNotNull(sqlLog)) {
-                logs.put(LogTag.SQL, sqlLog.toString());
+            try {
+
+                // 记录消息处理过程中的 SQL 日志
+                StringBuilder sqlLog = SqlLogContext.CONTEXT.get();
+                if (ObjectUtil.isNotNull(sqlLog)) {
+                    logs.put(LogTag.SQL, sqlLog.toString());
+                }
+
+                // 按处理结果以 info/error 级别输出日志
+                LogUtil.log(log, ObjectUtil.isNotNull(ex), logs, ex);
+
+            } finally {
+                // 无论日志输出是否异常都清理线程上下文，防止线程池复用导致数据泄漏
+                AbstractRequestContextHolder.clearContext();
             }
-
-            // 按处理结果以 info/error 级别输出日志
-            LogUtil.log(log, ObjectUtil.isNotNull(ex), logs, ex);
-
-            // 清理线程上下文，防止线程池复用导致数据泄漏
-            AbstractRequestContextHolder.clearContext();
 
         }
 

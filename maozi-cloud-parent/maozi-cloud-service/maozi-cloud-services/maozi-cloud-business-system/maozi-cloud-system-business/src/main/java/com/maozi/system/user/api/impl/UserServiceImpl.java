@@ -27,6 +27,7 @@ import com.maozi.common.CollectionUtil;
 import com.maozi.common.ObjectUtil;
 import com.maozi.common.context.CurrentUserInfoContext;
 import com.maozi.common.dto.CurrentUserInfoDTO;
+import com.maozi.common.result.error.code.SystemErrorCode;
 import com.maozi.common.result.error.exception.BusinessResultException;
 import com.maozi.oauth.client.api.rpc.RpcClientService;
 import com.maozi.oauth.token.api.rpc.RpcOauthTokenService;
@@ -86,6 +87,18 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, UserDO> impleme
      */
     @SuppressWarnings("java:S2068")
     private static final String OLD_PASSWORD_MISMATCH_MESSAGE = "旧密码不正确";
+
+    /**
+     * 修改密码入参不成对时的提示语
+     * <p>
+     * SuppressWarnings 说明：静态扫描会误判该提示语为硬编码密码。
+     * </p>
+     */
+    @SuppressWarnings("java:S2068")
+    private static final String PASSWORD_NOT_PAIRED_MESSAGE = "旧密码与新密码需同时传入";
+
+    /** 资源名称后缀：状态，用于异常提示信息 */
+    private static final String RESOURCE_SUFFIX_STATUS = "状态";
 
     /** 密码编码器（DelegatingPasswordEncoder，默认 {bcrypt} 算法），用于密码加密与比对校验 */
     private static final PasswordEncoder PASSWORD_ENCODER =
@@ -174,9 +187,13 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, UserDO> impleme
      * @param id    用户ID，新增时为空，更新时为已有用户ID
      * @param param 用户新增/更新参数
      * @return 新增或更新后的用户ID
+     * @throws BusinessResultException 参数为空、客户端不可用、用户名已占用或数据不存在时抛出
      */
     @Transactional(rollbackFor = Exception.class)
     public Long adminSaveUpdate(Long id, UserSaveUpdateParam param) {
+
+        // 公共方法无法约束调用方传参，先判空防御
+        ObjectUtil.isNullThrowError(param, getResourceName());
 
         boolean hasId = ObjectUtil.isNotNull(id);
         if (hasId) {
@@ -210,6 +227,9 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, UserDO> impleme
         if (StringUtils.isNotBlank(password)) {
             // 密码非空时先加密再入库
             param.setPassword(PASSWORD_ENCODER.encode(password));
+        } else {
+            // 密码为空串或空白串时置空：否则会以明文空串覆盖库中密码（新增场景由参数校验保证密码非空）
+            param.setPassword(null);
         }
 
         id = super.saveUpdate(id, param);
@@ -261,11 +281,15 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, UserDO> impleme
      *
      * @param id    需要更新状态的用户ID
      * @param param 状态参数，包含目标状态值
+     * @throws BusinessResultException 参数或目标状态为空、用户不存在时抛出
      */
     @Transactional(rollbackFor = Exception.class)
     public void adminUpdateStatus(Long id, RequestParam<StatusEnum> param) {
 
+        // 参数与目标状态不能为空，否则会执行无意义的更新
+        ObjectUtil.isNullThrowError(param, SystemErrorCode.PARAM_ERROR);
         StatusEnum status = param.getData();
+        ObjectUtil.isNullThrowError(status, SystemErrorCode.PARAM_ERROR, RESOURCE_SUFFIX_STATUS);
 
         UserDO user = super.getByIdThrowError(id, UserDO::getUsername, UserDO::getClientId, UserDO::getStatus);
 
@@ -297,38 +321,56 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, UserDO> impleme
      * </p>
      *
      * @param param 个人信息更新参数（姓名、头像、旧密码、新密码）
+     * @throws BusinessResultException 未登录、参数为空、旧密码与新密码未成对传入、
+     * 旧密码校验不通过或用户不存在时抛出
      */
     @Transactional(rollbackFor = Exception.class)
     public void adminIndividualUpdate(UserIndividualUpdateParam param) {
 
-        Long userId = CurrentUserInfoContext.CONTEXT.get(CurrentUserInfoDTO::getUserId);
+        // 公共方法无法约束调用方传参，先判空防御
+        ObjectUtil.isNullThrowError(param, getResourceName());
+
+        // 缓存当前登录用户信息，用户 ID、客户端 ID 与用户名共用，避免同一方法内重复获取
+        CurrentUserInfoDTO currentUserInfo = CurrentUserInfoContext.CONTEXT.get();
+
+        // 未登录（上下文中无用户信息）时不允许修改
+        ObjectUtil.isNullThrowError(currentUserInfo, SystemErrorCode.USER_AUTH_ERROR);
+        Long userId = currentUserInfo.getUserId();
+        ObjectUtil.isNullThrowError(userId, SystemErrorCode.USER_AUTH_ERROR);
 
         String paramPassword = param.getPassword();
         String paramNewPassword = param.getNewPassword();
 
-        // 旧密码与新密码同时传入时，先校验旧密码，再将新密码加密
-        if (StringUtils.isNotBlank(paramPassword) && StringUtils.isNotBlank(paramNewPassword)) {
-            UserDO domain = super.getByIdThrowError(userId, UserDO::getPassword);
+        boolean hasOldPassword = StringUtils.isNotBlank(paramPassword);
+        boolean hasNewPassword = StringUtils.isNotBlank(paramNewPassword);
+
+        // 旧密码与新密码必须成对传入：只传其一会跳过旧密码校验，或导致新密码以明文入库
+        ObjectUtil.checkConditionThrowError(hasOldPassword == hasNewPassword, SystemErrorCode.PARAM_ERROR,
+                PASSWORD_NOT_PAIRED_MESSAGE);
+
+        // 两者均未传入时不修改密码，置空以便更新时忽略该字段
+        String encodedPassword = null;
+        if (hasOldPassword) {
+            UserDO passwordDomain = super.getByIdThrowError(userId, UserDO::getPassword);
 
             // 旧密码与库中密文不匹配时抛出业务异常
-            if (!PASSWORD_ENCODER.matches(paramPassword, domain.getPassword())) {
+            if (!PASSWORD_ENCODER.matches(paramPassword, passwordDomain.getPassword())) {
                 throw new BusinessResultException(OLD_PASSWORD_MISMATCH_MESSAGE);
             }
 
-            paramNewPassword = PASSWORD_ENCODER.encode(paramNewPassword);
+            encodedPassword = PASSWORD_ENCODER.encode(paramNewPassword);
         }
 
         // 复制参数并更新用户基本信息与新密码
         UserDO domain = CglibUtil.copy(param, UserDO.class);
         domain.setId(userId);
-        domain.setPassword(paramNewPassword);
+        domain.setPassword(encodedPassword);
         super.updateById(domain);
 
         // 更新成功后销毁当前用户在该客户端下的全部OAuth2令牌，
         // 并指示前端跳转登录页，强制重新登录
-        Long clientId = CurrentUserInfoContext.CONTEXT.get(CurrentUserInfoDTO::getClientId);
-        String username = CurrentUserInfoContext.CONTEXT.get(CurrentUserInfoDTO::getUsername);
-        rpcOauthTokenService.destroyByPrincipalResult(clientId, username).getResultDataThrowError();
+        rpcOauthTokenService.destroyByPrincipalResult(currentUserInfo.getClientId(), currentUserInfo.getUsername())
+                .getResultDataThrowError();
         RedirectUtil.redirect(RedirectTypeEnum.LOGIN);
 
     }
@@ -402,6 +444,7 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, UserDO> impleme
         }
 
         // 查询角色关联的权限 ID 集合，转换为权限标识列表返回
+        // （角色未分配任何权限时由 listMarkByIds 返回空列表）
         Collection<Long> permissionIds = rolePermissionService.listPermissionByRoleIds(roleIds);
 
         return CollectionUtil.newArrayList(permissionService.listMarkByIds(permissionIds));

@@ -37,6 +37,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
@@ -109,6 +110,12 @@ public class GatewayFlowRuleController {
 
         try {
             List<GatewayFlowRuleEntity> rules = ruleProvider.getRules(app);
+
+            // 规则提供者未返回数据时按空规则集处理，避免遍历 null 抛 NPE
+            if (rules == null) {
+                rules = new ArrayList<>();
+            }
+
             for (GatewayFlowRuleEntity entity : rules) {
                 entity.setApp(app);
                 entity.setIp(ip);
@@ -126,6 +133,11 @@ public class GatewayFlowRuleController {
     @PostMapping("/new.json")
     @AuthAction(AuthService.PrivilegeTypeEnum.WRITE_RULE)
     public Result<GatewayFlowRuleEntity> addFlowRule(@RequestBody AddFlowRuleReqVO reqVo) {
+
+        // 请求体为空（反序列化得到 null）时直接返回错误结果，避免后续取值抛 NPE
+        if (reqVo == null) {
+            return Result.ofFail(Result.CODE_ERROR, "bad request body");
+        }
 
         GatewayFlowRuleEntity entity = new GatewayFlowRuleEntity();
         entity.setApp(reqVo.getApp());
@@ -176,6 +188,11 @@ public class GatewayFlowRuleController {
     @PostMapping("/save.json")
     @AuthAction(AuthService.PrivilegeTypeEnum.WRITE_RULE)
     public Result<GatewayFlowRuleEntity> updateFlowRule(@RequestBody UpdateFlowRuleReqVO reqVo) {
+
+        // 请求体为空（反序列化得到 null）时直接返回错误结果，避免后续取值抛 NPE
+        if (reqVo == null) {
+            return Result.ofFail(Result.CODE_ERROR, "bad request body");
+        }
 
         if (StringUtil.isBlank(reqVo.getApp())) {
             return Result.ofFail(Result.CODE_ERROR, "app can't be null or empty");
@@ -363,6 +380,10 @@ public class GatewayFlowRuleController {
     private Result<GatewayFlowRuleEntity> saveAndPublish(GatewayFlowRuleEntity entity, String action) {
         try {
             entity = repository.save(entity);
+            // 仓储保存失败（返回 null）时不再推送规则
+            if (entity == null) {
+                return Result.ofFail(Result.CODE_ERROR, "Failed to save gateway flow rule");
+            }
         } catch (Exception e) {
             logger.error("{} gateway flow rule error:", action, e);
             return Result.ofThrowable(Result.CODE_ERROR, e);

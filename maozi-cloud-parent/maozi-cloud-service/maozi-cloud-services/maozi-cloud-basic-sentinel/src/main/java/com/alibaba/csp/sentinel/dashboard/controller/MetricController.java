@@ -94,7 +94,8 @@ public class MetricController {
         if (pageIndex == null || pageIndex <= 0) {
             pageIndex = 1;
         }
-        if (pageSize == null) {
+        // 页大小非法（为空或非正数）时取默认值，非正数会导致后续分页计算除零或 subList 越界
+        if (pageSize == null || pageSize <= 0) {
             pageSize = DEFAULT_PAGE_SIZE;
         }
         if (pageSize >= MAX_PAGE_SIZE) {
@@ -113,11 +114,16 @@ public class MetricController {
         long alignedEndTime = alignToBucketEnd(endTime);
         // 严格按查询窗口列出资源：窗口内无数据点的资源不展示
         List<String> resources = metricStore.listResourcesOfApp(app, alignedStartTime, alignedEndTime);
+
+        // 仓储返回 null 时按无资源处理
+        if (resources == null || resources.isEmpty()) {
+            return Result.ofSuccess(null);
+        }
+
         // 缓存资源总数，调试日志与分页计算共用，避免同一方法内重复调用
         int totalCount = resources.size();
-        logger.debug("queryTopResourceMetric(), resources.size()={}", totalCount);
-        if (resources.isEmpty()) {
-            return Result.ofSuccess(null);
+        if (logger.isDebugEnabled()) {
+            logger.debug("queryTopResourceMetric(), resources.size()={}", totalCount);
         }
         if (!desc) {
             Collections.reverse(resources);
@@ -129,7 +135,9 @@ public class MetricController {
         }
         int totalPage = (totalCount + pageSize - 1) / pageSize;
         List<String> topResources = pageResources(resources, pageIndex, pageSize, totalCount, totalPage);
-        logger.debug("topResource={}", topResources);
+        if (logger.isDebugEnabled()) {
+            logger.debug("topResource={}", topResources);
+        }
         Map<String, Iterable<MetricVO>> metrics = queryResourceMetrics(app, topResources, alignedStartTime,
                 alignedEndTime);
         return Result.ofSuccess(buildResultMap(totalCount, totalPage, pageIndex, pageSize, metrics));
@@ -186,11 +194,15 @@ public class MetricController {
         long beginTime = System.currentTimeMillis();
         for (String resource : resources) {
             List<MetricEntity> entities = metricStore.queryByAppAndResourceBetween(app, resource, startTime, endTime);
-            logger.debug("resource={}, entities.size()={}", resource, entities == null ? "null" : entities.size());
+            if (logger.isDebugEnabled()) {
+                logger.debug("resource={}, entities.size()={}", resource, entities == null ? "null" : entities.size());
+            }
             List<MetricVO> metricVos = MetricVO.fromMetricEntities(entities, resource);
             metrics.put(resource, sortMetricVoAndDistinct(metricVos));
         }
-        logger.debug("queryResourceMetrics() total query time={} ms", System.currentTimeMillis() - beginTime);
+        if (logger.isDebugEnabled()) {
+            logger.debug("queryResourceMetrics() total query time={} ms", System.currentTimeMillis() - beginTime);
+        }
         return metrics;
     }
 

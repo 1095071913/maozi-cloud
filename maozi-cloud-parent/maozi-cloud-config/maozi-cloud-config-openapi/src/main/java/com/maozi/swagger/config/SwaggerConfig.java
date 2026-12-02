@@ -54,6 +54,9 @@ import java.util.Set;
 )
 public class SwaggerConfig {
 
+    /** int64 转字符串后 Schema 类型集合的初始容量（仅存放 string 一个元素） */
+    private static final int SCHEMA_TYPES_INITIAL_CAPACITY = 1;
+
     /** 许可证名称 */
     private static final String LICENSE_NAME = "Apache 2.0";
 
@@ -102,15 +105,8 @@ public class SwaggerConfig {
     @Bean
     public OperationCustomizer globalHeaderOperation() {
 
-        // 白名单 = 系统默认白名单 + 配置文件自定义白名单
-        List<String> whitelist = CollectionUtil.newArrayList();
-        whitelist.addAll(ApiWhitelistProperties.DEFAULT_WHITE_LIST);
-
-        // 合并项目自定义白名单（可能未配置）
-        List<String> apiWhitelist = apiWhitelistProperties.getConfigWhitelist();
-        if (CollectionUtil.isNotEmpty(apiWhitelist)) {
-            whitelist.addAll(apiWhitelist);
-        }
+        // 白名单 = 系统默认白名单 + 配置文件自定义白名单（合并逻辑统一由配置属性类提供）
+        List<String> whitelist = apiWhitelistProperties.getAllWhitelist();
 
         return (Operation operation, HandlerMethod handlerMethod) -> {
 
@@ -176,7 +172,7 @@ public class SwaggerConfig {
                 properties.forEach((fieldName, fieldSchema) -> {
                     // Long 字段在文档中呈现为 int64，改为 string 避免 JS 精度丢失
                     if (FORMAT_INT64.equals(fieldSchema.getFormat())) {
-                        Set<String> types = CollectionUtil.newHashSet();
+                        Set<String> types = CollectionUtil.newHashSet(SCHEMA_TYPES_INITIAL_CAPACITY);
                         types.add(TYPE_STRING);
                         fieldSchema.setTypes(types);
                         fieldSchema.setFormat(null);

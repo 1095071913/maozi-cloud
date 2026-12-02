@@ -1,18 +1,24 @@
 package com.maozi.gateway.utils;
 
 import com.maozi.common.constant.SymbolConstant;
+import com.maozi.common.context.TraceIdContext;
+import io.opentelemetry.api.trace.Span;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.server.reactive.ServerHttpRequest;
 
+import java.net.InetSocketAddress;
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.regex.Pattern;
 
 /**
  * Web 工具类
  * <p>
  * 提供从 HTTP 请求中获取客户端真实 IP 地址的能力，
- * 兼容 Nginx、Apache、WebLogic 等多种反向代理场景。
+ * 兼容 Nginx、Apache、WebLogic 等多种反向代理场景；
+ * 并提供网关日志链路追踪 ID 的统一解析逻辑。
  * </p>
  *
  * @author maozi
@@ -31,12 +37,18 @@ public final class WebUtil {
     /** 逗号分隔切分模式（多 IP 场景取首段，预编译） */
     private static final Pattern COMMA_SPLIT_PATTERN = Pattern.compile(SymbolConstant.COMMA);
 
+    /** 多 IP 场景下客户端真实 IP 所在的下标（首个分段） */
+    private static final int CLIENT_IP_INDEX = 0;
+
+    /** 合法链路追踪 ID 的格式：8~64 位字母、数字与连字符（UUID 为 36 位，OpenTelemetry 为 32 位十六进制），预编译 */
+    private static final Pattern TRACE_ID_PATTERN = Pattern.compile("^[0-9a-zA-Z-]{8,64}$");
+
     /**
      * 获取客户端真实 IP 地址
      * <p>
      * 按优先级依次从 X-Forwarded-For、Proxy-Client-IP、WL-Proxy-Client-IP、
      * HTTP_CLIENT_IP、HTTP_X_FORWARDED_FOR、X-Real-IP 请求头中获取，
-     * 均无效时取请求远程地址兜底；
+     * 均无效时取请求远程地址兜底（远程地址无法解析出 IP 时返回 unknown）；
      * X-Forwarded-For 含多个 IP（客户端IP, 代理1, 代理2...）时取第一个，
      * IPv6 本地回环地址（0:0:0:0:0:0:0:1）转换为 IPv4 的 127.0.0.1。
      * </p>
@@ -63,13 +75,17 @@ public final class WebUtil {
 
         // 兜底：直接获取远程地址
         if (requestHostBlankOrUnknown) {
-            requestHost = Objects.requireNonNull(request.getRemoteAddress()).getAddress().getHostAddress();
+            requestHost = getRemoteHostAddress(request.getRemoteAddress());
         }
 
         // 处理多 IP 情况（x-forwarded-for 会返回 客户端IP,代理1,代理2...）
         if (requestHost != null && requestHost.contains(SymbolConstant.COMMA)) {
             // 固定取第一段并去除首尾空白（x-forwarded-for 首位即客户端真实 IP）
-            requestHost = COMMA_SPLIT_PATTERN.split(requestHost)[0].trim();
+            String[] hosts = COMMA_SPLIT_PATTERN.split(requestHost);
+
+            // 按 split 结果做索引访问前先校验长度：请求头仅由逗号组成时切分结果为空数组
+            requestHost = hosts.length > CLIENT_IP_INDEX
+                    ? hosts[CLIENT_IP_INDEX].trim() : com.maozi.common.WebUtil.UNKNOWN;
         }
 
         // 处理 IPv6 本地回环地址，转换为 IPv4 格式
@@ -78,6 +94,51 @@ public final class WebUtil {
         }
 
         return requestHost;
+
+    }
+
+    /**
+     * 解析用于网关日志的链路追踪 ID
+     * <p>
+     * OpenTelemetry 已生成有效 traceId 时返回 {@code null}（由其 MDC 集成接管，不覆盖）；
+     * 否则优先复用请求头中携带的 traceId（格式非法时视为缺失，防止外部请求头污染日志与 MDC），
+     * 缺失时生成随机 UUID。
+     * 网关内各处需要向 MDC 写入 traceId 时统一调用本方法，避免重复实现判断逻辑。
+     * </p>
+     *
+     * @param request 服务端 HTTP 请求对象
+     * @return 自定义链路追踪 ID；OpenTelemetry 已接管时返回 {@code null}
+     */
+    public static String resolveTraceId(ServerHttpRequest request) {
+
+        // OpenTelemetry 已生成有效 traceId 时由其 MDC 集成接管
+        boolean otelTraceAbsent = TraceIdContext.TRACE_ID_VALUE
+                .equals(Span.current().getSpanContext().getTraceId());
+        if (!otelTraceAbsent) {
+            return null;
+        }
+
+        // 请求头来自外部请求，属不可信入参：优先复用格式合法的 traceId，缺失或非法时生成 UUID
+        String traceId = request.getHeaders().getFirst(TraceIdContext.KEY);
+        boolean traceIdValid = StringUtils.isNotEmpty(traceId) && TRACE_ID_PATTERN.matcher(traceId).matches();
+        return traceIdValid ? traceId : UUID.randomUUID().toString();
+
+    }
+
+    /**
+     * 从远程地址中提取主机 IP 字符串
+     *
+     * @param remoteAddress 请求远程地址，可能为 null 或未解析出 IP
+     * @return 主机 IP 字符串，无法获取时返回 unknown
+     */
+    private static String getRemoteHostAddress(InetSocketAddress remoteAddress) {
+
+        // 远程地址或其解析出的 IP 可能为 null（未解析的地址），此时无法获取，返回 unknown
+        if (Objects.isNull(remoteAddress) || Objects.isNull(remoteAddress.getAddress())) {
+            return com.maozi.common.WebUtil.UNKNOWN;
+        }
+
+        return remoteAddress.getAddress().getHostAddress();
 
     }
 

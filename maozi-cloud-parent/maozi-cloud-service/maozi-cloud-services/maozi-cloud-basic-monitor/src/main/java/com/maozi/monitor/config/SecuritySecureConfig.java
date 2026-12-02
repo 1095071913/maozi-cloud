@@ -140,19 +140,15 @@ public class SecuritySecureConfig {
         String logoutPagePath = this.adminServer.path(LOGOUT_PATH);
 
         http
-                // Spring Security 6.0+ 默认让整条安全过滤链对 ASYNC / ERROR dispatch 也生效，
-                // 会引发两个问题：
-                // 1. ASYNC：SBA 的 /applications 是 SSE 端点，初始 REQUEST 认证通过后开始推流
-                //    （response 已 committed），
-                //    后续 ASYNC dispatch 再进入安全链时，异步线程拿不到 SecurityContext，
-                //    RememberMeAuthenticationFilter
-                //    误判未登录 → 重新认证 → 想 getSession() 存上下文 → 但响应已提交
-                //    → Undertow 抛 UT010067。
-                // 2. ERROR：SSE 推流出错会触发 ERROR dispatch 到 /error，
-                //    安全链判未登录想重定向到登录页，
-                //    但响应已提交无法重定向 → 输出 status:999，浏览器跳到 /error?continue。
-                // 解法：securityMatcher 让整条安全链只处理初始 REQUEST，
-                //    ASYNC / ERROR dispatch 全部跳过。
+                // Spring Security 6.0+ 默认让整条安全过滤链对 ASYNC / ERROR dispatch 也生效，会引发两个问题：
+                // 问题 1（ASYNC）：SBA 的 /applications 是 SSE 端点，初始 REQUEST 认证通过后开始推流，
+                // 此时 response 已 committed。后续 ASYNC dispatch 再进入安全链时，异步线程拿不到 SecurityContext，
+                // RememberMeAuthenticationFilter 误判未登录并重新认证，想通过 getSession() 存上下文，
+                // 但响应已提交，最终 Undertow 抛出 UT010067。
+                // 问题 2（ERROR）：SSE 推流出错会触发 ERROR dispatch 到 /error，
+                // 安全链判未登录想重定向到登录页，但响应已提交无法重定向，
+                // 于是输出 status:999，浏览器跳到 /error?continue。
+                // 解法：securityMatcher 让整条安全链只处理初始 REQUEST，ASYNC / ERROR dispatch 全部跳过。
                 // 初始 REQUEST 已完成认证，异步推流和错误分发阶段无需再跑安全过滤器。
                 .securityMatcher((RequestMatcher) request -> {
                     DispatcherType type = request.getDispatcherType();

@@ -18,7 +18,7 @@ import com.maozi.service.api.impl.result.BaseDbDtoServiceResultImpl;
  * OAuth2客户端REST接口实现类
  * <p>
  * 委托注入的 ClientServiceImpl 完成业务处理，
- * 未覆写的方法沿用 BaseDbServiceResultImpl 的通用实现。
+ * 未覆写的方法沿用 BaseDbDtoServiceResultImpl 的通用实现。
  * </p>
  *
  * @author maozi

@@ -4,7 +4,7 @@ import com.maozi.common.WebUtil;
 import com.maozi.common.result.error.code.SystemErrorCode;
 import com.maozi.common.result.error.exception.BusinessResultException;
 import com.maozi.oauth.token.api.OauthTokenService;
-import com.maozi.oauth.token.constants.Oauth2TokenUserClaimConstants;
+import com.maozi.oauth.token.constant.Oauth2TokenUserClaimConstants;
 import jakarta.annotation.Resource;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -83,22 +83,31 @@ public class OpaqueTokenIntrospector
     /**
      * 从令牌内省返回的 claims 构建带权限的认证主体
      *
-     * @param claims 令牌内省返回的声明信息，至少包含 active 字段
+     * @param claims 令牌内省返回的声明信息，至少包含 active 字段；为 null 时视为令牌无效
      * @return 包含权限信息的认证主体
      * @throws BadOpaqueTokenException 令牌不活跃时抛出
      */
     private OAuth2AuthenticatedPrincipal buildPrincipalFromClaims(Map<String, Object> claims) {
-        // 检查令牌是否处于活跃状态
-        Boolean active = (Boolean) claims.get(OAuth2TokenIntrospectionClaimNames.ACTIVE);
-        if (active == null || !active) {
+
+        // 内省未返回声明（远程调用返回 null）时无法判断令牌状态，按令牌无效处理
+        if (Objects.isNull(claims)) {
+            throw new BadOpaqueTokenException("Token is not active");
+        }
+
+        // 检查令牌是否处于活跃状态；active 可能并非 Boolean 类型，不做强转，按布尔值或字符串 "true" 判断
+        Object activeValue = claims.get(OAuth2TokenIntrospectionClaimNames.ACTIVE);
+        boolean active = Boolean.TRUE.equals(activeValue) || "true".equalsIgnoreCase(String.valueOf(activeValue));
+        if (!active) {
             throw new BadOpaqueTokenException("Token is not active");
         }
 
         Set<GrantedAuthority> authorities = extractAuthorities(claims);
-        // 主体名称取 sub 声明，缺省为 unknown
-        return new DefaultOAuth2AuthenticatedPrincipal(
-                (String) claims.getOrDefault(OAuth2TokenIntrospectionClaimNames.SUB, WebUtil.UNKNOWN),
-                claims, authorities);
+
+        // 主体名称取 sub 声明，缺省为 unknown；非字符串值统一转为字符串，避免强转异常
+        Object sub = claims.get(OAuth2TokenIntrospectionClaimNames.SUB);
+        String principalName = Objects.isNull(sub) ? WebUtil.UNKNOWN : String.valueOf(sub);
+
+        return new DefaultOAuth2AuthenticatedPrincipal(principalName, claims, authorities);
     }
 
     /**

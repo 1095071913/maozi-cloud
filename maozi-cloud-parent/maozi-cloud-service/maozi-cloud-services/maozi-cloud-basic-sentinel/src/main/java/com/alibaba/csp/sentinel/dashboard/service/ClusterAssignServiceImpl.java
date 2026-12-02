@@ -39,6 +39,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
@@ -86,10 +87,9 @@ public class ClusterAssignServiceImpl implements ClusterAssignService {
 
     /**
      * 判断 machineId 是否为 {@code ip:port} 形式地址，该形式指未注册为
-     * 本应用机器的 Token 服务端（应用内机器 ID 为 {@code ip@commandPort} 形式）。
-     * 注意：尽管方法名为 isMachineInApp，返回 {@code true} 实际表示"不在应用内"
+     * 本应用机器的 Token 服务端（应用内机器 ID 为 {@code ip@commandPort} 形式）
      */
-    private boolean isMachineInApp(String machineId) {
+    private boolean isMachineNotInApp(String machineId) {
         return machineId.contains(NOT_IN_APP_ADDRESS_SEPARATOR);
     }
 
@@ -100,13 +100,19 @@ public class ClusterAssignServiceImpl implements ClusterAssignService {
      * （状态查询失败时记入服务端地址本身）
      */
     private ClusterAppAssignResultVO handleUnbindClusterServerNotInApp(String app, String machineId) {
-        Set<String> failedSet = new HashSet<>();
+        // 失败集合会在并行流中被多个线程写入，必须使用线程安全集合
+        Set<String> failedSet = ConcurrentHashMap.newKeySet();
         try {
             List<ClusterUniversalStatePairVO> list = clusterConfigService.getClusterUniversalState(app)
                     .get(CLUSTER_OP_TIMEOUT_SECONDS, TimeUnit.SECONDS);
             Set<String> toModifySet = list.stream()
                     .filter(pair -> {
                         ClusterUniversalStateVO state = pair.getState();
+                        // 状态信息或客户端配置缺失的机器不是 Token 客户端，直接跳过
+                        if (state == null || state.getStateInfo() == null || state.getClient() == null
+                                || state.getClient().getClientConfig() == null) {
+                            return false;
+                        }
                         if (!Objects.equals(state.getStateInfo().getMode(), ClusterStateManager.CLUSTER_CLIENT)) {
                             return false;
                         }
@@ -158,19 +164,22 @@ public class ClusterAssignServiceImpl implements ClusterAssignService {
         AssertUtil.assertNotBlank(app, "app cannot be blank");
         AssertUtil.assertNotBlank(machineId, "machineId cannot be blank");
 
-        if (isMachineInApp(machineId)) {
+        if (isMachineNotInApp(machineId)) {
             return handleUnbindClusterServerNotInApp(app, machineId);
         }
-        Set<String> failedSet = new HashSet<>();
+        // 失败集合会在并行流中被多个线程写入，必须使用线程安全集合
+        Set<String> failedSet = ConcurrentHashMap.newKeySet();
         try {
             ClusterGroupEntity entity = clusterConfigService.getClusterUniversalStateForAppMachine(app, machineId)
                     .get(CLUSTER_OP_TIMEOUT_SECONDS, TimeUnit.SECONDS);
             Set<String> toModifySet = new HashSet<>();
             toModifySet.add(machineId);
-            // 缓存机器的 Token 客户端集合，避免同一方法内重复调用
-            Set<String> clientSet = entity.getClientSet();
-            if (clientSet != null) {
-                toModifySet.addAll(clientSet);
+            if (entity != null) {
+                // 缓存机器的 Token 客户端集合，避免同一方法内重复调用
+                Set<String> clientSet = entity.getClientSet();
+                if (clientSet != null) {
+                    toModifySet.addAll(clientSet);
+                }
             }
             // 将选中的 Token 服务端及其关联的 Token 客户端重置为 NOT-STARTED 模式
             modifyToNonStarted(toModifySet, failedSet);
@@ -215,8 +224,9 @@ public class ClusterAssignServiceImpl implements ClusterAssignService {
             Set<String> remainingSet) {
         AssertUtil.assertNotBlank(app, "app cannot be blank");
         AssertUtil.notNull(clusterMap, "clusterMap cannot be null");
-        Set<String> failedServerSet = new HashSet<>();
-        Set<String> failedClientSet = new HashSet<>();
+        // 失败集合会在并行流中被多个线程写入，必须使用线程安全集合
+        Set<String> failedServerSet = ConcurrentHashMap.newKeySet();
+        Set<String> failedClientSet = ConcurrentHashMap.newKeySet();
 
         // 分配服务端并下发配置
         clusterMap.stream()
@@ -279,7 +289,12 @@ public class ClusterAssignServiceImpl implements ClusterAssignService {
             return;
         }
         final String serverIp = assignMap.getIp();
-        final int serverPort = assignMap.getPort();
+        // Token 服务端端口为包装类型，请求体缺省时为 null，直接拆箱会抛 NPE
+        Integer serverPortValue = assignMap.getPort();
+        if (serverPortValue == null) {
+            return;
+        }
+        final int serverPort = serverPortValue;
         clientSet.stream()
                 .map(MachineUtils::parseCommandIpAndPort)
                 .filter(Optional::isPresent)

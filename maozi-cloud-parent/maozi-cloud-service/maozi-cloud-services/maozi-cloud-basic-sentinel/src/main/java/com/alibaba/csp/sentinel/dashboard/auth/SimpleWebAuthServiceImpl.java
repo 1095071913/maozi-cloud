@@ -34,7 +34,11 @@ public class SimpleWebAuthServiceImpl implements AuthService<HttpServletRequest>
     /** {@inheritDoc} 返回 session 中存储的 {@link AuthUser}，不存在或类型不符时返回 null。 */
     @Override
     public AuthUser getAuthUser(HttpServletRequest request) {
-        HttpSession session = request.getSession();
+        // 仅读取已有 session：未登录请求不应在认证过滤器中无条件创建 session，避免会话资源被耗尽
+        HttpSession session = request.getSession(false);
+        if (session == null) {
+            return null;
+        }
         Object sentinelUserObj = session.getAttribute(WEB_SESSION_KEY);
         if (sentinelUserObj instanceof AuthUser) {
             return (AuthUser) sentinelUserObj;

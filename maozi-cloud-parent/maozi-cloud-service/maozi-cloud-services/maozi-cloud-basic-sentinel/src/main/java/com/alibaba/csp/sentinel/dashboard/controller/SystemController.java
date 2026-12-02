@@ -31,6 +31,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
@@ -100,6 +101,12 @@ public class SystemController {
         }
         try {
             List<SystemRuleEntity> rules = ruleProvider.getRules(app);
+
+            // 规则提供者未返回数据时按空规则集处理，避免遍历 null 抛 NPE
+            if (rules == null) {
+                rules = new ArrayList<>();
+            }
+
             for (SystemRuleEntity entity : rules) {
                 entity.setApp(app);
                 entity.setIp(ip);
@@ -124,6 +131,16 @@ public class SystemController {
         return notNullCount;
     }
 
+    /** 判断指定数值中是否存在非空且为负数的值。 */
+    private boolean hasNegative(Number... values) {
+        for (Number value : values) {
+            if (value != null && value.doubleValue() < 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * 新增系统规则：要求恰好设置一个阈值；未设置的阈值以 -1 持久化
      * （占位值表示“未启用”），随后将应用的规则推送至 Nacos。
@@ -137,6 +154,12 @@ public class SystemController {
         Result<SystemRuleEntity> checkResult = checkBasicParams(app, ip, port);
         if (checkResult != null) {
             return checkResult;
+        }
+
+        // 任一已传入的阈值为负数即视为非法：-1 是"未启用"占位值，负数阈值若放行会被静默当作未设置
+        if (hasNegative(highestSystemLoad, avgRt, maxThread, qps, highestCpuUsage)) {
+            return Result.ofFail(Result.CODE_ERROR,
+                    "value of [highestSystemLoad, avgRt, maxThread, qps, highestCpuUsage] must be >= 0");
         }
 
         int notNullCount = countNotNullAndNotNegative(highestSystemLoad, avgRt, maxThread, qps, highestCpuUsage);
@@ -183,6 +206,9 @@ public class SystemController {
         entity.setGmtCreateAndModified(new Date());
         try {
             entity = repository.save(entity);
+            if (entity == null) {
+                return Result.ofFail(Result.CODE_ERROR, "Failed to save system rule");
+            }
         } catch (Exception e) {
             logger.error("Add SystemRule error", e);
             return Result.ofThrowable(Result.CODE_ERROR, e);
@@ -248,6 +274,9 @@ public class SystemController {
         entity.setGmtModified(date);
         try {
             entity = repository.save(entity);
+            if (entity == null) {
+                return Result.ofFail(Result.CODE_ERROR, "Failed to save system rule");
+            }
         } catch (Exception e) {
             logger.error("Failed to save system rule, id={}", id, e);
             return Result.ofThrowable(Result.CODE_ERROR, e);

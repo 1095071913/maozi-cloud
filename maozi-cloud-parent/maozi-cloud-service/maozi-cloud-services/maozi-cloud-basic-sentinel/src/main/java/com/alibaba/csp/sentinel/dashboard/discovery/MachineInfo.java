@@ -16,7 +16,6 @@
 package com.alibaba.csp.sentinel.dashboard.discovery;
 
 import com.alibaba.csp.sentinel.dashboard.config.DashboardConfig;
-import com.alibaba.csp.sentinel.util.StringUtil;
 
 import java.util.Objects;
 
@@ -158,8 +157,10 @@ public class MachineInfo implements Comparable<MachineInfo> {
             return port.compareTo(otherPort);
         }
         String otherApp = o.getApp();
-        if (!StringUtil.equals(app, otherApp)) {
-            return app.compareToIgnoreCase(otherApp);
+        // 应用名比较统一忽略大小写：equals 判不等而 compareToIgnoreCase 返回 0 会破坏比较器契约
+        int appComparison = app.compareToIgnoreCase(otherApp);
+        if (appComparison != 0) {
+            return appComparison;
         }
         return ip.compareToIgnoreCase(o.getIp());
     }

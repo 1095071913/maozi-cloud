@@ -1,6 +1,7 @@
 package com.maozi.system.image.properties;
 
 import lombok.Data;
+import lombok.ToString;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
@@ -49,9 +50,11 @@ public class ImageStorageProperties implements Serializable {
         private static final long serialVersionUID = 1L;
 
         /** 访问凭证 AccessKey ID */
+        @ToString.Exclude
         private String accessKeyId;
 
         /** 访问凭证 AccessKey Secret */
+        @ToString.Exclude
         private String accessKeySecret;
 
         /** 地域（Region），如 cn-hangzhou */

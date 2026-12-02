@@ -26,7 +26,7 @@ import java.util.Set;
 public final class CollectionUtil {
 
     /** HashMap/HashSet 默认负载因子，用于按预期元素个数换算初始容量 */
-    private static final float DEFAULT_LOAD_FACTOR = 0.75f;
+    private static final float DEFAULT_LOAD_FACTOR = 0.75F;
 
     /** HashMap/HashSet 默认初始容量（与 JDK 默认值一致） */
     private static final int DEFAULT_INITIAL_CAPACITY = 16;

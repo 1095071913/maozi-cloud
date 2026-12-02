@@ -72,6 +72,9 @@ public final class NacosConfigUtil {
     /** 发布快照缓存的初始容量 */
     private static final int SNAPSHOT_CACHE_INITIAL_CAPACITY = 16;
 
+    /** 快照缓存 key 中 dataId 与 group 的分隔符 */
+    private static final String SNAPSHOT_KEY_SEPARATOR = "@";
+
     /**
      * 发布快照的存活时间：{@link ConfigService#getConfig} 读取的是本地客户端
      * 缓存，该缓存依赖服务端推送刷新，发布后立即读取可能返回旧的缓存内容
@@ -108,35 +111,46 @@ public final class NacosConfigUtil {
 
     /**
      * 将规则以格式化 JSON 发布到 {@code appName + dataIdPostfix}，
-     * Nacos 配置类型标记为 {@code json}
+     * Nacos 配置类型标记为 {@code json}；发布失败时抛出异常，不记录发布快照
      */
     public static void publishJsonConfig(ConfigService configService, String appName,
             String dataIdPostfix, String group, Object rules) throws NacosException {
         AssertUtil.notEmpty(appName, "app name cannot be empty");
         String dataId = appName + dataIdPostfix;
         String content = JSON.toJSONString(rules, SerializerFeature.PrettyFormat);
-        configService.publishConfig(dataId, group, content, ConfigType.JSON.getType());
+
+        // publishConfig 以布尔值表示是否发布成功，失败时必须抛出，否则未生效的内容会被当作已发布
+        boolean published = configService.publishConfig(dataId, group, content, ConfigType.JSON.getType());
+        if (!published) {
+            throw new NacosException(NacosException.SERVER_ERROR, "Publish nacos config failed: " + dataId);
+        }
+
         PUBLISH_SNAPSHOTS.put(snapshotKey(dataId, group), new PublishSnapshot(content, System.currentTimeMillis()));
     }
 
     /**
      * 读取配置内容：刚发布内容的快照仍有效时（见 {@link #SNAPSHOT_TTL_MS}）
-     * 直接返回快照，否则回退到 {@link ConfigService#getConfig}
+     * 直接返回快照，否则回退到 {@link ConfigService#getConfig}；过期快照读取时顺手清理
      */
     public static String readFreshConfig(ConfigService configService, String appName,
             String dataIdPostfix, String group, long timeoutMs) throws NacosException {
         String dataId = appName + dataIdPostfix;
         long now = System.currentTimeMillis();
-        PublishSnapshot snapshot = PUBLISH_SNAPSHOTS.get(snapshotKey(dataId, group));
-        if (snapshot != null && now - snapshot.publishTime < SNAPSHOT_TTL_MS) {
-            return snapshot.content;
+        String snapshotKey = snapshotKey(dataId, group);
+        PublishSnapshot snapshot = PUBLISH_SNAPSHOTS.get(snapshotKey);
+        if (snapshot != null) {
+            if (now - snapshot.publishTime < SNAPSHOT_TTL_MS) {
+                return snapshot.content;
+            }
+            // 快照已过期，移除避免长期运行后堆积
+            PUBLISH_SNAPSHOTS.remove(snapshotKey, snapshot);
         }
         return configService.getConfig(dataId, group, timeoutMs);
     }
 
     /** 生成 {@code dataId@group} 形式的快照缓存 key */
     private static String snapshotKey(String dataId, String group) {
-        return dataId + "@" + group;
+        return dataId + SNAPSHOT_KEY_SEPARATOR + group;
     }
 
     /** 私有构造方法，防止实例化 */

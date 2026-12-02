@@ -26,11 +26,9 @@ import com.maozi.common.enums.LogCommonTypeEnum;
 import com.maozi.common.result.error.ErrorResult;
 import com.maozi.common.result.error.code.SystemErrorCode;
 import com.maozi.gateway.utils.WebUtil;
-import io.opentelemetry.api.trace.Span;
 import jakarta.annotation.Nonnull;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.StringUtils;
 import org.slf4j.MDC;
 import org.springframework.boot.web.reactive.error.ErrorWebExceptionHandler;
 import org.springframework.cloud.gateway.support.NotFoundException;
@@ -38,7 +36,6 @@ import org.springframework.http.MediaType;
 import org.springframework.http.codec.HttpMessageReader;
 import org.springframework.http.codec.HttpMessageWriter;
 import org.springframework.http.server.reactive.ServerHttpRequest;
-import org.springframework.stereotype.Component;
 import org.springframework.util.Assert;
 import org.springframework.web.reactive.function.BodyInserters;
 import org.springframework.web.reactive.function.server.RequestPredicates;
@@ -55,7 +52,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.UUID;
 
 /**
  * 网关全局异常处理器。
@@ -67,12 +63,15 @@ import java.util.UUID;
  * - 其他未知异常：返回系统内部错误响应。
  * 同时记录详细的错误日志，包含请求 IP、URL、方法、异常信息等。
  * </p>
+ * <p>
+ * 实例由 {@link GatewayExceptionConfig} 创建并注入视图解析器与消息读写器，不作为容器组件扫描，
+ * 避免出现一个未注入读写器的多余实例。
+ * </p>
  *
  * @author maozi
  * @date 2026/11/08
  */
 @Slf4j
-@Component
 public class GatewayExceptionHandler implements ErrorWebExceptionHandler {
 
     /** 入口日志 Map 的初始容量 */
@@ -192,48 +191,50 @@ public class GatewayExceptionHandler implements ErrorWebExceptionHandler {
             return Mono.error(e);
         }
 
-        // 当 OpenTelemetry 未生成有效 traceId 时，从请求头获取或生成 traceId 写入 MDC；
+        // OpenTelemetry 未生成有效 traceId 时，解析自定义 traceId 写入 MDC；
         // OTel 已有则由其 MDC 集成接管，不覆盖
-        if (TraceIdContext.TRACE_ID_VALUE.equals(Span.current().getSpanContext().getTraceId())) {
-            String traceId = request.getHeaders().getFirst(TraceIdContext.KEY);
-            if (StringUtils.isEmpty(traceId)) {
-                traceId = UUID.randomUUID().toString();
-            }
+        String traceId = WebUtil.resolveTraceId(request);
+        if (Objects.nonNull(traceId)) {
             MDC.put(TraceIdContext.MDC_TRACE_ID_KEY, traceId);
         }
 
-        // 构建错误日志信息
-        Map<String, String> logs = new LinkedHashMap<>(LOG_MAP_INITIAL_CAPACITY);
-
-        // 记录请求基本信息（类型、IP、URL、方法）
-        logs.put(LogTag.TYPE, LogCommonTypeEnum.GATEWAY.getDesc());
-        logs.put(LogTag.IP, WebUtil.getRequestHost(request));
-        logs.put(LogTag.URL, request.getURI().toString());
-        logs.put(LogTag.METHOD, Objects.requireNonNull(request.getMethod()).toString());
-
-        // 根据异常类型构建不同的错误响应
+        // 根据异常类型构建的错误响应
         ErrorResult<?> result;
 
-        if (e instanceof NotFoundException) {
-            // 服务未找到异常
-            result = ResultUtil.error(SystemErrorCode.SERVICE_NOT_EXIST_ERROR)
-                    .setHttpCode(SystemErrorCode.SYSTEM_ERROR_DEFAULT_CODE);
+        try {
 
-        } else if (BlockException.isBlockException(e)) {
-            // Sentinel 限流异常
-            result = ResultUtil.error(SystemErrorCode.CURRENT_LIMITING_ERROR)
-                    .setHttpCode(SystemErrorCode.CURRENT_LIMITING_ERROR_DEFAULT_CODE);
-        } else {
-            // 其他未知系统异常
-            result = ResultUtil.error(SystemErrorCode.SYSTEM_ERROR)
-                    .setHttpCode(SystemErrorCode.SYSTEM_ERROR_DEFAULT_CODE);
+            // 构建错误日志信息
+            Map<String, String> logs = new LinkedHashMap<>(LOG_MAP_INITIAL_CAPACITY);
+
+            // 记录请求基本信息（类型、IP、URL、方法）
+            logs.put(LogTag.TYPE, LogCommonTypeEnum.GATEWAY.getDesc());
+            logs.put(LogTag.IP, WebUtil.getRequestHost(request));
+            logs.put(LogTag.URL, request.getURI().toString());
+            logs.put(LogTag.METHOD, Objects.requireNonNull(request.getMethod()).toString());
+
+            // 根据异常类型构建不同的错误响应
+            if (e instanceof NotFoundException) {
+                // 服务未找到异常
+                result = ResultUtil.error(SystemErrorCode.SERVICE_NOT_EXIST_ERROR)
+                        .setHttpCode(SystemErrorCode.SYSTEM_ERROR_DEFAULT_CODE);
+
+            } else if (BlockException.isBlockException(e)) {
+                // Sentinel 限流异常
+                result = ResultUtil.error(SystemErrorCode.CURRENT_LIMITING_ERROR)
+                        .setHttpCode(SystemErrorCode.CURRENT_LIMITING_ERROR_DEFAULT_CODE);
+            } else {
+                // 其他未知系统异常
+                result = ResultUtil.error(SystemErrorCode.SYSTEM_ERROR)
+                        .setHttpCode(SystemErrorCode.SYSTEM_ERROR_DEFAULT_CODE);
+            }
+
+            // 记录错误响应日志
+            LogUtil.error(log, logs, e);
+
+        } finally {
+            // 无论构建日志或记录日志是否异常，都清理 MDC 上下文，防止线程复用导致数据泄漏
+            MDC.remove(TraceIdContext.MDC_TRACE_ID_KEY);
         }
-
-        // 记录错误响应日志
-        LogUtil.error(log, logs, e);
-
-        // 清理 MDC 上下文，防止线程复用导致数据泄漏
-        MDC.remove(TraceIdContext.MDC_TRACE_ID_KEY);
 
         // 如果响应已提交（已发送给客户端），则无法修改，直接返回异常
         if (exchange.getResponse().isCommitted()) {

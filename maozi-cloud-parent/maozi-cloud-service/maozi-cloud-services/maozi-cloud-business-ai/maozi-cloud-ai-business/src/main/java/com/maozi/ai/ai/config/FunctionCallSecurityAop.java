@@ -33,7 +33,8 @@ import java.util.stream.Collectors;
  * 先基于链路上下文当前用户补齐 SecurityContext 认证信息交由内层原生拦截器
  * 完成权限校验，未标注则直接执行。背景：SSE 流式对话中工具方法运行在
  * Reactor 线程，SecurityContext 不随线程传递导致原生拦截器校验失败，
- * 故本切面先于其执行并覆盖写入认证信息，执行完毕清空防止残留到线程池线程。
+ * 故本切面先于其执行并覆盖写入认证信息，执行完毕清空防止残留到线程池线程
+ * （线程原有认证信息时则恢复，不破坏外层上下文）。
  * </p>
  *
  * @author pengjinlong
@@ -73,6 +74,10 @@ public class FunctionCallSecurityAop {
             return joinPoint.proceed();
         }
 
+        // 记录线程原有的认证信息：工具方法若运行在已持有认证信息的线程上，执行完毕后需恢复，避免破坏外层认证上下文
+        SecurityContext previousContext = SecurityContextHolder.getContext();
+        boolean hasPreviousAuthentication = Objects.nonNull(previousContext.getAuthentication());
+
         try {
             // 临时写入基于链路上下文当前用户构建的认证信息，
             // 供内层原生 @PreAuthorize 拦截器完成权限校验
@@ -81,8 +86,13 @@ public class FunctionCallSecurityAop {
             SecurityContextHolder.setContext(securityContext);
             return joinPoint.proceed();
         } finally {
-            // 执行完毕清空 SecurityContext，避免认证信息残留到线程池线程
-            SecurityContextHolder.clearContext();
+            if (hasPreviousAuthentication) {
+                // 恢复线程原有的认证上下文
+                SecurityContextHolder.setContext(previousContext);
+            } else {
+                // 执行完毕清空 SecurityContext，避免认证信息残留到线程池线程
+                SecurityContextHolder.clearContext();
+            }
         }
 
     }

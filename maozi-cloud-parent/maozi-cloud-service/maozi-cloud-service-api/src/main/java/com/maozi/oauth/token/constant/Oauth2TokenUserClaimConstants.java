@@ -1,4 +1,4 @@
-package com.maozi.oauth.token.constants;
+package com.maozi.oauth.token.constant;
 
 /**
  * OAuth2令牌内省声明（Claim）字段常量

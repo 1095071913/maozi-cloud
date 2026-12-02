@@ -149,10 +149,15 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
      * 将分页参数转换为 MyBatis-Plus 分页对象
      *
      * @param <R> 分页数据类型
-     * @param pageParam 分页查询参数
+     * @param pageParam 分页查询参数，为 null 时使用默认分页（第 1 页、每页 10 条）
      * @return MyBatis-Plus 分页对象
      */
     public <R> Page<R> convertPage(PageParam<?> pageParam) {
+        // 分页参数整体未传时直接使用默认分页
+        if (ObjectUtil.isNull(pageParam)) {
+            return new Page<>(DEFAULT_PAGE_CURRENT, DEFAULT_PAGE_SIZE);
+        }
+
         // 分页参数未传时兜底：默认第 1 页、每页 10 条
         Long currentParam = pageParam.getCurrent();
         long current = currentParam == null ? DEFAULT_PAGE_CURRENT : currentParam;
@@ -203,20 +208,27 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
      * 将集合转换为以 ID 为键的 Map
      *
      * @param <R> 集合元素类型
-     * @param collection 数据集合
+     * @param collection 数据集合，为 null 或空时返回空 Map
      * @param function 提取 ID 的函数
      * @return 以 ID 为键、元素为值的 Map
      */
     public <R> Map<Long, R> toMapByIds(List<R> collection, Function<R, Long> function) {
-        return collection.stream().collect(
-                Collectors.toMap(function, Function.identity(), (oldValue, newValue) -> oldValue));
+        // 集合为 null 时无法构建流，按空 Map 处理
+        if (ObjectUtil.isNull(collection)) {
+            return Map.of();
+        }
+
+        // toMap 不允许值为 null，过滤掉集合中的 null 元素
+        return collection.stream()
+                .filter(Objects::nonNull)
+                .collect(Collectors.toMap(function, Function.identity(), (oldValue, newValue) -> oldValue));
     }
 
     /**
      * 根据 Lambda 函数引用获取对应的数据库列名
      * <p>
-     * 将 Lambda 属性引用解析为下划线列名，优先取 TableInfo 中的主键/字段映射，
-     * 未命中时回退属性名。
+     * 将 Lambda 属性引用解析为属性名（小驼峰），按属性名匹配 TableInfo 中的主键/字段映射
+     * （可命中 {@code @TableField} 显式指定的列名），未命中时回退为属性名转下划线。
      * </p>
      *
      * @param <O> 实体类型
@@ -233,8 +245,9 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
 
             String fieldWithGet = serializedLambda.getImplMethodName();
 
-            // 去掉方法名的 get 前缀得到属性名，并转为下划线格式
-            String propertyName = StrUtil.toUnderlineCase(fieldWithGet.substring(GETTER_PREFIX_LENGTH));
+            // 去掉方法名的 get 前缀并将首字母转为小写，得到小驼峰属性名（如 getName -> name）：
+            // TableInfo 中的属性名为小驼峰，需按相同形式匹配，才能命中 @TableField 显式指定的列名
+            String propertyName = StrUtil.lowerFirst(fieldWithGet.substring(GETTER_PREFIX_LENGTH));
 
             TableInfo tableInfo = TableInfoHelper.getTableInfo(entityClass);
             ObjectUtil.checkConditionThrowError(ObjectUtil.isNotNull(tableInfo), DOMAIN_MAPPING_NOT_EXIST);
@@ -251,7 +264,8 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
                 }
             }
 
-            return propertyName;
+            // 未命中映射时回退为下划线列名
+            return StrUtil.toUnderlineCase(propertyName);
 
         } catch (NoSuchMethodException | IllegalAccessException | InvocationTargetException e) {
             throw new BusinessResultException(SystemErrorCode.SYSTEM_ERROR, e).setResource(getResourceName());
@@ -434,10 +448,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
 
         ObjectUtil.isNullThrowError(domain, resourceName);
 
-        if (domain.getStatus() == StatusEnum.DISABLE) {
-            throw new BusinessResultException(SystemErrorCode.FORBIDDEN_ERROR)
-                    .setResource(resourceName);
-        }
+        checkNotDisabled(domain, resourceName);
 
     }
 
@@ -468,10 +479,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
         List<T> domains = super.list(wrapper);
         domains.forEach((domain) -> {
 
-            if (domain.getStatus() == StatusEnum.DISABLE) {
-                throw new BusinessResultException(SystemErrorCode.FORBIDDEN_ERROR)
-                        .setResource(resourceName);
-            }
+            checkNotDisabled(domain, resourceName);
 
         });
 
@@ -509,10 +517,13 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
 
         QueryWrapper<T> wrapper = Wrappers.query();
 
-        String[] newColumns = new String[columns.length + 1];
-        System.arraycopy(columns, 0, newColumns, 0, columns.length);
-        newColumns[columns.length] = getColumn(AbstractBaseDomain::getStatus);
-        wrapper.select(newColumns);
+        // 指定了查询字段时追加 status 列后按指定列查询；未指定时查询全部列，避免只查出 status 一列导致其余字段为 null
+        if (columns.length > 0) {
+            String[] newColumns = new String[columns.length + 1];
+            System.arraycopy(columns, 0, newColumns, 0, columns.length);
+            newColumns[columns.length] = getColumn(AbstractBaseDomain::getStatus);
+            wrapper.select(newColumns);
+        }
 
         wrapper.eq(getColumn(AbstractBaseDomain::getId), id);
 
@@ -520,10 +531,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
 
         ObjectUtil.isNullThrowError(domain, resourceName);
 
-        if (domain.getStatus() == StatusEnum.DISABLE) {
-            throw new BusinessResultException(SystemErrorCode.FORBIDDEN_ERROR)
-                        .setResource(resourceName);
-        }
+        checkNotDisabled(domain, resourceName);
 
         return domain;
 
@@ -551,10 +559,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
 
         ObjectUtil.isNullThrowError(domain, resourceName);
 
-        if (domain.getStatus() == StatusEnum.DISABLE) {
-            throw new BusinessResultException(SystemErrorCode.FORBIDDEN_ERROR)
-                    .setResource(resourceName);
-        }
+        checkNotDisabled(domain, resourceName);
 
         return domain;
 
@@ -807,9 +812,12 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
 
         wrapper.select(getColumns(clazz));
 
-        V response = CglibUtil.copy(super.getOne(wrapper), clazz);
+        // 先接收并校验查询结果再拷贝：源对象为 null 时 CglibUtil.copy 会直接抛异常，导致下方的判空不可达
+        T domain = super.getOne(wrapper);
 
-        ObjectUtil.isNullThrowError(response, resourceName);
+        ObjectUtil.isNullThrowError(domain, resourceName);
+
+        V response = CglibUtil.copy(domain, clazz);
 
         setRelationData(response, clazz);
 
@@ -883,7 +891,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
      *
      * @param <V> 目标类型
      * @param dto 查询参数
-     * @param target 目标类型的 Supplier
+     * @param target 目标类型的 Supplier，列表中每个元素都会调用一次以创建独立的实例
      * @return 转换后的列表
      */
     public <V> List<V> list(Object dto, Supplier<V> target) {
@@ -894,22 +902,22 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
 
         List<T> list = super.list(buildQueryWrapper(dto, vo.getClass()));
 
-        return CglibUtil.copyList(list, () -> vo);
+        // 拷贝目标必须传入 Supplier 本身：copyList 对每条记录都会调用一次以创建新实例，
+        // 若传入返回同一对象的 Lambda，列表全部元素将指向同一实例并被最后一条记录覆盖
+        return CglibUtil.copyList(list, target);
 
     }
 
     /**
      * 根据 DTO 参数查询列表、填充关联数据并转换为指定类型
      * <p>
-     * 注意：关联数据当前填充到查询参数 {@code dto} 对象上
-     * （见 {@code setRelationData(dto, ...)}），
-     * 返回的列表元素本身不会被填充关联数据。
+     * 先把查询结果拷贝为目标类型列表，再为列表中的每个元素填充关联数据。
      * </p>
      *
      * @param <V> 目标类型
      * @param dto 查询参数
-     * @param target 目标类型的 Supplier
-     * @return 转换后的列表（未填充关联数据）
+     * @param target 目标类型的 Supplier，列表中每个元素都会调用一次以创建独立的实例
+     * @return 已填充关联数据的列表
      */
     public <V> List<V> listRelation(Object dto, Supplier<V> target) {
 
@@ -921,9 +929,12 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
 
         List<T> list = super.list(buildQueryWrapper(dto, voClass));
 
-        setRelationData(dto, voClass);
+        List<V> responses = CglibUtil.copyList(list, target);
 
-        return CglibUtil.copyList(list, () -> vo);
+        // 关联数据填充到返回的列表元素上，而不是查询参数对象
+        setRelationData(responses, voClass);
+
+        return responses;
 
     }
 
@@ -1025,15 +1036,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
         Long id = domain.getId();
 
         if (ObjectUtil.isNotNull(id)) {
-
-            QueryWrapper<T> wrapper = Wrappers.query();
-
-            wrapper.eq(getColumn(AbstractBaseDomain::getId), id);
-
-            ErrorCode errorCode = SystemErrorCode.DATA_NOT_EXIST_ERROR;
-            ObjectUtil.checkConditionThrowError(super.count(wrapper) > 0, errorCode,
-                    resourceName + errorCode.getMessage());
-
+            checkIdExists(id, resourceName);
         }
 
         return super.saveOrUpdate(domain);
@@ -1065,12 +1068,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
 
             domain.setId(id);
 
-            QueryWrapper<T> wrapper = Wrappers.query();
-            wrapper.eq(getColumn(AbstractBaseDomain::getId), id);
-
-            ErrorCode errorCode = SystemErrorCode.DATA_NOT_EXIST_ERROR;
-            ObjectUtil.checkConditionThrowError(super.count(wrapper) > 0, errorCode,
-                    resourceName + errorCode.getMessage());
+            checkIdExists(id, resourceName);
 
         } else {
             // 未携带 ID 视为新增：校验参数合法性
@@ -1105,14 +1103,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
             Long domainId = domain.getId();
 
             if (ObjectUtil.isNotNull(domainId)) {
-
-                QueryWrapper<T> wrapper = Wrappers.query();
-                wrapper.eq(getColumn(AbstractBaseDomain::getId), domainId);
-
-                ErrorCode errorCode = SystemErrorCode.DATA_NOT_EXIST_ERROR;
-                ObjectUtil.checkConditionThrowError(super.count(wrapper) > 0, errorCode,
-                        resourceName + errorCode.getMessage());
-
+                checkIdExists(domainId, resourceName);
             }
 
             super.saveOrUpdate(domain);
@@ -1223,8 +1214,11 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
             return;
         }
 
+        // 缓存资源名称，避免在循环内重复调用无状态方法
+        String resourceName = getResourceName();
+
         Arrays.stream(joinPlugins).forEach(annotation ->
-                resolveJoinTypeEnum(annotation.value()).getJoinPlugin().apply(getResourceName(), wrapper, annotation));
+                resolveJoinTypeEnum(annotation.value()).getJoinPlugin().apply(resourceName, wrapper, annotation));
 
     }
 
@@ -1520,6 +1514,11 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
 
         if (data instanceof PageResult<?> pageResult) {
             data = pageResult.getData();
+        }
+
+        // 数据为 null（无查询结果）时没有可填充的对象，直接返回，避免进入单个填充分支后反射取值抛 NPE
+        if (ObjectUtil.isNull(data)) {
+            return;
         }
 
         if (data instanceof List<?> responses) {
@@ -1940,4 +1939,33 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
 
     }
 
+    /**
+     * 校验指定 ID 的记录存在（携带 ID 的更新场景前置校验）
+     *
+     * @param id 实体 ID
+     * @param resourceName 资源名称，用于异常提示
+     * @throws BusinessResultException 记录不存在时抛出异常
+     */
+    private void checkIdExists(Long id, String resourceName) {
+        QueryWrapper<T> wrapper = Wrappers.query();
+        wrapper.eq(getColumn(AbstractBaseDomain::getId), id);
+
+        ErrorCode errorCode = SystemErrorCode.DATA_NOT_EXIST_ERROR;
+        ObjectUtil.checkConditionThrowError(super.count(wrapper) > 0, errorCode,
+                resourceName + errorCode.getMessage());
+    }
+
+    /**
+     * 校验实体未被禁用
+     *
+     * @param domain 实体对象
+     * @param resourceName 资源名称，用于异常提示
+     * @throws BusinessResultException 实体状态为禁用时抛出异常
+     */
+    private void checkNotDisabled(T domain, String resourceName) {
+        if (domain.getStatus() == StatusEnum.DISABLE) {
+            throw new BusinessResultException(SystemErrorCode.FORBIDDEN_ERROR)
+                    .setResource(resourceName);
+        }
+    }
 }

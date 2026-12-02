@@ -5,6 +5,7 @@ import com.aliyun.sdk.service.oss2.OSSClientBuilder;
 import com.aliyun.sdk.service.oss2.credentials.StaticCredentialsProvider;
 import com.aliyun.sdk.service.oss2.models.PutObjectRequest;
 import com.aliyun.sdk.service.oss2.transport.BinaryData;
+import com.maozi.common.ObjectUtil;
 import com.maozi.common.constant.SymbolConstant;
 import com.maozi.common.result.error.code.ErrorCode;
 import com.maozi.common.result.error.code.SystemErrorCode;
@@ -21,6 +22,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.InputStream;
 import java.net.URI;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -77,6 +79,12 @@ public class AliyunOssImageStorageHandler implements ImageStorageHandler {
 
     /** 上传失败提示语 */
     private static final String UPLOAD_FAILED_MESSAGE = "文件上传失败";
+
+    /** 保存路径校验失败提示语 */
+    private static final String INVALID_PATH_MESSAGE = "保存路径不能包含路径穿越符（..）或反斜杠";
+
+    /** 上级目录路径穿越符 */
+    private static final String PARENT_DIRECTORY_SEGMENT = "..";
 
     /**
      * 初始化 OSS 客户端
@@ -167,14 +175,19 @@ public class AliyunOssImageStorageHandler implements ImageStorageHandler {
 
             String fileKey = buildObjectKey(path, originalFilename);
 
-            PutObjectRequest request = PutObjectRequest.newBuilder()
-                    .bucket(aliyun.getBucket())
-                    .key(fileKey)
-                    .contentType(file.getContentType())
-                    .body(BinaryData.fromStream(file.getInputStream(), fileSize))
-                    .build();
+            // 文件输入流用完即关，避免请求构建或上传异常时流资源泄漏
+            try (InputStream inputStream = file.getInputStream()) {
 
-            ossClient.putObject(request);
+                PutObjectRequest request = PutObjectRequest.newBuilder()
+                        .bucket(aliyun.getBucket())
+                        .key(fileKey)
+                        .contentType(file.getContentType())
+                        .body(BinaryData.fromStream(inputStream, fileSize))
+                        .build();
+
+                ossClient.putObject(request);
+
+            }
 
             // 对象存储路径统一补上前导斜杠后返回
             return new ImageUploadResult(originalFilename,
@@ -199,13 +212,19 @@ public class AliyunOssImageStorageHandler implements ImageStorageHandler {
      * 扩展名统一转为小写（文件无扩展名时省略），日期目录便于按时间归类管理。
      * </p>
      *
-     * @param path 保存路径（目录前缀）
+     * @param path 保存路径（目录前缀），不能包含路径穿越符（..）与反斜杠
      * @param originalFilename 文件原始名称
      * @return 对象存储路径（Object Key）
+     * @throws BusinessResultException 保存路径包含路径穿越符或反斜杠时抛出
      */
     private String buildObjectKey(String path, String originalFilename) {
 
         String directory = StringUtils.defaultIfEmpty(StringUtils.strip(path, SymbolConstant.SLASH), DEFAULT_DIRECTORY);
+
+        // 保存路径来自请求参数：禁止路径穿越符与反斜杠，防止对象键越出预期目录
+        ObjectUtil.checkConditionThrowError(
+                !directory.contains(PARENT_DIRECTORY_SEGMENT) && !directory.contains(SymbolConstant.BACKSLASH),
+                SystemErrorCode.PARAM_ERROR, INVALID_PATH_MESSAGE);
 
         String extension = StringUtils.substringAfterLast(originalFilename, SymbolConstant.DOT);
 
@@ -239,15 +258,23 @@ public class AliyunOssImageStorageHandler implements ImageStorageHandler {
 
         String domain = aliyun.getDomain();
 
-                if (StringUtils.isNotEmpty(domain)) {
+        if (StringUtils.isNotEmpty(domain)) {
             return StringUtils.removeEnd(domain, SymbolConstant.SLASH) + SymbolConstant.SLASH + fileKey;
         }
 
         String endpoint = aliyun.getEndpoint();
         if (StringUtils.isNotEmpty(endpoint)) {
-            URI endpointUri = URI.create(endpoint);
-            return endpointUri.getScheme() + PROTOCOL_SEPARATOR + bucket
-                    + SymbolConstant.DOT + endpointUri.getHost() + SymbolConstant.SLASH + fileKey;
+            // 配置的访问域名可能未带协议头，统一补齐 https 后再解析，否则解析出的协议与主机均为 null
+            boolean hasProtocol = endpoint.contains(PROTOCOL_SEPARATOR);
+            String normalizedEndpoint = hasProtocol ? endpoint : HTTPS_SCHEME_PREFIX + endpoint;
+            URI endpointUri = URI.create(normalizedEndpoint);
+            String endpointHost = endpointUri.getHost();
+
+            // 域名格式非法解析不出主机时，回退为按地域生成的默认公网域名
+            if (StringUtils.isNotEmpty(endpointHost)) {
+                return endpointUri.getScheme() + PROTOCOL_SEPARATOR + bucket
+                        + SymbolConstant.DOT + endpointHost + SymbolConstant.SLASH + fileKey;
+            }
         }
 
         return HTTPS_SCHEME_PREFIX + bucket + OSS_REGION_PREFIX + aliyun.getRegion()

@@ -27,10 +27,12 @@ public class UpdateFlowRuleReqVO extends BaseFlowRuleReqVO {
     /** 待修改的网关流控规则 ID */
     private Long id;
 
+    /** 获取待修改的网关流控规则 ID。 */
     public Long getId() {
         return id;
     }
 
+    /** 设置待修改的网关流控规则 ID。 */
     public void setId(Long id) {
         this.id = id;
     }

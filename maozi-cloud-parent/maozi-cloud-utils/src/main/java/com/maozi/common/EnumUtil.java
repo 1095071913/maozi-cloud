@@ -36,7 +36,12 @@ public final class EnumUtil {
             return null;
         }
 
+        // clazz 非枚举类型（如传入接口或普通实现类）时 getEnumConstants() 返回 null，直接遍历会抛 NPE
         T[] values = clazz.getEnumConstants();
+
+        if (Objects.isNull(values)) {
+            return null;
+        }
 
         for (T iEnum : values) {
 
@@ -62,22 +67,14 @@ public final class EnumUtil {
      */
     public static <T extends BaseEnum> T getEnumNullThrow(Integer value, Class<T> clazz, String resourceName) {
 
-        // 公共工具方法，无法约束调用方传参，先做判空防御
-        if (Objects.isNull(value) || Objects.isNull(clazz)) {
+        // 查找逻辑与 getEnum 一致，直接复用，避免重复代码
+        T iEnum = getEnum(value, clazz);
+
+        if (Objects.isNull(iEnum)) {
             throw new BusinessResultException(SystemErrorCode.DATA_NOT_EXIST_ERROR).setResource(resourceName);
         }
 
-        T[] values = clazz.getEnumConstants();
-
-        for (T iEnum : values) {
-
-            if (Objects.equals(iEnum.getValue(), value)) {
-                return iEnum;
-            }
-
-        }
-
-        throw new BusinessResultException(SystemErrorCode.DATA_NOT_EXIST_ERROR).setResource(resourceName);
+        return iEnum;
 
     }
 

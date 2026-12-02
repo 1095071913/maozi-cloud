@@ -5,6 +5,7 @@ import com.aizuda.snailjob.client.core.RetryCondition;
 import com.aizuda.snailjob.client.core.retryer.RetryTaskTemplateBuilder;
 import com.aizuda.snailjob.client.core.retryer.RetryType;
 import com.aizuda.snailjob.client.core.retryer.SnailJobTemplate;
+import com.maozi.common.ObjectUtil;
 import com.maozi.common.context.TestFlowContext;
 import com.maozi.common.context.TraceIdContext;
 import com.maozi.common.context.VersionContext;
@@ -18,8 +19,10 @@ import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.reflect.MethodSignature;
+import org.springframework.aop.support.AopUtils;
 import org.springframework.stereotype.Component;
 
+import java.beans.Introspector;
 import java.lang.reflect.Method;
 import java.util.Objects;
 
@@ -67,7 +70,13 @@ public class RetryTaskReportAop {
         // 获取目标方法及其上的 @RetryTask 注解配置
         MethodSignature signature = (MethodSignature) proceedingJoinPoint.getSignature();
 
+        // 目标 Bean 为 JDK 动态代理时签名方法为接口方法，注解标注在实现类方法上；
+        // 换算到目标类的实际方法后再读取注解（目标对象为空时无法换算，直接使用签名方法）
         Method method = signature.getMethod();
+        Object target = proceedingJoinPoint.getTarget();
+        if (ObjectUtil.isNotNull(target)) {
+            method = AopUtils.getMostSpecificMethod(method, target.getClass());
+        }
         RetryTask retryTask = method.getAnnotation(RetryTask.class);
 
         // 方法执行异常（延迟到本地重试与上报处理后上抛）；
@@ -90,7 +99,11 @@ public class RetryTaskReportAop {
                 return result;
             }
 
+        } catch (Error e) {
+            // OutOfMemoryError、StackOverflowError 等严重故障不应进入本地休眠重试与远程上报，原样上抛
+            throw e;
         } catch (Throwable e) {
+            // proceed() 属动态代理调用，按规约以 Throwable 拦截，异常延迟到本地重试与上报处理后上抛
             ex = e;
         }
 
@@ -221,8 +234,8 @@ public class RetryTaskReportAop {
      * @return Spring Bean 名称
      */
     private String getBeanName(Object bean) {
-        String simpleName = bean.getClass().getSimpleName();
-        return simpleName.toLowerCase().charAt(0) + simpleName.substring(1);
+        // 使用 Spring 默认 Bean 命名相同的解首字母大写规则，避免前两位均为大写的类名被错误转小写
+        return Introspector.decapitalize(bean.getClass().getSimpleName());
     }
 
     /**
@@ -244,7 +257,12 @@ public class RetryTaskReportAop {
                 .withParam(retryTaskParam)
                 .build();
 
-        snailJobTemplate.executeRetry();
+        try {
+            snailJobTemplate.executeRetry();
+        } catch (Throwable reportException) {
+            // 上报失败只记录日志：避免上报异常覆盖方法本身抛出的业务异常，由调用方按原始异常处理
+            log.error("Report retry task failed, scene={}", scene, reportException);
+        }
 
     }
 
@@ -265,9 +283,13 @@ public class RetryTaskReportAop {
     private LocalRetryResult localRetry(int localTimes, int localInterval, ProceedingJoinPoint proceedingJoinPoint,
             RetryTask retryTask) {
 
-        int currentLocalTimes = 0;
+        // 按注解约定的次数执行本地重试（localTimes 小于等于 0 时不执行本地重试）
+        for (int currentLocalTimes = 0; currentLocalTimes < localTimes; currentLocalTimes++) {
 
-        do {
+            // 线程已被中断时不再继续本地重试，直接判定本地重试失败
+            if (Thread.currentThread().isInterrupted()) {
+                break;
+            }
 
             // 执行单次重试，执行异常或结果校验不通过时继续下一轮
             LocalRetryResult retryResult = doSingleRetry(localInterval, proceedingJoinPoint, retryTask);
@@ -275,9 +297,7 @@ public class RetryTaskReportAop {
                 return retryResult;
             }
 
-            ++currentLocalTimes;
-
-        } while (currentLocalTimes < localTimes);
+        }
 
         return new LocalRetryResult(false, null);
 

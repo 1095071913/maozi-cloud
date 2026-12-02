@@ -27,7 +27,7 @@ public class ClientListParam implements OrderParam, Serializable {
     @Serial
     private static final long serialVersionUID = 1L;
 
-    /** 客户端名称，支持模糊查询 */
+    /** 客户端名称，支持前缀模糊查询 */
     @Schema(description = "名称")
     @QueryPlugin(value = QueryBaseTypeEnum.LIKE, field = "client_name")
     private String name;

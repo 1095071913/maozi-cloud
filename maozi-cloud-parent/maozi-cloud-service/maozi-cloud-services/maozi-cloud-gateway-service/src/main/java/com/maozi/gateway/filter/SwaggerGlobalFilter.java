@@ -62,6 +62,12 @@ public class SwaggerGlobalFilter implements GlobalFilter, Ordered {
     /** URL 路径分隔符切分模式（预编译） */
     private static final Pattern PATH_SPLIT_PATTERN = Pattern.compile(SymbolConstant.SLASH);
 
+    /** 微服务标识在路径切分结果中的下标（下标 0 为前导斜杠产生的空串） */
+    private static final int BASE_PATH_INDEX = 1;
+
+    /** 带微服务前缀的文档路径切分后的最少分段数（/服务名/v3/api-docs） */
+    private static final int MIN_PATH_SEGMENTS_WITH_PREFIX = 4;
+
     /**
      * 过滤器核心逻辑
      * <p>
@@ -81,20 +87,25 @@ public class SwaggerGlobalFilter implements GlobalFilter, Ordered {
         // 获取请求路径
         String path = request.getPath().toString();
 
+        // 仅处理 Swagger API 文档请求，其他请求直接放行
+        if (!path.endsWith(API_DOC_PATH)) {
+            return chain.filter(exchange);
+        }
+
+        // 从路径中提取微服务标识，如 /user-service/v3/api-docs -> user-service；
+        // 按 split 结果做索引访问前先校验长度：路径不带微服务前缀（如 /v3/api-docs）时无标识可提取，直接放行
+        String[] pathSegments = PATH_SPLIT_PATTERN.split(path);
+        if (pathSegments.length < MIN_PATH_SEGMENTS_WITH_PREFIX) {
+            return chain.filter(exchange);
+        }
+        String basePath = pathSegments[BASE_PATH_INDEX];
+
         InetSocketAddress localAddress = request.getLocalAddress();
 
         // 获取网关主机地址
         String host = Objects.requireNonNull(localAddress).getHostString();
         // 获取网关端口
         int port = localAddress.getPort();
-
-        // 仅处理 Swagger API 文档请求，其他请求直接放行
-        if (!path.endsWith(API_DOC_PATH)) {
-            return chain.filter(exchange);
-        }
-
-        // 从路径中提取微服务标识，如 /user-service/v3/api-docs -> user-service
-        String basePath = PATH_SPLIT_PATTERN.split(path)[1];
 
         ServerHttpResponse originalResponse = exchange.getResponse();
 
@@ -165,20 +176,31 @@ public class SwaggerGlobalFilter implements GlobalFilter, Ordered {
         // 避免特殊 key 被特殊处理
         JSONObject jsonObject = JSON.parseObject(response, Feature.DisableSpecialKeyDetect);
 
+        // 下游返回空响应体（解析结果为 null）时无法改写，原样透传
+        if (Objects.isNull(jsonObject)) {
+            return content;
+        }
+
+        // 获取原始 paths 对象；文档未包含 paths 或类型不符时无需改写，原样透传
+        Object pathsValue = jsonObject.get(PATHS_KEY);
+        if (!(pathsValue instanceof JSONObject paths)) {
+            return content;
+        }
+
         // 设置网关的 host 地址
         jsonObject.put(HOST_KEY, host + SymbolConstant.COLON + port);
 
         // 设置 basePath 为微服务路由前缀
         jsonObject.put(BASE_PATH_KEY, SymbolConstant.SLASH + basePath);
 
-        // 获取原始 paths 对象
-        JSONObject paths = (JSONObject) jsonObject.get(PATHS_KEY);
+        // 微服务路径前缀固定不变，循环外拼接一次
+        String pathPrefix = SymbolConstant.SLASH + basePath;
         JSONObject pathJsonObject = new JSONObject();
         Set<Entry<String, Object>> entries = paths.entrySet();
 
         // 为每个 API 路径添加微服务前缀
         for (Entry<String, Object> entry : entries) {
-            pathJsonObject.put(SymbolConstant.SLASH + basePath + entry.getKey(), entry.getValue());
+            pathJsonObject.put(pathPrefix + entry.getKey(), entry.getValue());
         }
 
         // 替换原始 paths 为改写后的 paths

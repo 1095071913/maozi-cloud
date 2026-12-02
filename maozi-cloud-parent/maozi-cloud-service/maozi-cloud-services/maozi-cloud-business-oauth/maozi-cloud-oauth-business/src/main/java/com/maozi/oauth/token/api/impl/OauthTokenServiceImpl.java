@@ -29,6 +29,9 @@ import java.util.Objects;
 @Service("oauthTokenService")
 public class OauthTokenServiceImpl implements OauthTokenService {
 
+    /** 内省响应固定写入的基础声明个数（active、sub、client_id、token_type） */
+    private static final int BASIC_CLAIM_COUNT = 4;
+
     /** OAuth2授权信息服务，用于管理授权记录的存储、查找和删除 */
     @Resource
     private Oauth2AuthorizationService authorizationService;
@@ -38,12 +41,11 @@ public class OauthTokenServiceImpl implements OauthTokenService {
     private RegisteredClientRepository registeredClientRepository;
 
     /**
-     * 内省访问令牌，令牌无效（授权记录不存在、已失效或客户端未注册）
-     * 时返回 active=false
+     * 内省访问令牌
+     *
+     * @param token 访问令牌
+     * @return 内省声明集合；令牌无效（授权记录不存在、已失效或客户端未注册）时返回 active=false
      */
-    /** 内省响应固定写入的基础声明个数（active、sub、client_id、token_type） */
-    private static final int BASIC_CLAIM_COUNT = 4;
-
     @Override
     public Map<String, Object> introspect(String token) {
 

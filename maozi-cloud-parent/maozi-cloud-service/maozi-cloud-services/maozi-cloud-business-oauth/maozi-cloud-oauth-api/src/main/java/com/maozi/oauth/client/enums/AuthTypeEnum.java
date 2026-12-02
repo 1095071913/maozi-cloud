@@ -43,9 +43,9 @@ public enum AuthTypeEnum implements BaseEnum {
      */
     AuthTypeEnum(Integer value, String desc, String auth) {
         this.value = value;
-this.desc = desc;
-this.auth = auth;
-}
+        this.desc = desc;
+        this.auth = auth;
+    }
 
     /** 枚举值，授权类型的唯一编号 */
     @Getter

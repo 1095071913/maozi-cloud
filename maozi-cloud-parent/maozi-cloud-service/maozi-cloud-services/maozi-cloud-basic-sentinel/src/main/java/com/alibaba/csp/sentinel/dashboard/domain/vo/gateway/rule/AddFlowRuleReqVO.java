@@ -36,34 +36,42 @@ public class AddFlowRuleReqVO extends BaseFlowRuleReqVO {
     /** 资源模式：0 表示路由 ID，1 表示自定义 API 名称（见 SentinelGatewayConstants） */
     private Integer resourceMode;
 
+    /** 获取规则所属 Sentinel 客户端机器的 IP。 */
     public String getIp() {
         return ip;
     }
 
+    /** 设置规则所属 Sentinel 客户端机器的 IP。 */
     public void setIp(String ip) {
         this.ip = ip;
     }
 
+    /** 获取规则所属 Sentinel 客户端机器的端口。 */
     public Integer getPort() {
         return port;
     }
 
+    /** 设置规则所属 Sentinel 客户端机器的端口。 */
     public void setPort(Integer port) {
         this.port = port;
     }
 
+    /** 获取规则限流的资源（路由 ID 或 API 名称）。 */
     public String getResource() {
         return resource;
     }
 
+    /** 设置规则限流的资源（路由 ID 或 API 名称）。 */
     public void setResource(String resource) {
         this.resource = resource;
     }
 
+    /** 获取资源模式（0 路由 ID，1 自定义 API 名称）。 */
     public Integer getResourceMode() {
         return resourceMode;
     }
 
+    /** 设置资源模式（0 路由 ID，1 自定义 API 名称）。 */
     public void setResourceMode(Integer resourceMode) {
         this.resourceMode = resourceMode;
     }

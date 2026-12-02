@@ -21,6 +21,7 @@ import com.alibaba.csp.sentinel.SphU;
 import com.alibaba.csp.sentinel.concurrent.NamedThreadFactory;
 import com.alibaba.csp.sentinel.context.ContextUtil;
 import com.alibaba.csp.sentinel.slots.block.BlockException;
+import com.alibaba.csp.sentinel.util.StringUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
@@ -29,6 +30,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseBody;
 
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadLocalRandom;
@@ -65,6 +68,12 @@ public class DemoController {
     /** 演示流量循环每轮之间随机暂停时长的上限（毫秒）。 */
     private static final int LOOP_PAUSE_MAX_MILLIS = 200;
 
+    /** link 接口创建的嵌套调用链层级数。 */
+    private static final int LINK_CALL_DEPTH = 4;
+
+    /** loop/slow 接口允许的最大演示时长（秒），防止线程池被长时间占用。 */
+    private static final int MAX_LOOP_SECONDS = 600;
+
     /** 演示流量线程池，使用带业务含义名称的 ThreadPoolExecutor。 */
     private static final ExecutorService DEMO_EXECUTOR = new ThreadPoolExecutor(LOOP_THREAD_COUNT, LOOP_THREAD_COUNT,
             DEMO_KEEP_ALIVE_SECONDS, TimeUnit.SECONDS, new LinkedBlockingQueue<>(DEMO_QUEUE_CAPACITY),
@@ -81,16 +90,20 @@ public class DemoController {
     @ResponseBody
     public String link() throws BlockException {
 
-        Entry entry = SphU.entry("head1", EntryType.IN);
+        // 记录已成功进入的 entry：后续任一 entry 被限流抛出异常时，在 finally 中按进入的逆序退出，避免 entry 泄漏
+        Deque<Entry> enteredEntries = new ArrayDeque<>(LINK_CALL_DEPTH);
+        try {
+            enteredEntries.push(SphU.entry("head1", EntryType.IN));
+            enteredEntries.push(SphU.entry("head2", EntryType.IN));
+            enteredEntries.push(SphU.entry("head3", EntryType.IN));
+            enteredEntries.push(SphU.entry("head4", EntryType.IN));
+        } finally {
+            // push 为头插，出栈顺序即进入的逆序
+            while (!enteredEntries.isEmpty()) {
+                enteredEntries.pop().exit();
+            }
+        }
 
-        Entry entry1 = SphU.entry("head2", EntryType.IN);
-        Entry entry2 = SphU.entry("head3", EntryType.IN);
-        Entry entry3 = SphU.entry("head4", EntryType.IN);
-
-        entry3.exit();
-        entry2.exit();
-        entry1.exit();
-        entry.exit();
         return "successfully create a call link";
     }
 
@@ -98,6 +111,12 @@ public class DemoController {
     @GetMapping("/loop")
     @ResponseBody
     public String loop(String name, int time) throws BlockException {
+
+        // 资源名为空或演示时长非法时不启动演示流量，避免无意义占用线程池
+        if (StringUtil.isBlank(name) || time <= 0 || time > MAX_LOOP_SECONDS) {
+            return "invalid param: name can't be empty, time should be in (0, " + MAX_LOOP_SECONDS + "]";
+        }
+
         for (int i = 0; i < LOOP_THREAD_COUNT; i++) {
             DEMO_EXECUTOR.execute(new RunTask(name, time, false));
         }
@@ -108,6 +127,12 @@ public class DemoController {
     @GetMapping("/slow")
     @ResponseBody
     public String slow(String name, int time) throws BlockException {
+
+        // 资源名为空或演示时长非法时不启动演示流量，避免无意义占用线程池
+        if (StringUtil.isBlank(name) || time <= 0 || time > MAX_LOOP_SECONDS) {
+            return "invalid param: name can't be empty, time should be in (0, " + MAX_LOOP_SECONDS + "]";
+        }
+
         for (int i = 0; i < LOOP_THREAD_COUNT; i++) {
             DEMO_EXECUTOR.execute(new RunTask(name, time, true));
         }
@@ -144,39 +169,44 @@ public class DemoController {
         public void run() {
             long startTime = System.currentTimeMillis();
             ContextUtil.enter(String.valueOf(startTime));
-            boolean stop = false;
-            while (!stop) {
-                long now = System.currentTimeMillis();
-                if (now - startTime > time * MILLIS_PER_SECOND) {
-                    stop = true;
-                }
-                Entry entry = null;
-                try {
-                    entry = SphU.entry(name);
-                    if (slow) {
-                        TimeUnit.MILLISECONDS.sleep(SLOW_CALL_SLEEP_MS);
-                    }
 
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    stop = true;
-                } catch (Exception e) {
-                    // 进入演示资源被限流或系统异常：保留堆栈便于观察
-                    logger.warn("Demo task entry error, resource: {}", name, e);
-                } finally {
-                    if (entry != null) {
-                        entry.exit();
+            // 任务运行期间无论是否异常，都在 finally 中退出 Sentinel 上下文，避免上下文残留到线程池复用线程
+            try {
+                boolean stop = false;
+                while (!stop) {
+                    long now = System.currentTimeMillis();
+                    if (now - startTime > time * MILLIS_PER_SECOND) {
+                        stop = true;
+                    }
+                    Entry entry = null;
+                    try {
+                        entry = SphU.entry(name);
+                        if (slow) {
+                            TimeUnit.MILLISECONDS.sleep(SLOW_CALL_SLEEP_MS);
+                        }
+
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        stop = true;
+                    } catch (Exception e) {
+                        // 进入演示资源被限流或系统异常：保留堆栈便于观察
+                        logger.warn("Demo task entry error, resource: {}", name, e);
+                    } finally {
+                        if (entry != null) {
+                            entry.exit();
+                        }
+                    }
+                    try {
+                        TimeUnit.MILLISECONDS.sleep(ThreadLocalRandom.current().nextInt(LOOP_PAUSE_MAX_MILLIS));
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        stop = true;
+                        logger.warn("Demo loop task interrupted", e);
                     }
                 }
-                try {
-                    TimeUnit.MILLISECONDS.sleep(ThreadLocalRandom.current().nextInt(LOOP_PAUSE_MAX_MILLIS));
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    stop = true;
-                    logger.warn("Demo loop task interrupted", e);
-                }
+            } finally {
+                ContextUtil.exit();
             }
-            ContextUtil.exit();
         }
     }
 

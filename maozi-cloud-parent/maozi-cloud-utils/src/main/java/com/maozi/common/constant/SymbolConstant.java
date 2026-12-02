@@ -11,6 +11,9 @@ package com.maozi.common.constant;
  */
 public final class SymbolConstant {
 
+    /** 私有构造器，防止常量类被实例化 */
+    private SymbolConstant() {}
+
     /** 空字符串 */
     public static final String EMPTY = "";
 

@@ -41,6 +41,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Optional;
@@ -125,6 +126,12 @@ public class ParamFlowRuleController {
         }
         try {
             List<ParamFlowRuleEntity> rules = ruleProvider.getRules(app);
+
+            // 规则提供者未返回数据时按空规则集处理，避免遍历 null 抛 NPE
+            if (rules == null) {
+                rules = new ArrayList<>();
+            }
+
             for (ParamFlowRuleEntity entity : rules) {
                 entity.setApp(app);
                 entity.setIp(ip);
@@ -154,6 +161,12 @@ public class ParamFlowRuleController {
         entity.setGmtCreateAndModified(new Date());
         try {
             entity = repository.save(entity);
+
+            // 仓储保存失败（返回 null）时不再推送规则
+            if (entity == null) {
+                return Result.ofFail(Result.CODE_ERROR, "Failed to save parameter flow rule");
+            }
+
             publishRules(entity.getApp());
             return Result.ofSuccess(entity);
         } catch (Exception e) {
@@ -228,6 +241,12 @@ public class ParamFlowRuleController {
         entity.setGmtModified(date);
         try {
             entity = repository.save(entity);
+
+            // 仓储保存失败（返回 null）时不再推送规则
+            if (entity == null) {
+                return Result.ofFail(Result.CODE_ERROR, "Failed to save parameter flow rule");
+            }
+
             publishRules(entity.getApp());
             return Result.ofSuccess(entity);
         } catch (Exception e) {

@@ -2,9 +2,7 @@ package com.maozi.lock.lock.impl;
 
 import com.maozi.lock.lock.Lock;
 import jakarta.annotation.Resource;
-import lombok.SneakyThrows;
 import org.redisson.api.RLock;
-import org.redisson.api.RReadWriteLock;
 import org.redisson.api.RedissonClient;
 import org.springframework.stereotype.Component;
 
@@ -36,9 +34,14 @@ public class ReadLock implements Lock {
      * @return 是否成功获取锁
      */
     @Override
-    @SneakyThrows
     public boolean lock(String key, Long waitTime, Long leaseTime) {
-        return redissonClient.getReadWriteLock(key).readLock().tryLock(waitTime, leaseTime, TimeUnit.SECONDS);
+        try {
+            return redissonClient.getReadWriteLock(key).readLock().tryLock(waitTime, leaseTime, TimeUnit.SECONDS);
+        } catch (InterruptedException ignored) {
+            // 等待锁时被中断：恢复线程中断标记，并视为加锁失败交由超时策略处理
+            Thread.currentThread().interrupt();
+            return false;
+        }
     }
 
     /**
@@ -51,18 +54,25 @@ public class ReadLock implements Lock {
      * @return 是否成功释放锁
      */
     @Override
-    @SneakyThrows
     public boolean unLock(String key) {
 
-        RReadWriteLock lock = redissonClient.getReadWriteLock(key);
+        RLock lock = redissonClient.getReadWriteLock(key).readLock();
 
-        // 缓存读锁对象，避免同一方法内重复调用
-        RLock readLock = lock.readLock();
+        // 非当前线程持有的锁不释放
+        if (!lock.isHeldByCurrentThread()) {
+            return false;
+        }
 
-        // 判断读锁是否由当前线程持有，如果是则异步强制释放读锁并等待结果，
-        // 否则返回 false；Boolean.TRUE.equals 包装结果为 null 时返回 false，避免自动拆箱 NPE
-        return readLock.isHeldByCurrentThread()
-                && Boolean.TRUE.equals(readLock.forceUnlockAsync().get());
+        try {
+            // 按可重入语义释放当前线程的一次持有（Redisson 内部原子校验持有者），
+            // 不使用强制删除锁键的方式：强制删除会破坏嵌套加锁时外层临界区的保护，
+            // 并可能在锁租约到期、锁被其它线程获取后误删对方的锁
+            lock.unlock();
+            return true;
+        } catch (IllegalMonitorStateException ignored) {
+            // 持有校验通过后锁租约恰好到期且已被其它线程获取：当前线程已不持有，按释放失败处理
+            return false;
+        }
 
     }
 

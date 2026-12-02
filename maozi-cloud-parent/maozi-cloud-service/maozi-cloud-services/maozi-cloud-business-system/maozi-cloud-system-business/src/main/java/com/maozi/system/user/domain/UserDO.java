@@ -52,6 +52,7 @@ public class UserDO extends AbstractBaseNameDomain {
     private String username;
 
     /** 用户密码，加密存储 */
+    @ToString.Exclude
     private String password;
 
     /** 用户头像图标地址 */

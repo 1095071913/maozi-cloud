@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import lombok.ToString;
 
 import java.io.Serial;
 import java.io.Serializable;
@@ -36,10 +37,12 @@ public class UserIndividualUpdateParam implements Serializable {
 
     /** 修改密码时的旧密码 */
     @Schema(description = "旧密码")
+    @ToString.Exclude
     private String password;
 
     /** 修改密码时的新密码 */
     @Schema(description = "新密码")
+    @ToString.Exclude
     private String newPassword;
 
 }

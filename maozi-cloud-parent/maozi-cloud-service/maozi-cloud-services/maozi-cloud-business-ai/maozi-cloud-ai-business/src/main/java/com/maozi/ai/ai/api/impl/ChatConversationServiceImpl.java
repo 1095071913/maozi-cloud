@@ -2,6 +2,7 @@ package com.maozi.ai.ai.api.impl;
 
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.github.yulichang.wrapper.MPJLambdaWrapper;
@@ -13,8 +14,11 @@ import com.maozi.ai.ai.result.ChatConversationListResult;
 import com.maozi.base.param.PageParam;
 import com.maozi.base.param.RequestParam;
 import com.maozi.base.result.PageResult;
+import com.maozi.common.ObjectUtil;
 import com.maozi.common.context.CurrentUserInfoContext;
 import com.maozi.common.dto.CurrentUserInfoDTO;
+import com.maozi.common.result.error.code.ErrorCode;
+import com.maozi.common.result.error.code.SystemErrorCode;
 import com.maozi.common.result.error.exception.BusinessResultException;
 import com.maozi.service.api.impl.BaseServiceImpl;
 import lombok.RequiredArgsConstructor;
@@ -54,15 +58,20 @@ public class ChatConversationServiceImpl
     }
 
     /**
-     * 校验会话是否存在
+     * 校验会话是否存在且归属于当前登录用户
+     * <p>
+     * 会话属于用户个人数据，按会话 ID 与归属用户双重限定校验，
+     * 防止越权访问他人会话。
+     * </p>
      *
      * @param conversationId 会话 ID
-     * @throws BusinessResultException 会话不存在时抛出
+     * @throws BusinessResultException 会话不存在或不属于当前登录用户时抛出
      */
     @Override
     public void checkExist(Long conversationId) {
         LambdaQueryWrapper<ChatConversationDO> wrapper = Wrappers.lambdaQuery();
         wrapper.eq(ChatConversationDO::getId, conversationId);
+        wrapper.eq(ChatConversationDO::getUserId, CurrentUserInfoContext.CONTEXT.get(CurrentUserInfoDTO::getUserId));
         super.checkHas(wrapper);
     }
 
@@ -125,10 +134,14 @@ public class ChatConversationServiceImpl
 
     /**
      * 更新会话标题
+     * <p>
+     * 按会话 ID 与归属用户双重限定更新，仅能修改当前登录用户名下的会话标题。
+     * </p>
      *
      * @param conversationId 会话 ID
      * @param param 携带新标题的请求参数
-     * @throws BusinessResultException 标题为空或长度超过 20 字符时抛出
+     * @throws BusinessResultException 标题为空、长度超过 20 字符，
+     * 或会话不存在/不属于当前登录用户时抛出
      */
     public void adminUpdateTitle(Long conversationId, RequestParam<String> param) {
 
@@ -141,12 +154,18 @@ public class ChatConversationServiceImpl
             throw new BusinessResultException("标题不能大于" + TITLE_MAX_LENGTH + "字符");
         }
 
-        ChatConversationDO domain = new ChatConversationDO();
-        domain.setId(conversationId);
-        domain.setTitle(title);
-        domain.setUserId(CurrentUserInfoContext.CONTEXT.get(CurrentUserInfoDTO::getUserId));
+        // 仅更新标题；更新条件限定会话 ID 与归属用户，归属用户取值与列表、删除接口一致
+        LambdaUpdateWrapper<ChatConversationDO> wrapper = Wrappers.lambdaUpdate();
+        wrapper.eq(ChatConversationDO::getId, conversationId);
+        wrapper.eq(ChatConversationDO::getUserId, CurrentUserInfoContext.CONTEXT.get(CurrentUserInfoDTO::getUserId));
 
-        super.updateById(domain);
+        ChatConversationDO domain = new ChatConversationDO();
+        domain.setTitle(title);
+
+        // 会话不存在或不属于当前登录用户时更新行数为 0
+        ErrorCode errorCode = SystemErrorCode.DATA_NOT_EXIST_ERROR;
+        ObjectUtil.checkConditionThrowError(super.update(domain, wrapper), errorCode,
+                getResourceName() + errorCode.getMessage());
 
     }
 

@@ -36,9 +36,9 @@ public class NacosConfig {
     /**
      * 根据配置的连接属性创建共享的 Nacos {@link ConfigService}。
      * 服务器地址总是设置；命名空间仅在非空时设置，
-     * 用户名/密码仅在用户名非空时设置
+     * 用户名/密码仅在用户名非空时设置；容器关闭时关闭客户端以释放其后台线程与连接
      */
-    @Bean
+    @Bean(destroyMethod = "shutDown")
     public ConfigService nacosConfigService(NacosProperties nacosProperties) throws Exception {
         Properties properties = new Properties();
         properties.setProperty(PropertyKeyConst.SERVER_ADDR, nacosProperties.getServerAddr());

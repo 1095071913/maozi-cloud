@@ -15,10 +15,14 @@ import com.maozi.common.result.error.exception.BusinessResultException;
 public interface ChatConversationService {
 
     /**
-     * 校验会话是否存在
+     * 校验会话是否存在且归属于当前登录用户
+     * <p>
+     * 会话属于用户个人数据，所有按会话 ID 操作的入口都需先经本方法校验归属，
+     * 防止越权访问他人会话。
+     * </p>
      *
      * @param conversationId 会话 ID
-     * @throws BusinessResultException 会话不存在时抛出
+     * @throws BusinessResultException 会话不存在或不属于当前登录用户时抛出
      */
     void checkExist(Long conversationId);
 

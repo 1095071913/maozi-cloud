@@ -17,6 +17,7 @@ package com.alibaba.csp.sentinel.dashboard.rule;
 
 import com.alibaba.csp.sentinel.dashboard.client.SentinelApiClient;
 import com.alibaba.csp.sentinel.dashboard.datasource.entity.rule.FlowRuleEntity;
+import com.alibaba.csp.sentinel.dashboard.discovery.AppInfo;
 import com.alibaba.csp.sentinel.dashboard.discovery.AppManagement;
 import com.alibaba.csp.sentinel.dashboard.discovery.MachineInfo;
 import com.alibaba.csp.sentinel.util.StringUtil;
@@ -58,7 +59,12 @@ public class FlowRuleApiPublisher implements DynamicRulePublisher<List<FlowRuleE
         if (rules == null) {
             return;
         }
-        Set<MachineInfo> set = appManagement.getDetailApp(app).getMachines();
+        // 应用未注册（或已被移除）时 getDetailApp 返回 null，无可推送的机器
+        AppInfo appInfo = appManagement.getDetailApp(app);
+        if (appInfo == null) {
+            return;
+        }
+        Set<MachineInfo> set = appInfo.getMachines();
 
         for (MachineInfo machine : set) {
             if (!machine.isHealthy()) {

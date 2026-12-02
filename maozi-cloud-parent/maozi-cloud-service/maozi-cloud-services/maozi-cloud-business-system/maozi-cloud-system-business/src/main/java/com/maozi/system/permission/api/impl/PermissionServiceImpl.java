@@ -101,11 +101,16 @@ public class PermissionServiceImpl extends BaseServiceImpl<PermissionMapper, Per
     /**
      * 根据权限ID集合获取权限标识列表
      *
-     * @param ids 权限ID集合
+     * @param ids 权限ID集合，为空时返回空列表
      * @return 权限标识（mark）列表
      */
     @Override
     public List<String> listMarkByIds(Collection<Long> ids) {
+
+        // ID 集合为空时不拼接 IN 条件，否则会生成非法 SQL
+        if (CollectionUtil.isEmpty(ids)) {
+            return List.of();
+        }
 
         LambdaQueryWrapper<PermissionDO> wrapper = Wrappers.lambdaQuery();
 

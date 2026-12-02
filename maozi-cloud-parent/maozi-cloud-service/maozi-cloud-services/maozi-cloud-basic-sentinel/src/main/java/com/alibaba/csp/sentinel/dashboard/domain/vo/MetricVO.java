@@ -33,6 +33,9 @@ public class MetricVO implements Comparable<MetricVO> {
     /** 预编译的指标行分隔符正则。 */
     private static final Pattern METRIC_LINE_PATTERN = Pattern.compile("\\|");
 
+    /** 指标行按分隔符切分后应包含的字段数量。 */
+    private static final int METRIC_LINE_FIELD_COUNT = 7;
+
     /** 监控指标记录 id。 */
     private Long id;
 
@@ -131,6 +134,12 @@ public class MetricVO implements Comparable<MetricVO> {
      */
     public static MetricVO parse(String line) {
         String[] strs = METRIC_LINE_PATTERN.split(line);
+
+        // 按 split 结果做索引访问前先校验字段数量，格式不全的行直接拒绝，避免数组越界
+        if (strs.length < METRIC_LINE_FIELD_COUNT) {
+            throw new IllegalArgumentException("Invalid metric line: " + line);
+        }
+
         long timestamp = Long.parseLong(strs[0]);
         String identity = strs[1];
         long passQps = Long.parseLong(strs[2]);

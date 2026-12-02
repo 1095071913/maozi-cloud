@@ -46,6 +46,8 @@ public class MachineRegistryController {
     private static final int MAX_HOSTNAME_LENGTH = 256;
     /** 客户端端口尚未设置时上报的端口值。 */
     private static final int PORT_UNSET = -1;
+    /** 机器端口允许的最大值。 */
+    private static final int MAX_PORT = 65535;
 
     /** 日志记录器。 */
     private static final Logger logger = LoggerFactory.getLogger(MachineRegistryController.class);
@@ -76,7 +78,8 @@ public class MachineRegistryController {
         if (!InetAddressUtils.isIPv4Address(ip) && !InetAddressUtils.isIPv6Address(ip)) {
             return Result.ofFail(Result.CODE_ERROR, "invalid ip: " + ip);
         }
-        if (port == null || port < PORT_UNSET) {
+        // 端口只允许 -1（客户端尚未设置）或 1~65535
+        if (port == null || port < PORT_UNSET || port == 0 || port > MAX_PORT) {
             return Result.ofFail(Result.CODE_ERROR, "invalid port");
         }
         if (hostname != null && hostname.length() > MAX_HOSTNAME_LENGTH) {

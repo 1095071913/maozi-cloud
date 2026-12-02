@@ -20,7 +20,9 @@ import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
 import java.net.URI;
+import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 
 import static org.springframework.cloud.gateway.support.ServerWebExchangeUtils.GATEWAY_SCHEME_PREFIX_ATTR;
 
@@ -43,8 +45,18 @@ public class GrayReactiveLoadBalancerClientFilter extends ReactiveLoadBalancerCl
     /** 负载均衡 URI 协议 scheme */
     private static final String SCHEME_LB = "lb";
 
+    /** 负载均衡器缓存的初始容量（按网关路由的微服务数量预估） */
+    private static final int LOAD_BALANCER_CACHE_INITIAL_CAPACITY = 16;
+
     /** 负载均衡客户端工厂，用于获取服务实例列表 */
     private final LoadBalancerClientFactory grayClientFactory;
+
+    /**
+     * 各服务的灰度轮询负载均衡器缓存，键为服务ID。
+     * 轮询位置保存在负载均衡器实例内部，必须跨请求复用同一实例才能实现轮询
+     */
+    private final Map<String, GrayRoundRobinLoadBalancer> loadBalancerCache =
+            new ConcurrentHashMap<>(LOAD_BALANCER_CACHE_INITIAL_CAPACITY);
 
     /**
      * 构造灰度负载均衡过滤器。
@@ -130,8 +142,8 @@ public class GrayReactiveLoadBalancerClientFilter extends ReactiveLoadBalancerCl
     /**
      * 使用灰度轮询负载均衡器选择服务实例。
      * <p>
-     * 根据请求 URL 中的主机名（即服务 ID）获取对应的服务实例列表供应器，
-     * 创建 {@link GrayRoundRobinLoadBalancer} 实例并执行选择操作。
+     * 根据请求 URL 中的主机名（即服务 ID）从缓存获取（不存在则创建）对应的
+     * {@link GrayRoundRobinLoadBalancer} 实例并执行选择操作。
      * </p>
      *
      * @param exchange 服务端 Web 交换上下文
@@ -139,15 +151,16 @@ public class GrayReactiveLoadBalancerClientFilter extends ReactiveLoadBalancerCl
      */
     private Mono<Response<ServiceInstance>> choose(ServerWebExchange exchange) {
         URI uri = exchange.getAttribute(ServerWebExchangeUtils.GATEWAY_REQUEST_URL_ATTR);
-        GrayRoundRobinLoadBalancer loadBalancer = null;
-        if (uri != null) {
-            loadBalancer = new GrayRoundRobinLoadBalancer(
-                    grayClientFactory.getLazyProvider(uri.getHost(), ServiceInstanceListSupplier.class));
+        if (Objects.isNull(uri)) {
+            return Mono.empty();
         }
-        if (loadBalancer != null) {
-            return loadBalancer.choose(this.createRequest(exchange));
-        }
-        return Mono.empty();
+
+        // 按服务ID缓存负载均衡器：每次请求都新建实例会使轮询位置从随机初值重新开始，轮询退化为随机
+        GrayRoundRobinLoadBalancer loadBalancer = loadBalancerCache.computeIfAbsent(uri.getHost(),
+                serviceId -> new GrayRoundRobinLoadBalancer(
+                        grayClientFactory.getLazyProvider(serviceId, ServiceInstanceListSupplier.class)));
+
+        return loadBalancer.choose(this.createRequest(exchange));
     }
 
     /**

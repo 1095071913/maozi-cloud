@@ -31,6 +31,7 @@ import com.maozi.system.user.result.UserIndividualInfoResult;
 import com.maozi.system.user.result.UserInfoResult;
 import com.maozi.system.user.result.UserListResult;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -69,7 +70,7 @@ public interface RestUserService {
      */
     @Post(value = PATH + "/save", description = "保存")
     @PreAuthorize("hasAuthority('system:user:save')")
-    AbstractBaseResult<Long> saveResult(@RequestBody UserSaveUpdateParam param);
+    AbstractBaseResult<Long> saveResult(@RequestBody @Valid UserSaveUpdateParam param);
 
     // ================== 指定资源 ===================
 

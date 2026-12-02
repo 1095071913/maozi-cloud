@@ -57,8 +57,8 @@ public abstract class BaseResourceMetricsVO {
     /** 最近一分钟的总请求数。 */
     protected Long oneMinuteTotal;
 
-    /** 节点是否可见。 */
-    protected boolean visible = true;
+    /** 节点是否可见，未设置时视为可见。 */
+    protected Boolean visible;
 
     /** 获取资源名。 */
     public String getResource() {
@@ -170,13 +170,13 @@ public abstract class BaseResourceMetricsVO {
         this.oneMinuteTotal = oneMinuteTotal;
     }
 
-    /** 节点是否可见。 */
+    /** 节点是否可见，未设置时视为可见。 */
     public boolean isVisible() {
-        return visible;
+        return !Boolean.FALSE.equals(visible);
     }
 
     /** 设置节点是否可见。 */
-    public void setVisible(boolean visible) {
+    public void setVisible(Boolean visible) {
         this.visible = visible;
     }
 }

@@ -18,7 +18,7 @@ public enum QueryBaseTypeEnum {
     /** 等于 */
     EQ("eq", "等于"),
 
-    /** 模糊查询 */
+    /** 右模糊查询（前缀匹配） */
     LIKE("like", "模糊查询"),
 
     /** 范围等值查询 */

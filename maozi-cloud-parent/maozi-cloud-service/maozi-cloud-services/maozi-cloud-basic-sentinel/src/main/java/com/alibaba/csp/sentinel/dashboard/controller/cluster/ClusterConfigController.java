@@ -94,8 +94,19 @@ public class ClusterConfigController {
         }
         try {
             JSONObject body = JSON.parseObject(payload);
+
+            // payload 字面量为 "null" 时解析结果为 null，直接按参数非法处理
+            if (body == null) {
+                return Result.ofFail(Result.CODE_ERROR, "invalid parameter");
+            }
+
             if (body.containsKey(KEY_MODE)) {
-                int mode = body.getInteger(KEY_MODE);
+                // mode 字段为 null 时自动拆箱会抛 NPE，先取出判空
+                Integer mode = body.getInteger(KEY_MODE);
+                if (mode == null) {
+                    return Result.ofFail(Result.CODE_ERROR, "invalid mode");
+                }
+
                 switch (mode) {
                     case ClusterStateManager.CLUSTER_CLIENT:
                         ClusterClientModifyRequest clientRequest =

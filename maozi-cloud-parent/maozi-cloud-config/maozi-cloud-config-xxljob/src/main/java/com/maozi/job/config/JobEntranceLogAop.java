@@ -28,7 +28,7 @@ import java.util.Map;
  * 定时任务入口日志切面
  * <p>
  * 拦截标注了 {@code @XxlJob} 注解的定时任务方法，记录任务执行日志，
- * 包括任务参数、执行时间、SQL 日志和异常信息。自动设置版本号到链路上下文，
+ * 包括任务参数、SQL 日志和异常信息。自动设置版本号到链路上下文，
  * 执行完成后清理上下文。
  * </p>
  *
@@ -50,7 +50,7 @@ public class JobEntranceLogAop {
     /**
      * 环绕通知，记录定时任务执行日志
      * <p>
-     * 任务抛出的 {@code Exception} 会被捕获并记录日志后原样上抛，
+     * 任务抛出的 {@code Throwable}（含 Error）会被捕获并记录日志后原样上抛，
      * 交由 XXL-JOB 框架按任务失败处理。
      * </p>
      *
@@ -60,9 +60,6 @@ public class JobEntranceLogAop {
      */
     @Around(POINT)
     public Object around(ProceedingJoinPoint proceedingJoinPoint) throws Throwable {
-
-        // 将当前应用版本写入版本上下文，保证任务内发起的远程调用按版本灰度路由
-        VersionContext.CONTEXT.set(ApplicationEnvironmentContext.version);
 
         // 日志信息集合
         Map<String, String> logs = new LinkedHashMap<>(LOG_MAP_INITIAL_CAPACITY);
@@ -74,8 +71,11 @@ public class JobEntranceLogAop {
         logs.put(LogTag.FUNCTION, signature.getDeclaringTypeName()
                 + SymbolConstant.COLON + signature.getName());
 
-        Exception ex = null;
+        Throwable ex = null;
         try {
+
+            // 将当前应用版本写入版本上下文，保证任务内发起的远程调用按版本灰度路由
+            VersionContext.CONTEXT.set(ApplicationEnvironmentContext.version);
 
             // 执行任务方法并原样透传返回值
             Object result = proceedingJoinPoint.proceed();
@@ -87,8 +87,9 @@ public class JobEntranceLogAop {
 
             return result;
 
-        } catch (Exception e) {
+        } catch (Throwable e) {
 
+            // Exception 与 Error 一并记录，避免 Error 被误记为任务执行成功
             ex = e;
 
             logs.put(LogTag.PARAM, XxlJobHelper.getJobParam());
@@ -98,17 +99,22 @@ public class JobEntranceLogAop {
 
         } finally {
 
-            // 记录任务执行过程中的 SQL 日志
-            StringBuilder sqlLog = SqlLogContext.CONTEXT.get();
-            if (ObjectUtil.isNotNull(sqlLog)) {
-                logs.put(LogTag.SQL, sqlLog.toString());
+            // 日志输出与上下文清理分离：无论日志输出是否异常，都清理线程上下文
+            try {
+
+                // 记录任务执行过程中的 SQL 日志
+                StringBuilder sqlLog = SqlLogContext.CONTEXT.get();
+                if (ObjectUtil.isNotNull(sqlLog)) {
+                    logs.put(LogTag.SQL, sqlLog.toString());
+                }
+
+                // 按执行结果以 info/error 级别输出日志
+                LogUtil.log(log, ObjectUtil.isNotNull(ex), logs, ex);
+
+            } finally {
+                // 清理线程上下文，防止线程池复用导致数据泄漏
+                AbstractRequestContextHolder.clearContext();
             }
-
-            // 按执行结果以 info/error 级别输出日志
-            LogUtil.log(log, ObjectUtil.isNotNull(ex), logs, ex);
-
-            // 清理线程上下文，防止线程池复用导致数据泄漏
-            AbstractRequestContextHolder.clearContext();
 
         }
 

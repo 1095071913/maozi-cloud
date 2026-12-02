@@ -20,6 +20,7 @@ import com.maozi.common.ObjectUtil;
 import com.maozi.common.ResultUtil;
 import com.maozi.common.constant.SymbolConstant;
 import com.maozi.common.result.AbstractBaseResult;
+import com.maozi.common.result.error.code.SystemErrorCode;
 import com.maozi.common.result.error.exception.BusinessResultException;
 import com.maozi.redis.utils.RedisUtil;
 import com.maozi.service.api.annotation.RemoteResource;
@@ -37,6 +38,8 @@ import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.content.Media;
+import org.springframework.ai.image.Image;
+import org.springframework.ai.image.ImageGeneration;
 import org.springframework.ai.image.ImageModel;
 import org.springframework.ai.image.ImageOptions;
 import org.springframework.ai.image.ImageOptionsBuilder;
@@ -74,8 +77,24 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class ChatServiceImpl implements ChatService {
 
-    /** 文生图默认生成图片数量 */
+    /** 文生图默认生成图片数量，同时也是单次生成数量的下限 */
     private static final int DEFAULT_IMAGE_COUNT = 1;
+
+    /** 文生图单次生成图片数量上限（阿里云百炼文生图单次最多生成 4 张，更换供应商时按其上限调整） */
+    private static final int MAX_IMAGE_COUNT = 4;
+
+    /** 入参校验失败提示语：生成数量非法 */
+    private static final String IMAGE_COUNT_INVALID_MESSAGE =
+            "生成数量必须在 " + DEFAULT_IMAGE_COUNT + " 到 " + MAX_IMAGE_COUNT + " 之间";
+
+    /** 入参校验失败提示语：图片高度非法 */
+    private static final String IMAGE_HEIGHT_INVALID_MESSAGE = "图片高度必须大于 0";
+
+    /** 入参校验失败提示语：图片宽度非法 */
+    private static final String IMAGE_WIDTH_INVALID_MESSAGE = "图片宽度必须大于 0";
+
+    /** 图片模型未返回任何生成结果时的异常提示语 */
+    private static final String IMAGE_GENERATE_FAILED_MESSAGE = "图片生成失败";
 
     /** 文生图默认图片尺寸（宽与高相同） */
     private static final int DEFAULT_IMAGE_SIZE = 1024;
@@ -148,7 +167,7 @@ public class ChatServiceImpl implements ChatService {
     @SneakyThrows
     public Flux<AbstractBaseResult<ChatResult>> chatResult(Long conversationId, ChatParam param) {
 
-        // 校验会话是否存在
+        // 校验会话是否存在且归属于当前登录用户
         chatConversationService.checkExist(conversationId);
 
         UserMessage userMessage = buildUserMessage(param);
@@ -160,8 +179,9 @@ public class ChatServiceImpl implements ChatService {
         StringRedisTemplate redisClient = RedisUtil.getRedisClient();
         ValueOperations<String, String> stringValueOperations = redisClient.opsForValue();
 
-        // 累积 AI 已输出的内容，用于客户端断开时保存部分回复
-        StringBuilder aiChatOutputMessage = new StringBuilder();
+        // 累积 AI 已输出的内容，用于客户端断开时保存部分回复；
+        // 流数据回调与取消订阅回调可能运行在不同线程，使用线程安全的 StringBuffer
+        StringBuffer aiChatOutputMessage = new StringBuffer();
         final String conversationIdFinal = conversationId.toString();
         return chatClientRequest
 
@@ -183,7 +203,7 @@ public class ChatServiceImpl implements ChatService {
                 .doOnComplete(() -> redisClient.delete(chatStopLockKey))
 
                 // 对话进行中标记被删除（调用 stop 停止对话）时结束对话流通道
-                .takeWhile(chatResponse -> redisClient.hasKey(chatStopLockKey))
+                .takeWhile(chatResponse -> Boolean.TRUE.equals(redisClient.hasKey(chatStopLockKey)))
 
                 // 客户端取消订阅（断开连接）后执行：
                 // 将已生成的部分回复写入会话记忆，并清除对话进行中标记
@@ -196,7 +216,11 @@ public class ChatServiceImpl implements ChatService {
                 .map(chatResponse -> {
 
                     Generation result = chatResponse.getResult();
-                    String aiChat = ObjectUtil.isNull(result) ? SymbolConstant.EMPTY : result.getOutput().getText();
+                    AssistantMessage output = ObjectUtil.isNull(result) ? null : result.getOutput();
+
+                    // 模型仅返回工具调用等场景下文本为 null，按空串处理，避免把字面量 "null" 写入回复
+                    String outputText = ObjectUtil.isNull(output) ? null : output.getText();
+                    String aiChat = StringUtils.isEmpty(outputText) ? SymbolConstant.EMPTY : outputText;
 
                     aiChatOutputMessage.append(aiChat);
 
@@ -351,20 +375,32 @@ public class ChatServiceImpl implements ChatService {
      *
      * @param param 文生图参数（继承对话参数，另有生成数量与宽高）
      * @return 提示消息与生成图片的地址列表（被停止时提示消息为 null、图片列表为空）
+     * @throws BusinessResultException 会话不存在或不属于当前登录用户、生成数量或图片尺寸非法、
+     * 模型未返回生成结果时抛出
      */
     @SneakyThrows
     public ChatGenerateImageResult adminGenerateImage(ChatGenerateImageParam param) {
 
+        // 校验会话是否存在且归属于当前登录用户
+        Long conversationIdParam = param.getConversationId();
+        chatConversationService.checkExist(conversationIdParam);
+
+        // 生成数量：未传时取默认值
+        Integer countParam = param.getCount();
+        int count = ObjectUtil.isNotNull(countParam) ? countParam : DEFAULT_IMAGE_COUNT;
+
+        // 生成数量与图片尺寸来自请求参数，不可信任，先做有效性校验
+        Integer height = param.getHeight();
+        Integer width = param.getWidth();
+        validateGenerateImageParam(count, height, width);
+
         StringRedisTemplate redisClient = RedisUtil.getRedisClient();
         ValueOperations<String, String> stringValueOperations = redisClient.opsForValue();
 
-        String conversationId = param.getConversationId().toString();
+        String conversationId = conversationIdParam.toString();
 
         String chatStopLockKey = AI_CHAT_STOP_KEY + conversationId;
         String chatGenerateImageStopLockKey = AI_CHAT_GENERATE_IMAGE_STOP_KEY + conversationId;
-
-        Integer countParam = param.getCount();
-        int count = ObjectUtil.isNotNull(countParam) ? countParam : DEFAULT_IMAGE_COUNT;
 
         // 缓存标记值，避免同一方法内重复调用；
         // 过期时间按生成数量放大，防止异常导致标记残留
@@ -381,18 +417,21 @@ public class ChatServiceImpl implements ChatService {
             chatMemory.add(conversationId, new UserMessage(message));
 
             // 构建图片生成参数，未指定时使用默认值
-            Integer height = param.getHeight();
-            Integer width = param.getWidth();
             ImageOptions options = ImageOptionsBuilder.builder()
                     .height(ObjectUtil.isNotNull(height) ? height : DEFAULT_IMAGE_SIZE)
                     .width(ObjectUtil.isNotNull(width) ? width : DEFAULT_IMAGE_SIZE)
                     .N(count)
                     .build();
 
-            // 调用图片模型生成图片并收集图片地址
+            // 调用图片模型生成图片，并收集有效的图片地址（远程调用返回结果逐级判空）
             ImageResponse response = imageModel.call(new ImagePrompt(message, options));
-            Set<String> images = response.getResults().stream()
-                    .map(result -> result.getOutput().getUrl()).collect(Collectors.toSet());
+            Set<String> images = collectImageUrls(ObjectUtil.isNull(response) ? null : response.getResults());
+
+            // 模型未返回任何有效图片，视为生成失败
+            if (CollectionUtil.isEmpty(images)) {
+                throw new BusinessResultException(SystemErrorCode.SYSTEM_ERROR)
+                        .setExceptionMessage(IMAGE_GENERATE_FAILED_MESSAGE);
+            }
 
             List<Media> medias = CollectionUtil.newArrayList(images.size());
             for (String image : images) {
@@ -400,7 +439,7 @@ public class ChatServiceImpl implements ChatService {
             }
 
             // 文生图标记已被删除，说明生成期间用户调用了停止接口，不保存结果
-            if (!redisClient.hasKey(chatGenerateImageStopLockKey)) {
+            if (!Boolean.TRUE.equals(redisClient.hasKey(chatGenerateImageStopLockKey))) {
                 return new ChatGenerateImageResult(null, Set.of());
             }
 
@@ -425,15 +464,71 @@ public class ChatServiceImpl implements ChatService {
     }
 
     /**
+     * 从图片模型的生成结果中收集有效的图片地址
+     * <p>
+     * 输出为空或地址为空白的分片跳过；模型未返回生成结果时返回空集合。
+     * </p>
+     *
+     * @param imageGenerations 图片模型返回的生成结果，可能为 null
+     * @return 去重后的图片地址集合
+     */
+    private static Set<String> collectImageUrls(List<ImageGeneration> imageGenerations) {
+
+        if (CollectionUtil.isEmpty(imageGenerations)) {
+            return Set.of();
+        }
+
+        return imageGenerations.stream()
+                .map(ImageGeneration::getOutput)
+                .filter(Objects::nonNull)
+                .map(Image::getUrl)
+                .filter(StringUtils::isNotBlank)
+                .collect(Collectors.toSet());
+
+    }
+
+    /**
+     * 校验文生图请求参数
+     * <p>
+     * 生成数量限制在 1 到 {@link #MAX_IMAGE_COUNT} 之间（非法值会导致 Redis 过期时间非法或模型配额滥用）；
+     * 图片宽高未传时由调用方取默认值，传入时必须为正数。
+     * </p>
+     *
+     * @param count 生成数量
+     * @param height 图片高度（像素），可为 null
+     * @param width 图片宽度（像素），可为 null
+     * @throws BusinessResultException 生成数量或图片尺寸非法时抛出
+     */
+    private static void validateGenerateImageParam(int count, Integer height, Integer width) {
+
+        if (count < DEFAULT_IMAGE_COUNT || count > MAX_IMAGE_COUNT) {
+            throw new BusinessResultException(IMAGE_COUNT_INVALID_MESSAGE);
+        }
+
+        if (ObjectUtil.isNotNull(height) && height <= 0) {
+            throw new BusinessResultException(IMAGE_HEIGHT_INVALID_MESSAGE);
+        }
+
+        if (ObjectUtil.isNotNull(width) && width <= 0) {
+            throw new BusinessResultException(IMAGE_WIDTH_INVALID_MESSAGE);
+        }
+
+    }
+
+    /**
      * 查询会话的对话消息列表
      *
      * @param conversationId 会话 ID
      * @return 会话是否正在对话中以及该会话的对话消息列表
+     * @throws BusinessResultException 会话不存在或不属于当前登录用户时抛出
      */
     public ChatListResult adminList(Long conversationId) {
 
+        // 校验会话是否存在且归属于当前登录用户
+        chatConversationService.checkExist(conversationId);
+
         // 是否对话中：对话进行中标记存在即正在对话
-        boolean isLocked = RedisUtil.getRedisClient().hasKey(AI_CHAT_STOP_KEY + conversationId);
+        boolean isLocked = Boolean.TRUE.equals(RedisUtil.getRedisClient().hasKey(AI_CHAT_STOP_KEY + conversationId));
 
         List<Message> messages = chatMemoryRepository.findRecordByConversationId(conversationId.toString());
         if (CollectionUtil.isEmpty(messages)) {
@@ -454,8 +549,13 @@ public class ChatServiceImpl implements ChatService {
      * 停止会话进行中的对话或文生图（删除进行中标记）
      *
      * @param conversationId 会话 ID
+     * @throws BusinessResultException 会话不存在或不属于当前登录用户时抛出
      */
     public void adminStop(Long conversationId) {
+
+        // 校验会话是否存在且归属于当前登录用户
+        chatConversationService.checkExist(conversationId);
+
         RedisUtil.getRedisClient().delete(
                 CollectionUtil.newArrayList(
                         AI_CHAT_STOP_KEY + conversationId,
@@ -470,8 +570,12 @@ public class ChatServiceImpl implements ChatService {
      * @param conversationId 会话 ID
      * @param createTime 时间毫秒值，查询写入时间晚于该值的消息
      * @return 该时间之后写入的增量消息列表
+     * @throws BusinessResultException 会话不存在或不属于当前登录用户时抛出
      */
     public List<ChatItemResult> adminGetAfterMessages(Long conversationId, Long createTime) {
+
+        // 校验会话是否存在且归属于当前登录用户
+        chatConversationService.checkExist(conversationId);
 
         List<Message> messages = chatMemoryRepository.findRecordAfterTimestamp(conversationId.toString(), createTime);
         if (CollectionUtil.isEmpty(messages)) {
@@ -487,8 +591,13 @@ public class ChatServiceImpl implements ChatService {
      *
      * @param conversationId 会话 ID
      * @param messageId 消息 ID
+     * @throws BusinessResultException 会话不存在或不属于当前登录用户时抛出
      */
     public void adminRemoveMessage(Long conversationId, Long messageId) {
+
+        // 校验会话是否存在且归属于当前登录用户
+        chatConversationService.checkExist(conversationId);
+
         chatMemoryRepository.deleteByMessageId(conversationId.toString(), messageId.toString());
     }
 

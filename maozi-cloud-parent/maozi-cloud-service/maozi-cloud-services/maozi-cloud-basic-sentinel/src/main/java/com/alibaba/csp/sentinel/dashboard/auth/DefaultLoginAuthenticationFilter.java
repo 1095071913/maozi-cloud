@@ -29,6 +29,7 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * <p>用于登录认证的 Servlet 过滤器。</p>
@@ -63,6 +64,9 @@ public class DefaultLoginAuthenticationFilter implements LoginAuthenticationFilt
     @Value("#{'${auth.filter.exclude-url-suffixes}'.split(',')}")
     private List<String> authFilterExcludeUrlSuffixes;
 
+    /** 补全点号后的无需认证 URL 后缀列表，由 {@link #init} 预处理得到 */
+    private List<String> normalizedAuthFilterExcludeUrlSuffixes;
+
     /** 用于校验登录请求的认证服务。 */
     private final AuthService<HttpServletRequest> authService;
 
@@ -71,9 +75,17 @@ public class DefaultLoginAuthenticationFilter implements LoginAuthenticationFilt
         this.authService = authService;
     }
 
-    /** {@inheritDoc} 空实现：无需初始化。 */
+    /**
+     * {@inheritDoc} 预处理无需认证的 URL 后缀：过滤空白项并补全点号，
+     * 避免在每次请求都经过的过滤逻辑中重复拼接
+     */
     @Override
-    public void init(FilterConfig filterConfig) throws ServletException {}
+    public void init(FilterConfig filterConfig) throws ServletException {
+        normalizedAuthFilterExcludeUrlSuffixes = authFilterExcludeUrlSuffixes.stream()
+                .filter(StringUtils::isNotBlank)
+                .map(suffix -> suffix.startsWith(URL_SUFFIX_DOT) ? suffix : URL_SUFFIX_DOT + suffix)
+                .collect(Collectors.toList());
+    }
 
     /**
      * 匹配排除 URL 模式或后缀的请求直接放行；其余请求经 {@link AuthService} 认证，
@@ -100,17 +112,8 @@ public class DefaultLoginAuthenticationFilter implements LoginAuthenticationFilt
             return;
         }
 
-        // 命中无需认证的 URL 后缀时直接放行
-        for (String authFilterExcludeUrlSuffix : authFilterExcludeUrlSuffixes) {
-            if (StringUtils.isBlank(authFilterExcludeUrlSuffix)) {
-                continue;
-            }
-
-            // 自动补全后缀前的点号，配置文件中无需书写
-            if (!authFilterExcludeUrlSuffix.startsWith(URL_SUFFIX_DOT)) {
-                authFilterExcludeUrlSuffix = URL_SUFFIX_DOT + authFilterExcludeUrlSuffix;
-            }
-
+        // 命中无需认证的 URL 后缀时直接放行（后缀已在 init 中补全点号）
+        for (String authFilterExcludeUrlSuffix : normalizedAuthFilterExcludeUrlSuffixes) {
             if (servletPath.endsWith(authFilterExcludeUrlSuffix)) {
                 chain.doFilter(request, response);
                 return;

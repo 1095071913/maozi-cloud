@@ -1,8 +1,11 @@
 package com.maozi.ai.ai.function.call;
 
+import com.maozi.common.ObjectUtil;
 import com.maozi.common.context.CurrentUserInfoContext;
 import com.maozi.common.dto.CurrentUserInfoDTO;
 import com.maozi.common.result.AbstractBaseResult;
+import com.maozi.common.result.error.code.SystemErrorCode;
+import com.maozi.common.result.error.exception.BusinessResultException;
 import com.maozi.service.api.annotation.RemoteResource;
 import com.maozi.system.user.api.rpc.RpcUserService;
 import com.maozi.system.user.result.AiGetUserInfoResult;
@@ -30,11 +33,18 @@ public class SystemFunctionCall {
      * 查询当前登录用户的用户、客户端、权限等信息
      *
      * @return 返回当前用户的用户 ID、所属客户端、用户名称以及权限列表等信息
+     * @throws BusinessResultException 链路上下文中不存在登录用户时抛出
      */
     @Tool(description = "查询用户、客户端、权限等信息")
     public AbstractBaseResult<AiGetUserInfoResult> getUserInfo() {
+
         Long userId = CurrentUserInfoContext.CONTEXT.get(CurrentUserInfoDTO::getUserId);
+
+        // 未登录（上下文中无用户信息）时禁止查询，避免以 null 用户 ID 发起 RPC
+        ObjectUtil.isNullThrowError(userId, SystemErrorCode.PERMISSION_ERROR);
+
         return rpcUserService.aiGetUserInfoResult(userId);
+
     }
 
 }

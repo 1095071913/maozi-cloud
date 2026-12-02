@@ -23,6 +23,9 @@
         <!-- OpenTelemetry Java Agent 扩展版本（alpha 预发布） -->
         <javaagent-extension.version>2.29.0-alpha</javaagent-extension.version>
 
+        <!-- Google AutoService 版本，编译期自动生成 SPI 服务注册文件 -->
+        <auto-service.version>1.1.1</auto-service.version>
+
     </properties>
 
     <!-- 依赖版本统一管理，通过 BOM 导入方式管理 OpenTelemetry 组件版本 -->
@@ -52,7 +55,7 @@
         <dependency>
             <groupId>com.google.auto.service</groupId>
             <artifactId>auto-service</artifactId>
-            <version>1.1.1</version>
+            <version>${auto-service.version}</version>
         </dependency>
 
         <!-- OpenTelemetry Java Agent 核心，提供字节码增强与 Instrumentation 基础能力 -->

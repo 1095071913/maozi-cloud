@@ -1,6 +1,5 @@
 package com.maozi.oauth.config;
 
-import com.maozi.common.CollectionUtil;
 import com.maozi.common.properties.ApiWhitelistProperties;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
@@ -58,14 +57,8 @@ public class ResourceServerConfig {
 
         http.csrf(AbstractHttpConfigurer::disable);
 
-        // 合并系统默认白名单和项目自定义白名单
-        List<String> whitelist = CollectionUtil.newArrayList();
-        whitelist.addAll(ApiWhitelistProperties.DEFAULT_WHITE_LIST);
-
-        List<String> configWhitelist = apiWhitelistProperties.getConfigWhitelist();
-        if (CollectionUtil.isNotEmpty(configWhitelist)) {
-            whitelist.addAll(configWhitelist);
-        }
+        // 合并系统默认白名单和项目自定义白名单（合并逻辑统一由配置属性类提供）
+        List<String> whitelist = apiWhitelistProperties.getAllWhitelist();
 
         // 将白名单列表转换为数组，用于Spring Security路径匹配
         String[] requestMatchers = whitelist.toArray(new String[0]);

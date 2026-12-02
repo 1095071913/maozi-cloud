@@ -1,5 +1,6 @@
 package com.maozi.feign.config;
 
+import com.maozi.common.ObjectUtil;
 import com.maozi.common.result.error.exception.BusinessResultException;
 import feign.Response;
 import feign.Util;
@@ -36,10 +37,13 @@ public class ErrorDecoder implements feign.codec.ErrorDecoder {
         // 缓存 HTTP 状态码，避免同一方法内重复调用
         int status = response.status();
 
+        // 无响应体（如网关直接返回错误状态、204 等）时 body 为 null，不能解引用，回退为状态描述
+        Response.Body body = response.body();
+
         try {
-            return new BusinessResultException(status,
-                    Util.toString(response.body().asReader(Charset.defaultCharset())))
-                    .setHttpCode(status);
+            String message = ObjectUtil.isNull(body) ? response.reason()
+                    : Util.toString(body.asReader(Charset.defaultCharset()));
+            return new BusinessResultException(status, message).setHttpCode(status);
         } catch (IOException e) {
             return e;
         }

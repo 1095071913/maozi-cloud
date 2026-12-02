@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import lombok.ToString;
 
 import java.io.Serial;
 import java.io.Serializable;
@@ -33,6 +34,7 @@ public class OauthUserInfoResult implements Serializable {
 
     /** 用户加密后的登录密码 */
     @Schema(description = "用户密码")
+    @ToString.Exclude
     private String password;
 
     /** 用户拥有的权限标识列表 */

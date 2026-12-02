@@ -20,6 +20,7 @@ import org.springframework.util.MimeType;
 import java.io.IOException;
 import java.io.Serial;
 import java.io.Serializable;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -92,12 +93,17 @@ public class ChatMessage implements Serializable {
     private Map<String, Object> params;
 
     /**
-     * 获取消息元数据，未设置时返回空 Map（保持读取处空集合语义，避免 NPE）
+     * 获取消息元数据，未设置时返回可变空 Map
+     * <p>
+     * 对话记忆仓储会向元数据写入消息 ID 与写入时间，因此这里不能返回不可变集合，
+     * 否则调用方 put 时会抛出 UnsupportedOperationException。
+     * </p>
      *
      * @return 消息元数据
      */
     public Map<String, Object> getMetadata() {
-        return metadata == null ? Map.of() : metadata;
+        // 空元数据按 0 容量创建：首次 put 时才扩容，不为空 Map 预分配默认 16 个槽位
+        return metadata == null ? new HashMap<>(0) : metadata;
     }
 
     /**

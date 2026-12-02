@@ -28,6 +28,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpSession;
 
 /**
  * 控制台的登录、登出与登录状态校验控制器。
@@ -68,18 +69,15 @@ public class AuthController {
         // 缓存认证配置，避免同一方法内重复获取
         String configAuthUsername = DashboardConfig.getAuthUsername();
         String configAuthPassword = DashboardConfig.getAuthPassword();
-        if (StringUtils.isNotBlank(configAuthUsername)) {
-            authUsername = configAuthUsername;
-        }
 
-        if (StringUtils.isNotBlank(configAuthPassword)) {
-            authPassword = configAuthPassword;
-        }
+        // 以局部变量承载本次校验使用的账号密码：控制器为单例，不能在请求处理中改写实例字段（多线程共享可变状态）
+        String expectedUsername = StringUtils.isNotBlank(configAuthUsername) ? configAuthUsername : authUsername;
+        String expectedPassword = StringUtils.isNotBlank(configAuthPassword) ? configAuthPassword : authPassword;
 
         // 若 auth.username 或 auth.password 为空（在 application.properties 或 VM 参数中设置），
         // 则校验直接通过：前端已保证输入非空，此时用户可用任意非空的用户名和密码登录。
-        boolean usernameMismatch = StringUtils.isNotBlank(authUsername) && !authUsername.equals(username);
-        boolean passwordMismatch = StringUtils.isNotBlank(authPassword) && !authPassword.equals(password);
+        boolean usernameMismatch = StringUtils.isNotBlank(expectedUsername) && !expectedUsername.equals(username);
+        boolean passwordMismatch = StringUtils.isNotBlank(expectedPassword) && !expectedPassword.equals(password);
         if (usernameMismatch || passwordMismatch) {
             LOGGER.error("Login failed: Invalid username or password, username={}", username);
             return Result.ofFail(Result.CODE_ERROR, "Invalid username or password");
@@ -90,10 +88,14 @@ public class AuthController {
         return Result.ofSuccess(authUser);
     }
 
-    /** 使当前 session 失效以完成登出。 */
+    /** 使当前 session 失效以完成登出，无 session 时不做任何操作。 */
     @PostMapping(value = "/logout")
     public Result<?> logout(HttpServletRequest request) {
-        request.getSession().invalidate();
+        // 仅读取已有 session，避免对无 session 的请求先创建再销毁
+        HttpSession session = request.getSession(false);
+        if (session != null) {
+            session.invalidate();
+        }
         return Result.ofSuccess(null);
     }
 

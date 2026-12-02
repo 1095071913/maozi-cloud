@@ -25,6 +25,7 @@ import com.alibaba.csp.sentinel.dashboard.discovery.MachineInfo;
 import com.alibaba.csp.sentinel.dashboard.repository.metric.MetricsRepository;
 import com.alibaba.csp.sentinel.node.metric.MetricNode;
 import com.alibaba.csp.sentinel.util.StringUtil;
+import org.apache.http.Header;
 import org.apache.http.HttpResponse;
 import org.apache.http.client.methods.HttpGet;
 import org.apache.http.concurrent.FutureCallback;
@@ -39,6 +40,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
+import javax.annotation.PostConstruct;
+import javax.annotation.PreDestroy;
+import java.io.IOException;
 import java.net.ConnectException;
 import java.net.SocketTimeoutException;
 import java.nio.charset.Charset;
@@ -104,6 +108,24 @@ public class MetricFetcher {
     private static final Charset DEFAULT_CHARSET = Charset.forName(SentinelConfig.charset());
     /** Sentinel 客户端上指标查询命令的路径 */
     private static final String METRIC_URL_PATH = "metric";
+    /** 拉取指标的 HTTP 请求 URL 前缀 */
+    private static final String HTTP_URL_PREFIX = "http://";
+    /** URL 中主机与端口之间的分隔符 */
+    private static final String URL_PORT_SEPARATOR = ":";
+    /** URL 路径分隔符 */
+    private static final String URL_PATH_SEPARATOR = "/";
+    /** 拉取指标请求中开始时间参数的前缀（含 URL 查询串起始符） */
+    private static final String METRIC_QUERY_START_TIME = "?startTime=";
+    /** 拉取指标请求中结束时间参数的前缀 */
+    private static final String METRIC_QUERY_END_TIME = "&endTime=";
+    /** 拉取指标请求中 refetch 参数的前缀 */
+    private static final String METRIC_QUERY_REFETCH = "&refetch=";
+    /** Content-Type 响应头名称 */
+    private static final String HTTP_HEADER_CONTENT_TYPE = "Content-type";
+    /** 响应体中指标行的分隔符 */
+    private static final String METRIC_LINE_SEPARATOR = "\n";
+    /** 聚合 key 中应用名、资源名与秒级时间戳之间的分隔符 */
+    private static final String METRIC_KEY_SEPARATOR = "__";
     /** 日志记录器 */
     private static final Logger logger = LoggerFactory.getLogger(MetricFetcher.class);
     /** 拉取线程池空闲线程的存活时间（毫秒），0 表示空闲线程立即回收 */
@@ -140,12 +162,20 @@ public class MetricFetcher {
     /** 执行实际拉取任务（HTTP 往返）的线程池 */
     private ExecutorService fetchWorker;
 
-    /**
-     * 创建拉取线程池与共享异步 HTTP 客户端，并启动定时拉取调度
-     */
+    /** 注入指标仓储与应用管理服务 */
     public MetricFetcher(MetricsRepository<MetricEntity> metricStore, AppManagement appManagement) {
         this.metricStore = metricStore;
         this.appManagement = appManagement;
+    }
+
+    /**
+     * 创建拉取线程池与共享异步 HTTP 客户端，并启动定时拉取调度。
+     * <p>
+     * 线程池与客户端的创建启动属于初始化逻辑，放在 init 方法中而不是构造方法里。
+     * </p>
+     */
+    @PostConstruct
+    public void init() {
         int cores = Runtime.getRuntime().availableProcessors() * CPU_CORE_MULTIPLIER;
         RejectedExecutionHandler handler = new DiscardPolicy();
         fetchService = new ThreadPoolExecutor(cores, cores,
@@ -176,13 +206,43 @@ public class MetricFetcher {
         start();
     }
 
+    /**
+     * 容器销毁时停止定时拉取调度，并释放线程池与异步 HTTP 客户端，避免资源泄漏。
+     * <p>
+     * 初始化（{@link #init}）中途失败时部分资源尚未创建，逐个判空后再释放，
+     * 保证容器销毁阶段不抛出异常。
+     * </p>
+     */
+    @PreDestroy
+    public void stop() {
+        fetchScheduleService.shutdownNow();
+
+        // 以下资源在 init 中创建，init 失败时可能为 null
+        if (fetchService != null) {
+            fetchService.shutdownNow();
+        }
+        if (fetchWorker != null) {
+            fetchWorker.shutdownNow();
+        }
+        if (httpclient == null) {
+            return;
+        }
+        try {
+            httpclient.close();
+        } catch (IOException e) {
+            logger.error("Close metric fetch http client failed", e);
+        }
+    }
+
     /** 延迟 10 秒后按 {@link #intervalSecond} 秒的周期调度 {@link #fetchAllApp} */
     private void start() {
         fetchScheduleService.scheduleAtFixedRate(() -> {
             try {
                 fetchAllApp();
             } catch (Exception e) {
-                logger.info("fetchAllApp error:", e);
+                if (logger.isInfoEnabled()) {
+                    logger.info("fetchAllApp error:", e);
+                }
             }
         }, FETCH_INITIAL_DELAY_SECONDS, intervalSecond, TimeUnit.SECONDS);
     }
@@ -228,23 +288,32 @@ public class MetricFetcher {
             throw new IllegalArgumentException("maxWaitSeconds must > 0, but " + maxWaitSeconds);
         }
         AppInfo appInfo = appManagement.getDetailApp(app);
+
+        // 应用已被并发移除（如失活清理）时本轮不再拉取，同时清理其最近拉取时间
+        if (appInfo == null) {
+            appLastFetchTime.remove(app);
+            return;
+        }
+
         // 应用失活时自动移除
         if (appInfo.isDead()) {
-            logger.info("Dead app removed: {}", app);
+            if (logger.isInfoEnabled()) {
+                logger.info("Dead app removed: {}", app);
+            }
             appManagement.removeApp(app);
+            appLastFetchTime.remove(app);
             return;
         }
         Set<MachineInfo> machines = appInfo.getMachines();
         int machineCount = machines.size();
-        logger.debug("enter fetchOnce({}), machines.size()={}, time intervalMs [{}, {}]",
-                app, machineCount, startTime, endTime);
+        if (logger.isDebugEnabled()) {
+            logger.debug("enter fetchOnce({}), machines.size()={}, time intervalMs [{}, {}]",
+                    app, machineCount, startTime, endTime);
+        }
         if (machines.isEmpty()) {
             return;
         }
         final String msg = "fetch";
-        AtomicLong unhealthy = new AtomicLong();
-        final AtomicLong success = new AtomicLong();
-        final AtomicLong fail = new AtomicLong();
 
         // 映射：app_resource_timeSecond -> metric
         final Map<String, MetricEntity> metricMap = new ConcurrentHashMap<>(METRIC_MAP_INITIAL_CAPACITY);
@@ -253,23 +322,28 @@ public class MetricFetcher {
             // 健康状态失效（失联）的机器自动移除
             if (!machine.isHealthy()) {
                 latch.countDown();
-                unhealthy.incrementAndGet();
                 String machineIp = machine.getIp();
                 int machinePort = machine.getPort();
                 // 复用方法开头获取的应用信息，避免同一方法内重复调用
                 appInfo.removeMachine(machineIp, machinePort);
-                logger.info("Unhealthy machine removed: {}:{} of {}", machineIp, machinePort, app);
+                if (logger.isInfoEnabled()) {
+                    logger.info("Unhealthy machine removed: {}:{} of {}", machineIp, machinePort, app);
+                }
                 continue;
             }
-            asyncFetchMachineMetric(machine, startTime, endTime, metricMap, latch, msg, success, fail);
+            asyncFetchMachineMetric(machine, startTime, endTime, metricMap, latch, msg);
         }
         try {
             latch.await(maxWaitSeconds, TimeUnit.SECONDS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            logger.info("{} metric, wait http client error:", msg, e);
+            if (logger.isInfoEnabled()) {
+                logger.info("{} metric, wait http client error:", msg, e);
+            }
         } catch (Exception e) {
-            logger.info("{} metric, wait http client error:", msg, e);
+            if (logger.isInfoEnabled()) {
+                logger.info("{} metric, wait http client error:", msg, e);
+            }
         }
         writeMetric(metricMap);
     }
@@ -278,10 +352,11 @@ public class MetricFetcher {
      * 向指定机器异步发送指标拉取请求，回调中解析响应写入共享指标 Map 并保证计数器递减
      */
     private void asyncFetchMachineMetric(final MachineInfo machine, long startTime, long endTime,
-            final Map<String, MetricEntity> metricMap, final CountDownLatch latch, final String msg,
-            final AtomicLong success, final AtomicLong fail) {
-        final String url = "http://" + machine.getIp() + ":" + machine.getPort() + "/" + METRIC_URL_PATH
-                + "?startTime=" + startTime + "&endTime=" + endTime + "&refetch=" + false;
+            final Map<String, MetricEntity> metricMap, final CountDownLatch latch, final String msg) {
+        final String url = HTTP_URL_PREFIX + machine.getIp() + URL_PORT_SEPARATOR + machine.getPort()
+                + URL_PATH_SEPARATOR + METRIC_URL_PATH
+                + METRIC_QUERY_START_TIME + startTime + METRIC_QUERY_END_TIME + endTime
+                + METRIC_QUERY_REFETCH + false;
         final HttpGet httpGet = new HttpGet(url);
         httpGet.setHeader(HTTP.CONN_DIRECTIVE, HTTP.CONN_CLOSE);
         httpclient.execute(httpGet, new FutureCallback<HttpResponse>() {
@@ -290,7 +365,6 @@ public class MetricFetcher {
             public void completed(final HttpResponse response) {
                 try {
                     handleResponse(response, machine, metricMap);
-                    success.incrementAndGet();
                 } catch (Exception e) {
                     logger.error("{} metric {} error:", msg, url, e);
                 } finally {
@@ -302,7 +376,6 @@ public class MetricFetcher {
             @Override
             public void failed(final Exception ex) {
                 latch.countDown();
-                fail.incrementAndGet();
                 httpGet.abort();
                 if (ex instanceof SocketTimeoutException) {
                     logger.error("Failed to fetch metric from <{}>: socket timeout", url, ex);
@@ -314,11 +387,10 @@ public class MetricFetcher {
                 }
             }
 
-            /** 递减计数器，中止请求并计为失败 */
+            /** 递减计数器，中止请求 */
             @Override
             public void cancelled() {
                 latch.countDown();
-                fail.incrementAndGet();
                 httpGet.abort();
             }
         });
@@ -353,11 +425,15 @@ public class MetricFetcher {
                 try {
                     fetchOnce(app, finalLastFetchMs, finalEndTime, MAX_WAIT_SECONDS);
                 } catch (Exception e) {
-                    logger.info("fetchOnce({}) error", app, e);
+                    if (logger.isInfoEnabled()) {
+                        logger.info("fetchOnce({}) error", app, e);
+                    }
                 }
             });
         } catch (Exception e) {
-            logger.info("submit fetchOnce({}) fail, intervalMs [{}, {}]", app, lastFetchMs, endTime, e);
+            if (logger.isInfoEnabled()) {
+                logger.info("submit fetchOnce({}) fail, intervalMs [{}, {}]", app, lastFetchMs, endTime, e);
+            }
         }
     }
 
@@ -373,21 +449,26 @@ public class MetricFetcher {
             return;
         }
         Charset charset = null;
+
+        // 响应可能不携带 Content-Type 头，先判空再取值，不依赖捕获 NPE 回退
+        Header contentTypeHeader = response.getFirstHeader(HTTP_HEADER_CONTENT_TYPE);
         try {
-            String contentTypeStr = response.getFirstHeader("Content-type").getValue();
+            String contentTypeStr = contentTypeHeader == null ? null : contentTypeHeader.getValue();
             if (StringUtil.isNotEmpty(contentTypeStr)) {
                 ContentType contentType = ContentType.parse(contentTypeStr);
                 charset = contentType.getCharset();
             }
         } catch (Exception ignore) {
             // Content-Type 解析失败时下方回退到默认字符集，debug 日志仅用于排查
-            logger.debug("Parse Content-Type charset failed, fallback to {}", DEFAULT_CHARSET, ignore);
+            if (logger.isDebugEnabled()) {
+                logger.debug("Parse Content-Type charset failed, fallback to {}", DEFAULT_CHARSET, ignore);
+            }
         }
         String body = EntityUtils.toString(response.getEntity(), charset != null ? charset : DEFAULT_CHARSET);
         if (StringUtil.isEmpty(body) || body.startsWith(NO_METRICS)) {
             return;
         }
-        String[] lines = body.split("\n");
+        String[] lines = body.split(METRIC_LINE_SEPARATOR);
         handleBody(lines, machine, metricMap);
     }
 
@@ -438,7 +519,7 @@ public class MetricFetcher {
 
     /** 生成 {@code app__resource__秒级时间戳} 形式的聚合 key */
     private String buildMetricKey(String app, String resource, long timestamp) {
-        return app + "__" + resource + "__" + (timestamp / ONE_SECOND_MS);
+        return app + METRIC_KEY_SEPARATOR + resource + METRIC_KEY_SEPARATOR + (timestamp / ONE_SECOND_MS);
     }
 
     /** 判断资源是否在排除集合中，命中则跳过该指标 */

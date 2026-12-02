@@ -1,12 +1,16 @@
 package com.maozi.stream.config;
 
 import com.maozi.common.CollectionUtil;
+import com.maozi.common.ObjectUtil;
 import com.maozi.common.context.ApplicationEnvironmentContext;
 import com.maozi.common.context.CurrentUserInfoContext;
 import com.maozi.common.context.TestFlowContext;
 import com.maozi.common.context.VersionContext;
+import com.maozi.common.result.error.code.SystemErrorCode;
+import com.maozi.common.result.error.exception.BusinessResultException;
 import com.maozi.stream.enums.DelayMessageLevelEnum;
 import jakarta.annotation.Resource;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.rocketmq.common.message.MessageConst;
 import org.springframework.cloud.client.ServiceInstance;
 import org.springframework.cloud.client.discovery.DiscoveryClient;
@@ -41,6 +45,9 @@ public class MessageSendStream {
      * 而枚举值从 0 开始，发送时需加该偏移
      */
     private static final int DELAY_LEVEL_OFFSET = 1;
+
+    /** 资源名称：延迟消息级别，用于异常提示信息 */
+    private static final String RESOURCE_NAME_DELAY_LEVEL = "延迟消息级别";
 
     /** Stream 桥接器，用于动态发送消息 */
     @Resource
@@ -97,9 +104,14 @@ public class MessageSendStream {
         messageBuilder.setHeader(HEADER_GRAY, version);
         // X-Version 头透传原始版本号，供消费端恢复链路上下文
         messageBuilder.setHeader(VersionContext.KEY, originalVersion);
-        // 透传测试流量标记与当前用户信息，供消费端恢复链路上下文
+        // 透传测试流量标记，供消费端恢复链路上下文
         messageBuilder.setHeader(TestFlowContext.KEY, TestFlowContext.CONTEXT.get());
-        messageBuilder.setHeader(CurrentUserInfoContext.KEY, CurrentUserInfoContext.CONTEXT.get());
+
+        // 透传当前用户信息：消费端按 JSON 反序列化恢复上下文，必须以 JSON 字符串传递（而非对象的 toString）
+        String currentUserInfoJson = CurrentUserInfoContext.CONTEXT.getJson();
+        if (StringUtils.isNotEmpty(currentUserInfoJson)) {
+            messageBuilder.setHeader(CurrentUserInfoContext.KEY, currentUserInfoJson);
+        }
 
         return stream.send(bindingName, messageBuilder.build());
 
@@ -142,11 +154,15 @@ public class MessageSendStream {
      *
      * @param bindingName 绑定名称
      * @param data 消息数据
-     * @param level 延迟消息级别
+     * @param level 延迟消息级别，不能为空
      * @param <D> 数据类型
      * @return 是否发送成功
+     * @throws BusinessResultException 延迟消息级别为空时抛出
      */
     public <D> Boolean sendMessage(String bindingName, D data, DelayMessageLevelEnum level) {
+
+        // 延迟消息级别必填：为空时直接给出明确的参数异常，避免取值时抛 NPE
+        ObjectUtil.isNullThrowError(level, SystemErrorCode.PARAM_ERROR, RESOURCE_NAME_DELAY_LEVEL);
 
         MessageBuilder<D> messageBuilder = MessageBuilder.withPayload(data);
 
@@ -163,11 +179,15 @@ public class MessageSendStream {
      * @param bindingName 绑定名称
      * @param data 消息数据
      * @param tags RocketMQ 消息标签
-     * @param level 延迟消息级别
+     * @param level 延迟消息级别，不能为空
      * @param <D> 数据类型
      * @return 是否发送成功
+     * @throws BusinessResultException 延迟消息级别为空时抛出
      */
     public <D> Boolean sendMessage(String bindingName, D data, String tags, DelayMessageLevelEnum level) {
+
+        // 延迟消息级别必填：为空时直接给出明确的参数异常，避免取值时抛 NPE
+        ObjectUtil.isNullThrowError(level, SystemErrorCode.PARAM_ERROR, RESOURCE_NAME_DELAY_LEVEL);
 
         MessageBuilder<D> messageBuilder = MessageBuilder.withPayload(data);
 

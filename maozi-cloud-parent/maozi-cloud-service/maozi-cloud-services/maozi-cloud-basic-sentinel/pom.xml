@@ -27,6 +27,19 @@
         <mysql.version>8.3.0</mysql.version>
         <!-- Nacos 客户端版本，限流规则持久化使用 -->
         <nacos.client.version>2.4.2</nacos.client.version>
+
+        <!-- Log4j 1.x 版本，Dashboard 沿用的旧版日志组件 -->
+        <log4j.version>1.2.17</log4j.version>
+
+        <!-- Commons Lang 2.x 版本 -->
+        <commons-lang.version>2.6</commons-lang.version>
+
+        <!-- Apache HttpComponents 版本（HttpClient / HttpCore / HttpAsyncClient / HttpCore-NIO） -->
+        <httpclient.version>4.5.13</httpclient.version>
+        <httpcore.version>4.4.5</httpcore.version>
+        <httpasyncclient.version>4.1.3</httpasyncclient.version>
+        <httpcore-nio.version>4.4.6</httpcore-nio.version>
+
     </properties>
 
     <dependencies>
@@ -91,42 +104,42 @@
         <dependency>
             <groupId>log4j</groupId>
             <artifactId>log4j</artifactId>
-            <version>1.2.17</version>
+            <version>${log4j.version}</version>
         </dependency>
 
         <!-- Commons Lang 2.x 通用工具库 -->
         <dependency>
             <groupId>commons-lang</groupId>
             <artifactId>commons-lang</artifactId>
-            <version>2.6</version>
+            <version>${commons-lang.version}</version>
         </dependency>
 
         <!-- Apache HttpClient，控制台对外通信的 HTTP 客户端 -->
         <dependency>
             <groupId>org.apache.httpcomponents</groupId>
             <artifactId>httpclient</artifactId>
-            <version>4.5.13</version>
+            <version>${httpclient.version}</version>
         </dependency>
 
         <!-- HttpClient 底层同步 HTTP 核心库 -->
         <dependency>
             <groupId>org.apache.httpcomponents</groupId>
             <artifactId>httpcore</artifactId>
-            <version>4.4.5</version>
+            <version>${httpcore.version}</version>
         </dependency>
 
         <!-- Apache 异步 HTTP 客户端 -->
         <dependency>
             <groupId>org.apache.httpcomponents</groupId>
             <artifactId>httpasyncclient</artifactId>
-            <version>4.1.3</version>
+            <version>${httpasyncclient.version}</version>
         </dependency>
 
         <!-- 异步 HTTP 的 NIO 核心库 -->
         <dependency>
             <groupId>org.apache.httpcomponents</groupId>
             <artifactId>httpcore-nio</artifactId>
-            <version>4.4.6</version>
+            <version>${httpcore-nio.version}</version>
         </dependency>
 
         <!-- Fastjson JSON 序列化库 -->

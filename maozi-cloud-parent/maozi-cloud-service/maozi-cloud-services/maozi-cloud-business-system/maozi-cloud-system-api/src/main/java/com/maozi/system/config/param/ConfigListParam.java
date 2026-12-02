@@ -33,12 +33,12 @@ public class ConfigListParam implements OrderParam, Serializable {
     /** 默认升序排序字段名（排序值字段） */
     public static final String SORT_KEY = "sort";
 
-    /** 配置名称（模糊查询） */
+    /** 配置名称（前缀模糊查询） */
     @Schema(description = "名称")
     @QueryPlugin(value = QueryBaseTypeEnum.LIKE)
     private String name;
 
-    /** 配置别名（模糊查询） */
+    /** 配置别名（前缀模糊查询） */
     @Schema(description = "别名")
     @QueryPlugin(value = QueryBaseTypeEnum.LIKE)
     private String alias;

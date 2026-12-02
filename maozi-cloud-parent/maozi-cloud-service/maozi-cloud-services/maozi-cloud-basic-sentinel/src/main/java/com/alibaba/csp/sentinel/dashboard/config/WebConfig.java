@@ -116,7 +116,9 @@ public class WebConfig implements WebMvcConfigurer {
         // 绝大多数场景已足够，且可降低内存占用。
         registration.addInitParameter(CommonFilter.WEB_CONTEXT_UNIFY, "true");
 
-        logger.info("Sentinel servlet CommonFilter registered");
+        if (logger.isInfoEnabled()) {
+            logger.info("Sentinel servlet CommonFilter registered");
+        }
 
         return registration;
     }
@@ -137,7 +139,7 @@ public class WebConfig implements WebMvcConfigurer {
 
     /** 为全部 URL 注册登录认证过滤器，order 为 0，先于 Sentinel CommonFilter 执行。 */
     @Bean
-    public FilterRegistrationBean authenticationFilterRegistration() {
+    public FilterRegistrationBean<Filter> authenticationFilterRegistration() {
         FilterRegistrationBean<Filter> registration = new FilterRegistrationBean<>();
         registration.setFilter(loginAuthenticationFilter);
         registration.addUrlPatterns(ALL_URL_PATTERN);

@@ -1,5 +1,6 @@
 package com.maozi.config;
 
+import com.maozi.common.ObjectUtil;
 import com.maozi.common.context.CurrentUserInfoContext;
 import jakarta.annotation.Nonnull;
 import jakarta.servlet.FilterChain;
@@ -23,10 +24,9 @@ import java.util.Set;
  * <p>
  * 聚合服务直接接收外部请求，而 {@code X-CurrentUserInfo}（{@link CurrentUserInfoContext#KEY}）
  * 头仅用于服务间传递登录用户身份，外部注入可伪造身份绕过认证。故本过滤器先于
- * Spring Security 过滤链执行，通过 {@link UserInfoHeaderStrippedRequestWrapper}
+ * Spring Security 过滤器链执行，清除上游从该请求头写入的
+ * {@link CurrentUserInfoContext#CONTEXT}，并通过 {@link UserInfoHeaderStrippedRequestWrapper}
  * 移除该请求头，使下游过滤器链与控制器无法读取，身份仅来源于令牌内省结果。
- * 注：不清除上游更早写入的 {@link CurrentUserInfoContext#CONTEXT} 线程变量
- * （认证成功后会被按内省结果覆盖），未认证端点仍有注入残留风险。
  * </p>
  *
  * @author maozi
@@ -39,9 +39,11 @@ public class StripUserInfoHeaderFilter extends OncePerRequestFilter {
     /**
      * 移除请求中的 {@code X-CurrentUserInfo} 头后继续过滤器链
      * <p>
-     * 仅以 {@link UserInfoHeaderStrippedRequestWrapper} 包装请求继续过滤器链，
+     * 先清除上游 {@code ApplicationContextFilter} 已从请求头写入的
+     * {@link CurrentUserInfoContext#CONTEXT}（请求头来自外部、不可信），
+     * 再以 {@link UserInfoHeaderStrippedRequestWrapper} 包装请求继续过滤器链，
      * 使后续内省令牌与业务处理拿不到 {@code X-CurrentUserInfo} 头；
-     * 本方法不主动清除 {@link CurrentUserInfoContext#CONTEXT} 线程本地变量。
+     * 身份仅来源于令牌内省结果，未认证端点不会残留伪造的用户身份。
      * </p>
      *
      * @param request     原始 HTTP 请求
@@ -53,6 +55,10 @@ public class StripUserInfoHeaderFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(@Nonnull HttpServletRequest request, @Nonnull HttpServletResponse response,
             @Nonnull FilterChain filterChain) throws ServletException, IOException {
+
+        // 清除上游从不可信请求头解析出的当前用户信息，防止未认证端点以伪造身份处理请求
+        CurrentUserInfoContext.CONTEXT.remove();
+
         // 包装请求移除 X-CurrentUserInfo 头，使下游过滤器链与控制器无法读取
         filterChain.doFilter(new UserInfoHeaderStrippedRequestWrapper(request), response);
     }
@@ -117,7 +123,13 @@ public class StripUserInfoHeaderFilter extends OncePerRequestFilter {
         @Override
         public Enumeration<String> getHeaderNames() {
             Set<String> names = new LinkedHashSet<>();
+
+            // 容器不允许访问请求头时 getHeaderNames 返回 null，按无请求头处理
             Enumeration<String> original = super.getHeaderNames();
+            if (ObjectUtil.isNull(original)) {
+                return Collections.enumeration(names);
+            }
+
             while (original.hasMoreElements()) {
                 String name = original.nextElement();
                 if (!HEADER_TO_STRIP.equalsIgnoreCase(name)) {

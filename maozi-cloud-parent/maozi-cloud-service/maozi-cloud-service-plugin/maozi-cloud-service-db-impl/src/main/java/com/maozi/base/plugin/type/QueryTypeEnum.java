@@ -27,7 +27,7 @@ public enum QueryTypeEnum {
     /** 等于 */
     EQ(QueryBaseTypeEnum.EQ, new QueryEqPlugin()),
 
-    /** 全模糊匹配 */
+    /** 右模糊匹配（前缀匹配） */
     LIKE(QueryBaseTypeEnum.LIKE, new QueryLikePlugin()),
 
     /** IN 查询 */

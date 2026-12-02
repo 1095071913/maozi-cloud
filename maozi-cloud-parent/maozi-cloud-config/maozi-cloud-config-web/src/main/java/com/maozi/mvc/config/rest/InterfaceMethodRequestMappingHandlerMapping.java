@@ -119,9 +119,11 @@ public class InterfaceMethodRequestMappingHandlerMapping extends RequestMappingH
         try {
             return interfaceClass.getDeclaredMethod(methodName, method.getParameterTypes());
         } catch (NoSuchMethodException e) {
-            // 当前接口未声明同签名方法
-            // （debug 级别留痕，避免异常被静默吞掉）
-            log.debug("Interface {} does not declare method {}", interfaceClass.getName(), methodName, e);
+            // 当前接口未声明同签名方法（debug 级别留痕，避免异常被静默吞掉）；
+            // 先做日志级别开关判断，未开启 debug 时不执行参数中的方法调用
+            if (log.isDebugEnabled()) {
+                log.debug("Interface {} does not declare method {}", interfaceClass.getName(), methodName, e);
+            }
             return null;
         }
     }

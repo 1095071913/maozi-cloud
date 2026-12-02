@@ -1,5 +1,6 @@
 package com.maozi.snailjob.job.config;
 
+import com.aizuda.snailjob.common.core.model.JobArgsHolder;
 import com.aizuda.snailjob.common.core.model.JobContext;
 import com.aizuda.snailjob.common.log.SnailJobLog;
 import com.maozi.common.EnvironmentUtil;
@@ -25,6 +26,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * SnailJob 定时任务入口日志切面
@@ -34,11 +36,11 @@ import java.util.Map;
  * {@code AnnotationMapReduceJobExecutor} 等注解执行器共用的入口，
  * 由 {@code JobEndPoint} 通过 Spring 容器获取执行器 Bean 后调用，故经过代理可被拦截，
  * 一次拦截覆盖普通、分片、Map、Reduce、MergeReduce 全部任务类型。
- * 记录任务执行器信息、任务参数与调度耗时。
+ * 记录任务执行器信息与任务参数。
  * </p>
  * <p>
  * 注意：任务体由 SnailJob 提交至线程池异步执行，本切面记录的是调度入口日志，
- * RT 为派发耗时（非任务执行耗时），任务执行结果与异常由 SnailJob 客户端上报服务端；
+ * 不统计任务耗时，任务执行结果与异常由 SnailJob 客户端上报服务端；
  * 派发阶段的异常记录日志后继续上抛。不直接拦截 {@code @JobExecutor} 注解方法的原因：
  * 注解方法由执行器反射调用，且 Map/Reduce 等任务类型使用独立注解，逐注解拦截易遗漏。
  * </p>
@@ -77,9 +79,12 @@ public class SnailJobEntranceLogAop {
         // 入口方法入参
         Object[] args = proceedingJoinPoint.getArgs();
 
-        // 提取任务业务参数，供任务执行过程读取
-        JobContext jobContext = (JobContext) args[0];
-        String businessParam = (String) jobContext.getJobArgsHolder().getJobParams();
+        // 提取任务业务参数，供任务执行过程读取；
+        // 入参缺失或类型不符时不处理任务参数，避免直接强转与越界访问抛出异常
+        JobContext jobContext = args.length > 0 && args[0] instanceof JobContext context ? context : null;
+        JobArgsHolder jobArgsHolder = ObjectUtil.isNull(jobContext) ? null : jobContext.getJobArgsHolder();
+        String businessParam = ObjectUtil.isNull(jobArgsHolder) ? null
+                : Objects.toString(jobArgsHolder.getJobParams(), null);
 
         // 日志信息集合
         Map<String, String> logs = new LinkedHashMap<>(LOG_MAP_INITIAL_CAPACITY);
@@ -95,7 +100,7 @@ public class SnailJobEntranceLogAop {
 
             // 记录日志类型与任务执行器信息
             logs.put(LogTag.TYPE, LogCommonTypeEnum.JOB.getDesc());
-            logs.put(LogTag.FUNCTION, getExecutorInfo(proceedingJoinPoint));
+            logs.put(LogTag.FUNCTION, getExecutorInfo(jobContext, proceedingJoinPoint));
 
             Object result = proceedingJoinPoint.proceed(args);
 
@@ -106,8 +111,9 @@ public class SnailJobEntranceLogAop {
 
             return result;
 
-        } catch (Exception e) {
+        } catch (Throwable e) {
 
+            // Exception 与 Error 一并记录，避免 Error 被误记为调度成功
             ex = e;
 
             logs.put(LogTag.PARAM, businessParam);
@@ -117,24 +123,29 @@ public class SnailJobEntranceLogAop {
 
         } finally {
 
-            // 记录当前线程累积的 SQL 日志
-            // （任务体在独立线程池执行，其 SQL 日志不在本线程）
-            StringBuilder sqlLog = SqlLogContext.CONTEXT.get();
-            if (ObjectUtil.isNotNull(sqlLog)) {
-                logs.put(LogTag.SQL, sqlLog.toString());
-            }
+            // 远程日志上报与上下文清理分离：无论上报是否异常，都清理线程上下文与任务参数
+            try {
 
-            // 按执行结果输出远程日志（上报至 SnailJob 服务端）
-            String logMessage = LogUtil.convertLog(logs);
-            if (ObjectUtil.isNotNull(ex)) {
-                SnailJobLog.REMOTE.error(logMessage, ex);
-            } else {
-                SnailJobLog.REMOTE.info(logMessage);
-            }
+                // 记录当前线程累积的 SQL 日志
+                // （任务体在独立线程池执行，其 SQL 日志不在本线程）
+                StringBuilder sqlLog = SqlLogContext.CONTEXT.get();
+                if (ObjectUtil.isNotNull(sqlLog)) {
+                    logs.put(LogTag.SQL, sqlLog.toString());
+                }
 
-            // 清理线程上下文与任务参数，防止线程池复用导致数据泄漏
-            SnailJobParamContext.clearJobParams();
-            AbstractRequestContextHolder.clearContext();
+                // 按执行结果输出远程日志（上报至 SnailJob 服务端）
+                String logMessage = LogUtil.convertLog(logs);
+                if (ObjectUtil.isNotNull(ex)) {
+                    SnailJobLog.REMOTE.error(logMessage, ex);
+                } else {
+                    SnailJobLog.REMOTE.info(logMessage);
+                }
+
+            } finally {
+                // 清理线程上下文与任务参数，防止线程池复用导致数据泄漏
+                SnailJobParamContext.clearJobParams();
+                AbstractRequestContextHolder.clearContext();
+            }
 
         }
 
@@ -143,24 +154,25 @@ public class SnailJobEntranceLogAop {
     /**
      * 获取任务执行器信息
      * <p>
-     * 取连接点方法入参 {@code JobContext} 的 {@code executorInfo}
+     * 取入口方法入参 {@code JobContext} 的 {@code executorInfo}
      * （格式为 {@code beanName.methodName}，即服务端配置的执行器）；
      * 无法获取时回退为连接点方法签名。
      * </p>
      *
+     * @param jobContext 入口方法入参中解析出的任务上下文，可能为 null
      * @param proceedingJoinPoint AOP 连接点
      * @return 任务执行器信息
      */
-    private String getExecutorInfo(ProceedingJoinPoint proceedingJoinPoint) {
+    private String getExecutorInfo(JobContext jobContext, ProceedingJoinPoint proceedingJoinPoint) {
 
-        for (Object param : proceedingJoinPoint.getArgs()) {
-            if (param instanceof JobContext jobContext) {
+        // 复用入口处已解析的任务上下文，不再重复读取连接点入参
+        if (ObjectUtil.isNotNull(jobContext)) {
 
-                String executorInfo = jobContext.getExecutorInfo();
-                if (StringUtils.isNotEmpty(executorInfo)) {
-                    return executorInfo;
-                }
+            String executorInfo = jobContext.getExecutorInfo();
+            if (StringUtils.isNotEmpty(executorInfo)) {
+                return executorInfo;
             }
+
         }
 
         Signature signature = proceedingJoinPoint.getSignature();

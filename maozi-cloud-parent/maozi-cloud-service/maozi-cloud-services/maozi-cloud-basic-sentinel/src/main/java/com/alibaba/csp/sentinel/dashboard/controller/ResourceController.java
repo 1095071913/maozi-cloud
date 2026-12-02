@@ -21,8 +21,6 @@ import com.alibaba.csp.sentinel.dashboard.domain.ResourceTreeNode;
 import com.alibaba.csp.sentinel.dashboard.domain.Result;
 import com.alibaba.csp.sentinel.dashboard.domain.vo.ResourceVO;
 import com.alibaba.csp.sentinel.util.StringUtil;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -40,13 +38,13 @@ import java.util.stream.Collectors;
 @RequestMapping(value = "/resource")
 public class ResourceController {
 
-    /** 日志记录器。 */
-    private static final Logger logger = LoggerFactory.getLogger(ResourceController.class);
-
     /** 节点类型：从树根节点获取。 */
     private static final String NODE_TYPE_ROOT = "root";
     /** 节点类型：从树默认节点获取。 */
     private static final String NODE_TYPE_DEFAULT = "default";
+
+    /** 机器端口允许的最大值。 */
+    private static final int MAX_PORT = 65535;
 
     /** 通过 HTTP 从 Sentinel 客户端拉取资源节点信息的客户端。 */
     private final SentinelApiClient httpFetcher;
@@ -69,7 +67,7 @@ public class ResourceController {
     @GetMapping("/machineResource.json")
     public Result<List<ResourceVO>> fetchResourceChainListOfMachine(String ip, Integer port, String type,
             String searchKey) {
-        if (StringUtil.isEmpty(ip) || port == null) {
+        if (StringUtil.isEmpty(ip) || port == null || port <= 0 || port > MAX_PORT) {
             return Result.ofFail(Result.CODE_ERROR, "invalid param, give ip, port");
         }
         if (StringUtil.isEmpty(type)) {
@@ -89,7 +87,9 @@ public class ResourceController {
         if (StringUtil.isNotEmpty(searchKey)) {
             String lowerSearchKey = searchKey.toLowerCase();
             nodeVos = nodeVos.stream()
-                    .filter(node -> node.getResource().toLowerCase().contains(lowerSearchKey))
+                    // 客户端上报的资源名可能为空，判空后再匹配，避免 NPE
+                    .filter(node -> node.getResource() != null
+                            && node.getResource().toLowerCase().contains(lowerSearchKey))
                     .collect(Collectors.toList());
         }
         return Result.ofSuccess(ResourceVO.fromNodeVoList(nodeVos));

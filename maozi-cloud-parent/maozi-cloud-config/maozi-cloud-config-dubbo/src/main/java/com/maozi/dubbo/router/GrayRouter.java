@@ -69,6 +69,9 @@ public class GrayRouter extends AbstractRouter {
         // 灰度节点列表（与请求版本匹配的服务实例）
         List<Invoker<T>> grayApplicationClients = CollectionUtil.newArrayList(invokerSize);
 
+        // 请求版本是否非空在循环内保持不变，提到循环外只判断一次
+        boolean hasVersion = StringUtils.isNotBlank(version);
+
         // 遍历所有可用的服务实例，按版本号分类
         invokers.forEach(invoker -> {
 
@@ -77,7 +80,7 @@ public class GrayRouter extends AbstractRouter {
                     invoker.getUrl().getParameter(ProviderFirstParams.APPLICATION_VERSION_KEY);
 
             // 如果请求版本号非空且与服务实例版本完全匹配，则归为灰度节点
-            if (StringUtils.isNotBlank(version) && Objects.equals(version, clientApplicationVersion)) {
+            if (hasVersion && Objects.equals(version, clientApplicationVersion)) {
                 grayApplicationClients.add(invoker);
             }
 

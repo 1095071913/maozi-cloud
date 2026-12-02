@@ -5,10 +5,11 @@ import com.maozi.common.CollectionUtil;
 import com.maozi.common.constant.SymbolConstant;
 import com.maozi.lock.annotation.Lock;
 import com.maozi.lock.annotation.LockKey;
+import com.maozi.lock.error.strategy.impl.UnLockTimeoutStrategyEnum;
 import com.maozi.lock.lock.LockTypeEnum;
 import com.maozi.lock.properties.LockRedissonProperties;
-import com.maozi.redis.utils.RedisUtil;
 import jakarta.annotation.Resource;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.aspectj.lang.JoinPoint;
 import org.aspectj.lang.ProceedingJoinPoint;
@@ -30,6 +31,7 @@ import org.springframework.util.ObjectUtils;
 import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * 分布式锁切面处理器
@@ -42,6 +44,7 @@ import java.util.List;
  * @author maozi
  * @date 2026/11/08
  */
+@Slf4j
 @Aspect
 @Component
 @Order(value = Ordered.HIGHEST_PRECEDENCE + 2)
@@ -85,9 +88,9 @@ public class LockAop {
         String lockName = StringUtils.isNotEmpty(annotationName) ? annotationName
                 : signature.getDeclaringTypeName() + SymbolConstant.DOT + signature.getMethod().getName();
 
-        // 拼接锁键名：maozi-cloud:服务名:lock:锁名称_业务键名
-        // （REDIS_KEY_PREFIX 尾部自带冒号，业务键以 "_" 为前缀连接）
-        lockName = RedisUtil.REDIS_KEY_PREFIX + LockTypeEnum.LOCK_PREFIX + lockName + businessKeyName;
+        // 拼接锁键名：锁名称_业务键名
+        // （服务名与 lock 前缀由 LockTypeEnum 统一追加，这里不再拼接，避免生成双前缀的锁键）
+        lockName = lockName + businessKeyName;
 
         // 解析等待时间与持有时间：注解未指定时回退到全局配置
         long waitTime = resolveDuration(annotation.waitTime(), lockRedissonProperties.getWaitTime());
@@ -96,14 +99,47 @@ public class LockAop {
         // 执行加锁操作，如果加锁失败则根据配置的策略进行处理
         type.lock(lockName, waitTime, leaseTime, annotation.lockTimeoutStrategy());
 
-        // 执行目标业务方法，确保在 finally 块中释放锁
+        Object result;
+
+        // 业务方法抛出的原始异常，非空时表示解锁异常不能覆盖它
+        Throwable businessException = null;
         try {
-            return joinPoint.proceed();
+            result = joinPoint.proceed();
+        } catch (Throwable e) {
+            businessException = e;
+            throw e;
         } finally {
-            // 无论业务方法执行成功或失败，都执行解锁操作，并根据策略处理解锁超时
-            type.unlock(lockName, annotation.releaseTimeoutStrategy());
+            // 业务方法正常返回时按策略处理解锁失败；已抛出异常时，解锁异常作为 suppressed 附加，不覆盖原始异常
+            if (Objects.isNull(businessException)) {
+                type.unlock(lockName, annotation.releaseTimeoutStrategy());
+            } else {
+                unlockOnBusinessFailure(type, lockName, annotation.releaseTimeoutStrategy(), businessException);
+            }
         }
 
+        return result;
+
+    }
+
+    /**
+     * 业务方法已抛出异常时的解锁处理
+     * <p>
+     * 解锁失败只记录日志并作为 suppressed 异常附加到业务异常上，避免在异常传播路径上再抛出异常而覆盖原始异常。
+     * </p>
+     *
+     * @param type 锁类型
+     * @param lockName 锁键名
+     * @param strategy 解锁超时策略
+     * @param businessException 业务方法抛出的原始异常
+     */
+    private void unlockOnBusinessFailure(LockTypeEnum type, String lockName,
+            UnLockTimeoutStrategyEnum strategy, Throwable businessException) {
+        try {
+            type.unlock(lockName, strategy);
+        } catch (RuntimeException unlockException) {
+            log.warn("Unlock failed after business exception, lock: {}", lockName, unlockException);
+            businessException.addSuppressed(unlockException);
+        }
     }
 
     /**
@@ -172,16 +208,15 @@ public class LockAop {
     private List<String> getSpelDefinitionKey(Object rootObject, String[] definitionKeys, Method method,
             Object[] parameterValues) {
 
-        List<String> definitionKeyList = CollectionUtil.newArrayList();
+        List<String> definitionKeyList = CollectionUtil.newArrayList(definitionKeys.length);
+
+        // 基于方法的 SpEL 求值上下文只依赖方法与参数，循环内复用，避免每个表达式都重新创建
+        EvaluationContext context = new MethodBasedEvaluationContext(rootObject, method,
+                parameterValues, nameDiscoverer);
 
         for (String definitionKey : definitionKeys) {
 
             if (StringUtils.isNotEmpty(definitionKey)) {
-
-                // 创建基于方法的 SpEL 求值上下文，
-                // 将方法参数绑定到上下文中以便 SpEL 表达式引用
-                EvaluationContext context = new MethodBasedEvaluationContext(rootObject, method,
-                        parameterValues, nameDiscoverer);
 
                 // 解析 SpEL 表达式并获取实际值，例如 "#orderId" 会被解析为实际的订单 ID
                 Object keyObj = parser.parseExpression(definitionKey).getValue(context);
@@ -204,7 +239,7 @@ public class LockAop {
      */
     private List<String> getParameterKey(Parameter[] parameters, Object[] parameterValues) {
 
-        List<String> parameterKeys = CollectionUtil.newArrayList();
+        List<String> parameterKeys = CollectionUtil.newArrayList(parameters.length);
         for (int i = 0; i < parameters.length; i++) {
 
             Parameter parameter = parameters[i];

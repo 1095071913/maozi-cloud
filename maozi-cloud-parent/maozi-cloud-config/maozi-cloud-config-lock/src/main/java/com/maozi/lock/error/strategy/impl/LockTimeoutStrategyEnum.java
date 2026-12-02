@@ -5,7 +5,6 @@ import com.maozi.common.result.error.code.SystemErrorCode;
 import com.maozi.common.result.error.exception.BusinessResultException;
 import com.maozi.lock.error.strategy.LockTimeoutHandler;
 import com.maozi.lock.lock.Lock;
-import lombok.SneakyThrows;
 
 import java.util.concurrent.TimeUnit;
 
@@ -48,10 +47,10 @@ public enum LockTimeoutStrategyEnum implements LockTimeoutHandler {
         private static final Long DEFAULT_MAX_INTERVAL = 3L * 60L * 1000L;
 
         /**
-         * 以指数退避方式持续重试获取锁，重试间隔翻倍增长、超过上限后抛出限流异常
+         * 以指数退避方式持续重试获取锁，重试间隔翻倍增长、超过上限后抛出限流异常；
+         * 重试等待被中断时恢复中断标记并终止重试
          */
         @Override
-        @SneakyThrows
         public void handle(String key, Long waitTime, Long leaseTime, Lock lock) {
 
             // 初始重试间隔 100ms
@@ -66,8 +65,15 @@ public enum LockTimeoutStrategyEnum implements LockTimeoutHandler {
                     throw new BusinessResultException(errorCode).setHttpCode(errorCode.getCode());
                 }
 
-                // 按当前间隔休眠后重试
-                TimeUnit.MILLISECONDS.sleep(interval);
+                try {
+                    // 按当前间隔休眠后重试
+                    TimeUnit.MILLISECONDS.sleep(interval);
+                } catch (InterruptedException e) {
+                    // 休眠被中断：恢复线程中断标记并终止重试，按限流异常返回并保留中断异常堆栈
+                    Thread.currentThread().interrupt();
+                    ErrorCode errorCode = SystemErrorCode.CURRENT_LIMITING_ERROR;
+                    throw new BusinessResultException(errorCode, e).setHttpCode(errorCode.getCode());
+                }
 
                 // 指数退避：每次重试间隔翻倍（100ms -> 200ms -> 400ms -> ...）
                 interval <<= 1;

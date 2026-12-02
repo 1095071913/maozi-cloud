@@ -112,9 +112,11 @@ public class CommaSeparatedTypeHandler extends BaseTypeHandler<Collection<String
      * @return 对应类型的字符串集合
      */
     private Collection<String> toCollection(String value) {
-        // 空值或空白字符串直接返回空集合
+        // 空值或空白字符串直接返回空集合；
+        // 与非空分支一致返回可变集合（容量经 CollectionUtil 按默认值指定），
+        // 避免调用方 add 时抛 UnsupportedOperationException
         if (value == null || value.isBlank()) {
-            return isSetType() ? Set.of() : List.of();
+            return isSetType() ? CollectionUtil.newHashSet() : CollectionUtil.newArrayList();
         }
         // 按逗号拆分字符串
         String[] parts = value.split(SymbolConstant.COMMA);

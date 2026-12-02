@@ -188,6 +188,11 @@ public final class JacksonUtil {
      */
     public static <T> List<T> jsonToList(String json) {
 
+        // readValue(null,...) 抛 IllegalArgumentException 而非 JsonProcessingException，前置判空保证契约
+        if (StringUtils.isBlank(json)) {
+            return Collections.emptyList();
+        }
+
         TypeReference<List<T>> typeReference = new TypeReference<>() {};
 
         try {
@@ -207,6 +212,11 @@ public final class JacksonUtil {
      * @return Map 对象，异常时返回空 Map
      */
     public static <T> Map<String, T> jsonToMap(String json) {
+
+        // readValue(null,...) 抛 IllegalArgumentException 而非 JsonProcessingException，前置判空保证契约
+        if (StringUtils.isBlank(json)) {
+            return Collections.emptyMap();
+        }
 
         TypeReference<Map<String, T>> typeReference = new TypeReference<>() {};
 

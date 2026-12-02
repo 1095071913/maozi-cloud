@@ -3,7 +3,7 @@ package com.maozi.oauth.config;
 import com.maozi.common.ObjectUtil;
 import com.maozi.common.context.CurrentUserInfoContext;
 import com.maozi.common.dto.CurrentUserInfoDTO;
-import com.maozi.oauth.token.constants.Oauth2TokenUserClaimConstants;
+import com.maozi.oauth.token.constant.Oauth2TokenUserClaimConstants;
 import jakarta.annotation.Nonnull;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;

@@ -18,11 +18,13 @@ package com.maozi.system.user.param;
 
 import com.maozi.base.enums.StatusEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import lombok.ToString;
 
 import java.io.Serial;
 import java.io.Serializable;
@@ -57,8 +59,9 @@ public class UserSaveUpdateParam implements Serializable {
     private String name;
 
     /** 用户登录密码 */
-    @NotEmpty(message = "密码不能为空")
+    @NotBlank(message = "密码不能为空")
     @Schema(description = "密码")
+    @ToString.Exclude
     private String password;
 
     /** 所属客户端ID */

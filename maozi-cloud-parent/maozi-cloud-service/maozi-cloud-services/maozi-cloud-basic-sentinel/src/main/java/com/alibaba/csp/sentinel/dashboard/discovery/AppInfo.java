@@ -96,7 +96,8 @@ public class AppInfo {
      * @param machineInfo 机器信息
      * @return 添加成功返回 true
      */
-    public boolean addMachine(MachineInfo machineInfo) {
+    public synchronized boolean addMachine(MachineInfo machineInfo) {
+        // 与 removeMachine 使用同一把锁："先移除再添加"需为原子操作，避免与并发移除交错导致机器状态错乱
         machines.remove(machineInfo);
         return machines.add(machineInfo);
     }

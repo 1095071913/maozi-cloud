@@ -117,18 +117,19 @@ public class InMemoryMetricsRepository implements MetricsRepository<MetricEntity
         if (StringUtil.isBlank(app)) {
             return results;
         }
-        Map<String, LinkedHashMap<Long, MetricEntity>> resourceMap = allMetrics.get(app);
-        if (resourceMap == null) {
-            return results;
-        }
-        LinkedHashMap<Long, MetricEntity> metricsMap = resourceMap.get(resource);
-        if (metricsMap == null) {
-            return results;
-        }
+        // resourceMap 为写锁下变更的普通 HashMap，其读取同样必须在读锁内进行，避免与保存并发时读到中间状态
         // 缓存读锁对象，加锁与解锁共用，避免同一方法内重复调用
         Lock readLock = readWriteLock.readLock();
         readLock.lock();
         try {
+            Map<String, LinkedHashMap<Long, MetricEntity>> resourceMap = allMetrics.get(app);
+            if (resourceMap == null) {
+                return results;
+            }
+            LinkedHashMap<Long, MetricEntity> metricsMap = resourceMap.get(resource);
+            if (metricsMap == null) {
+                return results;
+            }
             for (Entry<Long, MetricEntity> entry : metricsMap.entrySet()) {
                 long timestamp = entry.getKey();
                 if (timestamp >= startTime && timestamp <= endTime) {

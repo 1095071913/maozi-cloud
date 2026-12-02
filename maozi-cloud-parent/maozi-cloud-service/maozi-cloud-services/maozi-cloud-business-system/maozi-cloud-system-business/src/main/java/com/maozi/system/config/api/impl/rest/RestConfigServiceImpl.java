@@ -101,7 +101,8 @@ public class RestConfigServiceImpl extends BaseDbServiceResultImpl<ConfigService
      */
     @Override
     public AbstractBaseResult<Void> updateResult(Long id, ConfigSaveUpdateParam param) {
-        service.saveUpdate(id, param);
+        // 与新增接口一致走带名称唯一性校验的保存逻辑（更新时排除自身记录），避免更新后产生重名配置
+        service.commonSaveUpdate(id, param);
         return ResultUtil.success();
     }
 

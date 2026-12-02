@@ -58,11 +58,11 @@ public class ReadOnlyMultipartFormDataEndpointConverter extends MappingJackson2H
         if (requestAttributes == null) {
             return false;
         }
-        // 从请求上下文中获取当前匹配的处理器方法
-        HandlerMethod handlerMethod =
-                (HandlerMethod) requestAttributes.getAttribute(
-                        HandlerMapping.BEST_MATCHING_HANDLER_ATTRIBUTE, RequestAttributes.SCOPE_REQUEST);
-        if (handlerMethod == null) {
+        // 从请求上下文中获取当前匹配的处理器；
+        // 静态资源等场景下匹配到的不是 HandlerMethod，先做类型判断，避免直接强转抛 ClassCastException
+        Object handler = requestAttributes.getAttribute(
+                HandlerMapping.BEST_MATCHING_HANDLER_ATTRIBUTE, RequestAttributes.SCOPE_REQUEST);
+        if (!(handler instanceof HandlerMethod handlerMethod)) {
             return false;
         }
         // 获取处理器方法上的 @RequestMapping 注解（含 @PostMapping 等组合注解）

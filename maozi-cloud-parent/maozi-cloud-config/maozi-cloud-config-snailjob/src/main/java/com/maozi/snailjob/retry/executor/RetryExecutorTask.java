@@ -25,7 +25,9 @@ import com.maozi.snailjob.retry.context.RetryContextHolder;
 import com.maozi.snailjob.retry.param.RetryTaskParam;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.Map;
@@ -55,6 +57,13 @@ public class RetryExecutorTask implements ExecutorMethod {
 
     /** 自定义统一重试处理器场景值 */
     public static final String SCENE = "retryExecutorTask";
+
+    /** 入参校验失败提示语：回调入参结构不符 */
+    private static final String INVALID_PARAMS_MESSAGE =
+            "Retry params must be an Object[] with RetryTaskParam as the first element";
+
+    /** 远程重试失败提示语 */
+    private static final String RETRY_FAILED_MESSAGE = "远程重试失败";
 
     /**
      * 构建带版本号前缀的业务场景值（{@code ApplicationEnvironmentContext.version + "_" + 场景值}）
@@ -86,9 +95,11 @@ public class RetryExecutorTask implements ExecutorMethod {
     @Override
     public Object doExecute(Object params) {
 
-        // 回调参数，第一个元素为重试任务参数
-        Object[] args = (Object[]) params;
-        RetryTaskParam retryParam = (RetryTaskParam) args[0];
+        // 回调参数，第一个元素为重试任务参数；入参结构不符时给出明确的参数异常，避免强转与越界异常
+        if (!(params instanceof Object[] args) || args.length == 0
+                || !(args[0] instanceof RetryTaskParam retryParam)) {
+            throw new IllegalArgumentException(INVALID_PARAMS_MESSAGE);
+        }
 
         // 日志信息集合（在 try 外声明，供 finally 记录使用）
         Map<String, String> logs = CollectionUtil.newHashMap();
@@ -112,7 +123,7 @@ public class RetryExecutorTask implements ExecutorMethod {
             boolean result = executeTask(retryParam);
             if (!result) {
                 throw new BusinessResultException(
-                        new ErrorCode(SystemErrorCode.SYSTEM_ERROR_DEFAULT_CODE, "远程重试失败")
+                        new ErrorCode(SystemErrorCode.SYSTEM_ERROR_DEFAULT_CODE, RETRY_FAILED_MESSAGE)
                 );
             }
 
@@ -121,33 +132,46 @@ public class RetryExecutorTask implements ExecutorMethod {
                 logs.put(LogTag.PARAM, Arrays.toString(retryParam.getData()));
             }
 
-        } catch (Exception e) {
+        } catch (Throwable e) {
 
-            // 提取反射调用的根因异常，无根因时取当前异常
-            ex = e.getCause();
-            if (Objects.isNull(ex)) {
-                ex = e;
-            }
+            // 仅解包反射调用的目标异常（InvocationTargetException）；
+            // 其余异常（如带原因的业务异常）保留自身，避免丢失外层上下文
+            Throwable cause = e instanceof InvocationTargetException invocationTargetException
+                    && Objects.nonNull(invocationTargetException.getTargetException())
+                    ? invocationTargetException.getTargetException() : e;
 
             // 异常时无论环境均记录请求参数
+            ex = cause;
             logs.put(LogTag.PARAM, Arrays.toString(retryParam.getData()));
 
-            throw ex;
+            // Error 与运行时异常原样上抛；受检异常仅可能来自反射调用，经 @SneakyThrows 原样上抛
+            if (cause instanceof Error error) {
+                throw error;
+            }
+            if (cause instanceof RuntimeException runtimeException) {
+                throw runtimeException;
+            }
+            throw (Exception) cause;
 
         } finally {
 
-            // 记录本次请求过程中执行的 SQL 日志（从 ThreadLocal 中获取）
-            StringBuilder sqlLog = SqlLogContext.CONTEXT.get();
-            if (ObjectUtil.isNotNull(sqlLog)) {
-                logs.put(LogTag.SQL, sqlLog.toString());
+            // 日志输出与上下文清理分离：无论日志输出是否异常，都清理重试流量标记与链路上下文
+            try {
+
+                // 记录本次请求过程中执行的 SQL 日志（从 ThreadLocal 中获取）
+                StringBuilder sqlLog = SqlLogContext.CONTEXT.get();
+                if (ObjectUtil.isNotNull(sqlLog)) {
+                    logs.put(LogTag.SQL, sqlLog.toString());
+                }
+
+                // 存在异常描述时以 error 级别输出日志，否则以 info 级别输出日志
+                LogUtil.log(log, ObjectUtil.isNotNull(ex), logs, ex);
+
+            } finally {
+                // 清理重试流量标记与链路上下文
+                RetryContextHolder.clear();
+                AbstractRequestContextHolder.clearContext();
             }
-
-            // 存在异常描述时以 error 级别输出日志，否则以 info 级别输出
-            LogUtil.log(log, ObjectUtil.isNotNull(ex), logs, ex);
-
-            // 清理重试流量标记与链路上下文
-            RetryContextHolder.clear();
-            AbstractRequestContextHolder.clearContext();
 
         }
 
@@ -176,9 +200,10 @@ public class RetryExecutorTask implements ExecutorMethod {
 
         Object result = method.invoke(bean, task.getData());
 
-        // 缓存重试结果判断器类名，避免同一方法内重复调用
+        // 缓存重试结果判断器类名，避免同一方法内重复调用；为空白时视为未配置判断器（兼容旧版本任务参数）
         String retryIfResultClassName = task.getRetryIfResultClassName();
-        if (!RetryCondition.NoRetry.class.getName().equals(retryIfResultClassName)) {
+        if (StringUtils.isNotBlank(retryIfResultClassName)
+                && !RetryCondition.NoRetry.class.getName().equals(retryIfResultClassName)) {
 
             RetryCondition retryCondition =
                     (RetryCondition) SpringUtil.getBean(Class.forName(retryIfResultClassName));

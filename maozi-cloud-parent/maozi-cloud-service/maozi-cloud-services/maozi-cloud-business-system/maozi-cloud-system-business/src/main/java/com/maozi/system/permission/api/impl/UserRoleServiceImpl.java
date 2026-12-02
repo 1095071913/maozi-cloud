@@ -39,6 +39,9 @@ public class UserRoleServiceImpl extends BaseServiceImpl<UserRoleMapper, UserRol
     /** 解绑校验失败提示语：用户未绑定该角色 */
     private static final String UNBIND_FORBIDDEN_NOT_BOUND_MESSAGE = "【用户】未绑定该角色";
 
+    /** 入参校验失败提示语：用户ID不能为空 */
+    private static final String USER_ID_REQUIRED_MESSAGE = "【用户ID】不能为空";
+
     /** 角色服务，用于校验角色是否存在 */
     @Resource(name = SystemServiceConstant.ROLE_SERVICE)
     private RoleService roleService;
@@ -67,17 +70,27 @@ public class UserRoleServiceImpl extends BaseServiceImpl<UserRoleMapper, UserRol
      * <p>批量绑定：对每个待绑定角色ID，校验角色存在且尚未绑定后进行保存；
      * 批量解绑：对每个待解绑角色ID，直接删除对应的绑定记录。</p>
      *
-     * @param userId 用户ID
-     * @param bindRoleIds 需要绑定的角色ID列表
-     * @param unbindRoleIds 需要解绑的角色ID列表
+     * @param userId 用户ID，不能为空
+     * @param bindRoleIds 需要绑定的角色ID列表，其中的 null 元素会被跳过
+     * @param unbindRoleIds 需要解绑的角色ID列表，其中的 null 元素会被跳过
+     * @throws com.maozi.common.result.error.exception.BusinessResultException 用户ID为空时抛出
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void updateBind(Long userId, List<Long> bindRoleIds, List<Long> unbindRoleIds) {
 
+        // 用户ID为空时，更新与删除条件会缺失用户维度而误删其它数据，必须先校验
+        ObjectUtil.checkConditionThrowError(ObjectUtil.isNotNull(userId), SystemErrorCode.PARAM_ERROR,
+                USER_ID_REQUIRED_MESSAGE);
+
         if (CollectionUtil.isNotEmpty(bindRoleIds)) {
 
             Consumer<Long> consumer = (roleId) -> {
+
+                // 入参中的 null 元素不参与绑定
+                if (ObjectUtil.isNull(roleId)) {
+                    return;
+                }
 
                 UserRoleDO domainSave = UserRoleDO.builder().userId(userId).roleId(roleId).build();
                 // 绑定关系不存在且角色存在时才保存，避免重复绑定
@@ -93,8 +106,15 @@ public class UserRoleServiceImpl extends BaseServiceImpl<UserRoleMapper, UserRol
 
         if (CollectionUtil.isNotEmpty(unbindRoleIds)) {
 
-            Consumer<Long> consumer = (roleId) -> super.remove(
-                    Wrappers.lambdaQuery(UserRoleDO.builder().userId(userId).roleId(roleId).build()));
+            Consumer<Long> consumer = (roleId) -> {
+
+                // 入参中的 null 元素不参与解绑：否则条件只剩用户ID，会删除该用户的全部角色绑定
+                if (ObjectUtil.isNull(roleId)) {
+                    return;
+                }
+
+                super.remove(Wrappers.lambdaQuery(UserRoleDO.builder().userId(userId).roleId(roleId).build()));
+            };
 
             unbindRoleIds.forEach(consumer);
 
@@ -146,7 +166,8 @@ public class UserRoleServiceImpl extends BaseServiceImpl<UserRoleMapper, UserRol
     @Override
     public List<Long> listUserByRoleId(Long roleId) {
 
-        LambdaQueryWrapper<UserRoleDO> wrapper = Wrappers.lambdaQuery(UserRoleDO.builder().roleId(roleId).build());
+        // 显式按角色 ID 构造查询条件，避免与实体条件重复生成 role_id 判断
+        LambdaQueryWrapper<UserRoleDO> wrapper = Wrappers.lambdaQuery();
 
         wrapper.select(UserRoleDO::getUserId);
         wrapper.eq(UserRoleDO::getRoleId, roleId);
@@ -159,10 +180,14 @@ public class UserRoleServiceImpl extends BaseServiceImpl<UserRoleMapper, UserRol
      * 解除用户与所有角色的绑定关系
      * <p>删除指定用户关联的所有用户角色记录。</p>
      *
-     * @param userId 用户ID
+     * @param userId 用户ID，不能为空
+     * @throws com.maozi.common.result.error.exception.BusinessResultException 用户ID为空时抛出
      */
     @Override
     public void userUnbind(Long userId) {
+        // 用户ID为空时删除条件为空，会演变为全表删除，必须先校验
+        ObjectUtil.checkConditionThrowError(ObjectUtil.isNotNull(userId), SystemErrorCode.PARAM_ERROR,
+                USER_ID_REQUIRED_MESSAGE);
         super.remove(Wrappers.lambdaQuery(UserRoleDO.builder().userId(userId).build()));
     }
 

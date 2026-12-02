@@ -58,10 +58,12 @@ public class ApiDefinitionEntity extends BaseRuleEntity {
         if (apiPredicateItems != null) {
             for (ApiPredicateItem apiPredicateItem : apiPredicateItems) {
                 ApiPredicateItemEntity itemEntity = new ApiPredicateItemEntity();
-                predicateItems.add(itemEntity);
                 ApiPathPredicateItem pathPredicateItem = (ApiPathPredicateItem) apiPredicateItem;
                 itemEntity.setPattern(pathPredicateItem.getPattern());
                 itemEntity.setMatchStrategy(pathPredicateItem.getMatchStrategy());
+                // equals/hashCode 依赖 pattern 与 matchStrategy，必须在字段赋值完成后再加入 Set，
+                // 否则元素落在错误的哈希桶导致去重失效
+                predicateItems.add(itemEntity);
             }
         }
 
@@ -82,9 +84,10 @@ public class ApiDefinitionEntity extends BaseRuleEntity {
         if (predicateItems != null) {
             for (ApiPredicateItemEntity predicateItem : predicateItems) {
                 ApiPathPredicateItem apiPredicateItem = new ApiPathPredicateItem();
-                apiPredicateItems.add(apiPredicateItem);
                 apiPredicateItem.setMatchStrategy(predicateItem.getMatchStrategy());
                 apiPredicateItem.setPattern(predicateItem.getPattern());
+                // 同上，字段赋值完成后再加入 Set
+                apiPredicateItems.add(apiPredicateItem);
             }
         }
 

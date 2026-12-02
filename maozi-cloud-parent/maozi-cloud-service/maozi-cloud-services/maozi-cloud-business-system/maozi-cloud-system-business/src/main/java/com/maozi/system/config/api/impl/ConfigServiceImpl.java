@@ -118,6 +118,9 @@ public class ConfigServiceImpl extends BaseServiceImpl<ConfigMapper, ConfigDO> i
     @Transactional(rollbackFor = Exception.class)
     public Long commonSaveUpdate(Long id, ConfigSaveUpdateParam param) {
 
+        // 公共方法无法约束调用方传参，先判空防御（基类 saveUpdate 的判空晚于本方法对参数的读取）
+        ObjectUtil.isNullThrowError(param, getResourceName());
+
         // 传入配置名称时校验唯一性，更新时排除自身记录
         String name = param.getName();
         if (StringUtils.isNotBlank(name)) {

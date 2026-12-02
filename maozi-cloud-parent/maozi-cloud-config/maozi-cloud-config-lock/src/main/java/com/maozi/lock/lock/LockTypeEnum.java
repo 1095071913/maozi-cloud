@@ -12,6 +12,7 @@ import com.maozi.lock.lock.impl.WriteLock;
 import com.maozi.redis.utils.RedisUtil;
 import lombok.Getter;
 
+import java.util.Objects;
 import java.util.function.Supplier;
 
 /**
@@ -103,16 +104,8 @@ public enum LockTypeEnum implements BaseEnum {
      * @return 业务逻辑执行结果
      */
     public <T> T lock(String key, Supplier<T> supplier) {
-
         lock(key, DEFAULT_LOCK_TIME, DEFAULT_LOCK_TIME, LockTimeoutStrategyEnum.KEEP_ACQUIRE);
-
-        // 执行业务回调，确保在 finally 块中释放锁
-        try {
-            return supplier.get();
-        } finally {
-            unlock(key);
-        }
-
+        return executeWithLock(key, UnLockTimeoutStrategyEnum.NO_OPERATION, supplier);
     }
 
     /**
@@ -125,16 +118,8 @@ public enum LockTypeEnum implements BaseEnum {
      * @return 业务逻辑执行结果
      */
     public <T> T lock(String key, LockTimeoutStrategyEnum strategy, Supplier<T> supplier) {
-
         lock(key, DEFAULT_LOCK_TIME, DEFAULT_LOCK_TIME, strategy);
-
-        // 执行业务回调，确保在 finally 块中释放锁
-        try {
-            return supplier.get();
-        } finally {
-            unlock(key);
-        }
-
+        return executeWithLock(key, UnLockTimeoutStrategyEnum.NO_OPERATION, supplier);
     }
 
     /**
@@ -149,16 +134,8 @@ public enum LockTypeEnum implements BaseEnum {
      */
     public <T> T lock(String key, LockTimeoutStrategyEnum lockTimeoutStrategy,
             UnLockTimeoutStrategyEnum unLockTimeoutStrategy, Supplier<T> supplier) {
-
         lock(key, DEFAULT_LOCK_TIME, DEFAULT_LOCK_TIME, lockTimeoutStrategy);
-
-        // 执行业务回调，确保在 finally 块中释放锁
-        try {
-            return supplier.get();
-        } finally {
-            unlock(key, unLockTimeoutStrategy);
-        }
-
+        return executeWithLock(key, unLockTimeoutStrategy, supplier);
     }
 
     /**
@@ -172,15 +149,49 @@ public enum LockTypeEnum implements BaseEnum {
      * @return 业务逻辑执行结果
      */
     public <T> T lock(String key, Long waitTime, Long leaseTime, Supplier<T> supplier) {
-
         lock(key, waitTime, leaseTime, LockTimeoutStrategyEnum.KEEP_ACQUIRE);
+        return executeWithLock(key, UnLockTimeoutStrategyEnum.NO_OPERATION, supplier);
+    }
 
-        // 执行业务回调，确保在 finally 块中释放锁
+    /**
+     * 在已获取的锁保护下执行回调，各编程式加锁重载共用的执行逻辑
+     * <p>
+     * 回调执行完毕后在 finally 中释放锁；回调抛出异常时，解锁失败不会覆盖原始异常，
+     * 而是作为 suppressed 异常附加到原始异常上一并抛出。
+     * </p>
+     *
+     * @param key 锁键名
+     * @param unLockTimeoutStrategy 解锁超时策略
+     * @param supplier 业务逻辑回调
+     * @param <T> 返回值类型
+     * @return 业务逻辑执行结果
+     */
+    private <T> T executeWithLock(String key, UnLockTimeoutStrategyEnum unLockTimeoutStrategy,
+            Supplier<T> supplier) {
+
+        T result = null;
+
+        // 回调抛出的原始异常，非空时表示解锁异常不能覆盖它
+        Throwable businessException = null;
         try {
-            return supplier.get();
+            result = supplier.get();
+        } catch (Throwable e) {
+            businessException = e;
+            throw e;
         } finally {
-            unlock(key, UnLockTimeoutStrategyEnum.NO_OPERATION);
+            // 回调正常返回时按策略处理解锁失败；回调已抛出异常时，解锁异常附加为 suppressed，不覆盖原始异常
+            if (Objects.isNull(businessException)) {
+                unlock(key, unLockTimeoutStrategy);
+            } else {
+                try {
+                    unlock(key, unLockTimeoutStrategy);
+                } catch (RuntimeException unlockException) {
+                    businessException.addSuppressed(unlockException);
+                }
+            }
         }
+
+        return result;
 
     }
 

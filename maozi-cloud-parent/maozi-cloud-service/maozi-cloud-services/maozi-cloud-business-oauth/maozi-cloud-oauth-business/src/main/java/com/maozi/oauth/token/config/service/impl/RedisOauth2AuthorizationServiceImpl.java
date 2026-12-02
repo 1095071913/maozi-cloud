@@ -17,6 +17,7 @@
 package com.maozi.oauth.token.config.service.impl;
 
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.Module;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
@@ -547,15 +548,15 @@ public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationS
     }
 
     /**
-     * 移除同一客户端下同一用户的所有授权记录
+     * 移除同一客户端下同一用户的授权记录
      * <p>
      * 通过用户主体索引查找该用户在该客户端下的所有授权ID，
-     * 移除除当前授权ID以外的所有旧授权记录。
+     * 移除除当前授权ID以外的所有旧授权记录；当前授权ID为 null 时不保留任何授权（全部移除）。
      * </p>
      *
-     * @param registeredClientId    已注册客户端ID
-     * @param principalName         用户主体名称
-     * @param currentAuthorizationId 当前要保留的授权ID
+     * @param registeredClientId     已注册客户端ID
+     * @param principalName          用户主体名称
+     * @param currentAuthorizationId 当前要保留的授权ID，为 null 时移除该用户在该客户端下的全部授权
      */
     private void removeExistingAuthorizations(String registeredClientId, String principalName,
             String currentAuthorizationId) {
@@ -580,22 +581,18 @@ public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationS
      * 并逐一移除，实现用户注销功能。
      * </p>
      *
-     * @param registeredClientId 已注册客户端ID
-     * @param principalName      用户主体名称（用户名）
+     * @param registeredClientId 已注册客户端ID，为空时不做任何处理
+     * @param principalName      用户主体名称（用户名），为空白时不做任何处理
      */
     @Override
     public void removeAllByPrincipal(Long registeredClientId, String principalName) {
-        Set<String> ids = this.redisTemplate.opsForSet().members(
-                principalIndexKey(registeredClientId.toString(), principalName));
-        if (CollectionUtil.isEmpty(ids)) {
+        // 入参缺失时无法定位用户主体索引，直接返回，避免后续拼接索引键时抛 NPE
+        if (registeredClientId == null || !StringUtils.hasText(principalName)) {
             return;
         }
-        for (String id : ids) {
-            OAuth2Authorization existing = findById(id);
-            if (existing != null) {
-                remove(existing);
-            }
-        }
+
+        // 与"移除同一用户旧授权"逻辑一致，只是不排除任何授权ID，直接复用
+        removeExistingAuthorizations(registeredClientId.toString(), principalName, null);
     }
 
     /**
@@ -603,7 +600,8 @@ public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationS
      * <p>
      * 通过MGET一次性获取所有授权数据，解析出所有需要删除的键
      * （授权主键 + 令牌索引键 + 主体索引键），
-     * 最终通过一次批量DEL完成删除，适用于角色禁用等需要同时注销多个用户的场景。
+     * 最终通过一次批量DEL完成删除，适用于角色禁用等需要同时注销多个用户的场景；
+     * 客户端ID或用户名缺失的条目会被跳过。
      * </p>
      *
      * @param clientUsers 客户端用户参数列表，每项包含clientId和username
@@ -622,6 +620,12 @@ public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationS
         // 预估容量：每个用户可能持有多个授权 ID，按用户数放大预分配减少扩容 rehash
         Set<String> allAuthIds = new HashSet<>(Math.max(AUTH_ID_MIN_CAPACITY, clientUserSize * AUTH_IDS_PER_USER));
         for (ClientUserParam clientUser : clientUsers) {
+            // 条目或其客户端ID、用户名缺失时无法定位授权记录，跳过
+            if (clientUser == null || clientUser.getClientId() == null
+                    || !StringUtils.hasText(clientUser.getUsername())) {
+                continue;
+            }
+
             String principalKey = principalIndexKey(clientUser.getClientId().toString(), clientUser.getUsername());
             principalIndexKeys.add(principalKey);
             Set<String> ids = this.redisTemplate.opsForSet().members(principalKey);
@@ -670,7 +674,7 @@ public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationS
     private AuthorizationData read(String payload) {
         try {
             return this.objectMapper.readValue(payload, AuthorizationData.class);
-        } catch (Exception ex) {
+        } catch (JsonProcessingException ex) {
             throw new IllegalArgumentException(ex.getMessage(), ex);
         }
     }
@@ -685,7 +689,7 @@ public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationS
     private String write(AuthorizationData data) {
         try {
             return this.objectMapper.writeValueAsString(data);
-        } catch (Exception ex) {
+        } catch (JsonProcessingException ex) {
             throw new IllegalArgumentException(ex.getMessage(), ex);
         }
     }

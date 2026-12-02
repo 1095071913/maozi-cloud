@@ -1,5 +1,6 @@
 package com.maozi.service.api.impl.result;
 
+import cn.hutool.core.util.StrUtil;
 import cn.hutool.extra.cglib.CglibUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
@@ -62,6 +63,9 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
     /** 资源名称后缀：状态 */
     private static final String RESOURCE_SUFFIX_STATUS = "状态";
 
+    /** 结果 DTO 类型在泛型实参数组中的下标（第一个为服务类型，第二个为结果 DTO 类型） */
+    private static final int RESULT_CLASS_ARGUMENT_INDEX = 1;
+
     /**
      * 获取结果 DTO 的 Class 对象
      * <p>
@@ -85,19 +89,27 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
 
                 Type genericSuperclass = superClass.getGenericSuperclass();
 
-                if (genericSuperclass instanceof ParameterizedType type) {
-
-                    resultClass = (Class<D>) type.getActualTypeArguments()[1];
-
-                    break;
-
+                if (!(genericSuperclass instanceof ParameterizedType type)) {
+                    continue;
                 }
+
+                Type[] actualTypeArguments = type.getActualTypeArguments();
+
+                // 按数组下标取值前先校验长度与类型：中间父类可能只声明一个泛型参数，或实参仍是类型变量
+                if (actualTypeArguments.length <= RESULT_CLASS_ARGUMENT_INDEX
+                        || !(actualTypeArguments[RESULT_CLASS_ARGUMENT_INDEX] instanceof Class<?>)) {
+                    continue;
+                }
+
+                resultClass = (Class<D>) actualTypeArguments[RESULT_CLASS_ARGUMENT_INDEX];
+                break;
 
             }
 
         }
 
-        if (Void.class.equals(resultClass)) {
+        // 沿继承链未解析到结果类型（如父类未声明泛型实参）时按未设置响应类型处理
+        if (Objects.isNull(resultClass) || Void.class.equals(resultClass)) {
             throw new BusinessResultException(SystemErrorCode.NOT_SET_RESPONSE_ERROR)
                     .setHttpCode(SystemErrorCode.SYSTEM_ERROR_DEFAULT_CODE);
         }
@@ -154,12 +166,15 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
      *
      * @param id 实体 ID
      * @param columns 查询字段列表
-     * @return 包含 DTO 的统一响应结果
+     * @return 包含 DTO 的统一响应结果；记录不存在时数据为 null
      */
     @Override
     public AbstractBaseResult<D> getByIdResult(Long id, String ... columns) {
         AbstractBaseDomain domain = service.getById(id, columns);
-        return ResultUtil.success(CglibUtil.copy(domain, getResultClass()));
+
+        // 记录不存在时数据返回 null：拷贝的源对象不能为 null，否则会直接抛异常
+        return ResultUtil.success(ObjectUtil.isNull(domain) ? null
+                : CglibUtil.copy(domain, getResultClass()));
     }
 
     /**
@@ -174,7 +189,10 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
 
         List<AbstractBaseDomain> domains = service.listByIds(ids, columns);
 
-        List<D> responseItems = CglibUtil.copyList(domains, () -> ReflectUtil.newInstance(getResultClass()));
+        // 缓存结果类型：copyList 对每条记录都会调用一次 Supplier，避免在循环内重复解析泛型
+        Class<D> resultClass = getResultClass();
+
+        List<D> responseItems = CglibUtil.copyList(domains, () -> ReflectUtil.newInstance(resultClass));
 
         // 以主键 ID 为键汇总，主键重复时保留先出现的元素
         Map<Long, D> idToItem = responseItems.stream()
@@ -189,7 +207,7 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
      * 根据单个关联 ID 查询关联列表并封装为结果
      *
      * @param id 关联 ID
-     * @param relationField 关联字段名
+     * @param relationField 关联字段的 Java 属性名（查询时转为下划线列名）
      * @param columns 查询字段列表
      * @return 包含 List&lt;D&gt; 的统一响应结果
      */
@@ -207,10 +225,13 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
         if (columns.length > 0) {
             wrapper.select(columns);
         }
-        wrapper.eq(relationField, id);
+        wrapper.eq(toUnderlineColumn(relationField), id);
+
+        // 缓存结果类型：copyList 对每条记录都会调用一次 Supplier，避免在循环内重复解析泛型
+        Class<D> resultClass = getResultClass();
 
         return ResultUtil.success(CglibUtil.copyList(service.list(wrapper),
-                () -> ReflectUtil.newInstance(getResultClass())));
+                () -> ReflectUtil.newInstance(resultClass)));
 
     }
 
@@ -218,7 +239,7 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
      * 根据关联字段分组查询并封装为 Map 结果
      *
      * @param ids 关联 ID 集合
-     * @param relationField 关联字段名
+     * @param relationField 关联字段的 Java 属性名（查询时转为下划线列名）
      * @param columns 查询字段列表
      * @return 包含 Map&lt;Long, List&lt;D&gt;&gt; 的统一响应结果
      */
@@ -237,22 +258,40 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
         if (columns.length > 0) {
             wrapper.select(columns);
         }
-        wrapper.in(relationField, ids);
+        wrapper.in(toUnderlineColumn(relationField), ids);
 
         List<AbstractBaseDomain> domains = service.list(wrapper);
         if (CollectionUtil.isEmpty(domains)) {
             return ResultUtil.success(Collections.emptyMap());
         }
 
-        List<D> responseItems = CglibUtil.copyList(domains, () -> ReflectUtil.newInstance(getResultClass()));
+        // 缓存结果类型：copyList 对每条记录都会调用一次 Supplier，避免在循环内重复解析泛型
+        Class<D> resultClass = getResultClass();
 
-        // 按关联字段值分组
+        List<D> responseItems = CglibUtil.copyList(domains, () -> ReflectUtil.newInstance(resultClass));
+
+        // 按关联字段值分组；关联字段为 null 的记录无法归入任何分组，跳过（groupingBy 不允许 null 键）
         Map<Long, List<D>> relationIdToItems = responseItems.stream()
+                .filter(resultData -> Objects.nonNull(ReflectUtil.invokeGet(resultData, relationField)))
                 .collect(Collectors.groupingBy(
                         resultData -> ReflectUtil.invokeGet(resultData, relationField), Collectors.toList()));
 
         return ResultUtil.success(relationIdToItems);
 
+    }
+
+    /**
+     * 将 Java 属性名转为数据库下划线列名
+     * <p>
+     * 入参是 Java 属性名（如 userId），用于反射取值；拼接查询条件时需转换为下划线列名（如 user_id），
+     * 否则多单词属性会因列名不匹配导致 SQL 报错。单单词属性转换前后相同。
+     * </p>
+     *
+     * @param property Java 属性名
+     * @return 下划线列名
+     */
+    private static String toUnderlineColumn(String property) {
+        return StrUtil.toUnderlineCase(property);
     }
 
     /**
@@ -291,7 +330,10 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
 
         CollectionUtil.collectionIsEmptyThrowError(collection, service.getResourceName() + RESOURCE_SUFFIX_LIST);
 
-        List<?> domains = CglibUtil.copyList(collection, () -> ReflectUtil.newInstance(service.getDomainClass()));
+        // 缓存实体类型：copyList 对每条记录都会调用一次 Supplier，避免在循环内重复反射解析
+        Class<?> domainClass = service.getDomainClass();
+
+        List<?> domains = CglibUtil.copyList(collection, () -> ReflectUtil.newInstance(domainClass));
         service.saveUpdateBatch(domains);
 
         return ResultUtil.success();
@@ -305,12 +347,17 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
      * 随后通过 UpdateWrapper 按 ID 仅更新状态字段。
      * </p>
      *
-     * @param id 实体 ID
-     * @param param 携带目标状态的请求参数（data 为空时抛出参数错误异常）
+     * @param id 实体 ID，不能为空
+     * @param param 携带目标状态的请求参数（为空或 data 为空时抛出参数错误异常）
      * @return 统一响应结果
+     * @throws BusinessResultException 参数或目标状态为空时抛出
      */
     @Override
     public AbstractBaseResult<Void> updateStatusResult(Long id, RequestParam<StatusEnum> param) {
+
+        // 参数与目标 ID 不能为空，否则会执行无更新范围或无状态值的更新
+        ObjectUtil.isNullThrowError(param, SystemErrorCode.PARAM_ERROR);
+        ObjectUtil.isNullThrowError(id, service.getResourceName());
 
         StatusEnum status = param.getData();
         ObjectUtil.isNullThrowError(status, SystemErrorCode.PARAM_ERROR, RESOURCE_SUFFIX_STATUS);
@@ -416,11 +463,16 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
     /**
      * 根据 ID 集合批量获取下拉选项并封装为结果
      *
-     * @param ids 实体 ID 集合
+     * @param ids 实体 ID 集合，为空时返回空列表
      * @return 包含下拉选项列表的统一响应结果
      */
     @Override
     public AbstractBaseResult<List<DropDownResult>> dropDownListResult(Collection<Long> ids) {
+
+        // ID 集合为空时不拼接 IN 条件，否则会生成非法 SQL；按无数据返回空列表
+        if (CollectionUtil.isEmpty(ids)) {
+            return ResultUtil.success(Collections.emptyList());
+        }
 
         QueryWrapper<AbstractBaseDomain> wrapper = Wrappers.query();
 

@@ -23,7 +23,7 @@ import com.maozi.common.result.error.ErrorResult;
 import com.maozi.common.result.error.code.SystemErrorCode;
 import com.maozi.common.result.error.exception.BusinessResultException;
 import com.maozi.oauth.token.config.domain.SecurityUserDetails;
-import com.maozi.oauth.token.constants.Oauth2TokenUserClaimConstants;
+import com.maozi.oauth.token.constant.Oauth2TokenUserClaimConstants;
 import com.maozi.service.api.annotation.RemoteResource;
 import com.maozi.system.user.api.rpc.RpcUserService;
 import com.maozi.system.user.result.OauthUserInfoResult;

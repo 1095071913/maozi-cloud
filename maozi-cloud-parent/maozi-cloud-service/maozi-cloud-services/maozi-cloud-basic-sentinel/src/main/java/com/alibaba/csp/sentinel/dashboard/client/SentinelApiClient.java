@@ -47,6 +47,7 @@ import com.alibaba.csp.sentinel.util.AssertUtil;
 import com.alibaba.csp.sentinel.util.StringUtil;
 import com.alibaba.fastjson.JSON;
 import org.apache.http.Consts;
+import org.apache.http.Header;
 import org.apache.http.HttpResponse;
 import org.apache.http.NameValuePair;
 import org.apache.http.client.entity.UrlEncodedFormEntity;
@@ -68,6 +69,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
 
+import javax.annotation.PostConstruct;
+import javax.annotation.PreDestroy;
 import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
 import java.nio.charset.Charset;
@@ -204,9 +207,19 @@ public class SentinelApiClient {
     /** 应用与机器注册表，用于机器有效性及版本校验。 */
     private final AppManagement appManagement;
 
-    /** 创建并启动底层异步 HTTP 客户端，禁用重定向。 */
+    /** 注入应用与机器注册表。 */
     public SentinelApiClient(AppManagement appManagement) {
         this.appManagement = appManagement;
+    }
+
+    /**
+     * 创建并启动底层异步 HTTP 客户端，禁用重定向。
+     * <p>
+     * 客户端的创建与启动属于初始化逻辑，放在 init 方法中而不是构造方法里。
+     * </p>
+     */
+    @PostConstruct
+    public void init() {
         IOReactorConfig ioConfig = IOReactorConfig.custom()
                 .setConnectTimeout(CONNECT_TIMEOUT_MS)
                 .setSoTimeout(SO_TIMEOUT_MS)
@@ -324,7 +337,9 @@ public class SentinelApiClient {
         try {
             return URLEncoder.encode(str, DEFAULT_CHARSET.name());
         } catch (UnsupportedEncodingException e) {
-            logger.info("encode string error: {}", str, e);
+            if (logger.isInfoEnabled()) {
+                logger.info("encode string error: {}", str, e);
+            }
             return null;
         }
     }
@@ -338,15 +353,20 @@ public class SentinelApiClient {
      */
     private String getBody(HttpResponse response) throws Exception {
         Charset charset = null;
+
+        // 响应可能不携带 Content-Type 头，先判空再取值，不依赖捕获 NPE 回退
+        Header contentTypeHeader = response.getFirstHeader(HTTP_HEADER_CONTENT_TYPE);
         try {
-            String contentTypeStr = response.getFirstHeader(HTTP_HEADER_CONTENT_TYPE).getValue();
+            String contentTypeStr = contentTypeHeader == null ? null : contentTypeHeader.getValue();
             if (StringUtil.isNotEmpty(contentTypeStr)) {
                 ContentType contentType = ContentType.parse(contentTypeStr);
                 charset = contentType.getCharset();
             }
         } catch (Exception ignore) {
             // Content-Type 解析失败时回退默认字符集，debug 日志仅用于排查
-            logger.debug("Parse Content-Type charset failed, fallback to {}", DEFAULT_CHARSET, ignore);
+            if (logger.isDebugEnabled()) {
+                logger.debug("Parse Content-Type charset failed, fallback to {}", DEFAULT_CHARSET, ignore);
+            }
         }
         return EntityUtils.toString(response.getEntity(), charset != null ? charset : DEFAULT_CHARSET);
     }
@@ -478,10 +498,11 @@ public class SentinelApiClient {
     }
 
     /**
-     * 关闭底层异步 HTTP 客户端。
+     * 关闭底层异步 HTTP 客户端，容器销毁 Bean 时自动调用。
      *
      * @throws Exception 关闭失败时抛出
      */
+    @PreDestroy
     public void close() throws Exception {
         httpClient.close();
     }
@@ -508,7 +529,11 @@ public class SentinelApiClient {
             params.put(PARAM_TYPE, type);
         }
         return executeCommand(ip, port, api, params, false)
-                .thenApply(json -> JSON.parseArray(json, ruleType));
+                // 响应体为空或字面量 "null" 时 parseArray 返回 null，统一归一为空列表，避免调用方遍历 null 抛 NPE
+                .thenApply(json -> {
+                    List<T> items = JSON.parseArray(json, ruleType);
+                    return items == null ? Collections.<T>emptyList() : items;
+                });
     }
 
     /**
@@ -527,11 +552,6 @@ public class SentinelApiClient {
         try {
             AssertUtil.notEmpty(ip, "Bad machine IP");
             AssertUtil.isTrue(port > 0, "Bad machine port");
-            Map<String, String> params;
-            if (StringUtil.isNotEmpty(type)) {
-                params = new HashMap<>(1);
-                params.put(PARAM_TYPE, type);
-            }
             return fetchItemsAsync(ip, port, api, type, ruleType).get();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -584,7 +604,9 @@ public class SentinelApiClient {
             params.put(PARAM_TYPE, type);
             params.put(PARAM_DATA, data);
             String result = executeCommand(app, ip, port, SET_RULES_PATH, params, true).get();
-            logger.info("setRules result: {}, type={}", result, type);
+            if (logger.isInfoEnabled()) {
+                logger.info("setRules result: {}, type={}", result, type);
+            }
             return true;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -623,10 +645,11 @@ public class SentinelApiClient {
             params.put(PARAM_DATA, data);
             return executeCommand(app, ip, port, SET_RULES_PATH, params, true)
                     .thenCompose(r -> {
-                        if (CLIENT_RESPONSE_SUCCESS.equalsIgnoreCase(r.trim())) {
+                        // 请求被取消时结果为 null，视为推送失败
+                        if (r != null && CLIENT_RESPONSE_SUCCESS.equalsIgnoreCase(r.trim())) {
                             return CompletableFuture.completedFuture(null);
                         }
-                        return AsyncUtils.newFailedFuture(new CommandFailedException(r));
+                        return AsyncUtils.newFailedFuture(new CommandFailedException(String.valueOf(r)));
                     });
         } catch (Exception e) {
             logger.error("setRulesAsync API failed, type={}", type, e);
@@ -1011,7 +1034,8 @@ public class SentinelApiClient {
      */
     public CompletableFuture<Void> modifyClusterServerTransportConfig(String app, String ip, int port,
             ServerTransportConfig config) {
-        if (StringUtil.isBlank(ip) || port <= 0) {
+        if (StringUtil.isBlank(ip) || port <= 0 || config == null || config.getPort() == null
+                || config.getIdleSeconds() == null) {
             return AsyncUtils.newFailedFuture(new IllegalArgumentException("Invalid parameter"));
         }
         try {
@@ -1139,7 +1163,9 @@ public class SentinelApiClient {
             Map<String, String> params = new HashMap<>(2);
             params.put(PARAM_DATA, data);
             String result = executeCommand(app, ip, port, MODIFY_GATEWAY_API_PATH, params, true).get();
-            logger.info("Modify gateway apis: {}", result);
+            if (logger.isInfoEnabled()) {
+                logger.info("Modify gateway apis: {}", result);
+            }
             return true;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -1167,7 +1193,11 @@ public class SentinelApiClient {
         try {
             return executeCommand(ip, port, FETCH_GATEWAY_FLOW_RULE_PATH, false)
                     .thenApply(r -> {
+                        // 响应体为空或字面量 "null" 时 parseArray 返回 null，统一归一为空列表
                         List<GatewayFlowRule> gatewayFlowRules = JSON.parseArray(r, GatewayFlowRule.class);
+                        if (gatewayFlowRules == null) {
+                            return Collections.<GatewayFlowRuleEntity>emptyList();
+                        }
                         List<GatewayFlowRuleEntity> entities = gatewayFlowRules.stream()
                                 .map(rule -> GatewayFlowRuleEntity.fromGatewayFlowRule(app, ip, port, rule))
                                 .collect(Collectors.toList());
@@ -1202,7 +1232,9 @@ public class SentinelApiClient {
             Map<String, String> params = new HashMap<>(2);
             params.put(PARAM_DATA, data);
             String result = executeCommand(app, ip, port, MODIFY_GATEWAY_FLOW_RULE_PATH, params, true).get();
-            logger.info("Modify gateway flow rules: {}", result);
+            if (logger.isInfoEnabled()) {
+                logger.info("Modify gateway flow rules: {}", result);
+            }
             return true;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

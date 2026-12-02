@@ -78,10 +78,13 @@ public class ClusterConfigService {
     }
 
     /**
-     * 判断客户端请求是否不合法：客户端配置为 null、serverHost 为空，
+     * 判断客户端请求是否不合法：请求为 null、端口缺失、客户端配置为 null、serverHost 为空，
      * 或 serverPort/requestTimeout 缺失及非正数
      */
     private boolean notClientRequestValid(ClusterClientModifyRequest request) {
+        if (request == null || request.getPort() == null) {
+            return true;
+        }
         ClusterClientConfig config = request.getClientConfig();
         if (config == null) {
             return true;
@@ -99,6 +102,10 @@ public class ClusterConfigService {
      * null 时抛出 {@link IllegalArgumentException}
      */
     public CompletableFuture<Void> modifyClusterServerConfig(ClusterServerModifyRequest request) {
+        // 请求或端口缺失时后续取值/拆箱会抛 NPE，统一按非法参数处理
+        if (request == null || request.getPort() == null) {
+            throw new IllegalArgumentException("Invalid request");
+        }
         ServerTransportConfig transportConfig = request.getTransportConfig();
         ServerFlowConfig flowConfig = request.getFlowConfig();
         Set<String> namespaceSet = request.getNamespaceSet();
@@ -162,6 +169,9 @@ public class ClusterConfigService {
         if (StringUtil.isBlank(app)) {
             return AsyncUtils.newFailedFuture(new IllegalArgumentException("app cannot be empty"));
         }
+        if (StringUtil.isBlank(machineId)) {
+            return AsyncUtils.newFailedFuture(new IllegalArgumentException("machineId cannot be empty"));
+        }
         AppInfo appInfo = appManagement.getDetailApp(app);
         if (appInfo == null) {
             return AsyncUtils.newFailedFuture(new IllegalArgumentException("app does not have machines"));
@@ -182,7 +192,8 @@ public class ClusterConfigService {
         return getClusterUniversalState(app)
                 .thenApply(ClusterEntityUtils::wrapToClusterGroup)
                 .thenCompose(e -> e.stream()
-                        .filter(e1 -> e1.getMachineId().equals(machineId))
+                        // 以入参 machineId 为调用方，避免分组条目 machineId 为 null 时 NPE
+                        .filter(e1 -> machineId.equals(e1.getMachineId()))
                         .findAny()
                         .map(CompletableFuture::completedFuture)
                         .orElse(AsyncUtils.newFailedFuture(
@@ -198,6 +209,10 @@ public class ClusterConfigService {
         return sentinelApiClient.fetchClusterMode(ip, port)
                 .thenApply(e -> new ClusterUniversalStateVO().setStateInfo(e))
                 .thenCompose(vo -> {
+                    // 机器未返回模式信息（如客户端版本不支持）时无客户端/服务端信息可补充，直接返回
+                    if (vo.getStateInfo() == null) {
+                        return CompletableFuture.completedFuture(vo);
+                    }
                     if (Boolean.TRUE.equals(vo.getStateInfo().getClientAvailable())) {
                         return sentinelApiClient.fetchClusterClientInfoAndConfig(ip, port)
                                 .thenApply(cc -> vo.setClient(new ClusterClientStateVO().setClientConfig(cc)));

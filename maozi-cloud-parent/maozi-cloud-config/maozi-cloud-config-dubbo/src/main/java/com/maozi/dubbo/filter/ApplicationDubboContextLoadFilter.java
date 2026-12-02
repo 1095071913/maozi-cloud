@@ -38,7 +38,8 @@ public class ApplicationDubboContextLoadFilter implements Filter {
 
     /**
      * 拦截 Dubbo 服务端调用，从 RPC 附件中提取链路上下文设置到当前线程，
-     * 调用结束后清理线程上下文，防止线程池复用时数据泄漏
+     * 上下文初始化与实际调用均处于 try-finally 保护范围内，调用结束或初始化中途失败时
+     * 都会清理线程上下文，防止线程池复用时数据泄漏
      *
      * @param invoker    Dubbo 调用器，封装了被调用的服务信息
      * @param invocation 调用信息，包含方法名、参数类型、参数值等
@@ -51,24 +52,26 @@ public class ApplicationDubboContextLoadFilter implements Filter {
         // 获取服务端的 RPC 附件对象，用于读取消费者传递的附件信息
         RpcContextAttachment serverAttachment = RpcContext.getServerAttachment();
 
-        // 从 RPC 附件中提取版本号，设置到当前线程的版本上下文中
-        VersionContext.CONTEXT.set(serverAttachment.getAttachment(VersionContext.KEY));
-
-        // 从 RPC 附件中提取测试流量标记，设置到当前线程的测试流量上下文中
-        TestFlowContext.CONTEXT.set(serverAttachment.getAttachment(TestFlowContext.KEY));
-
-        // 从 RPC 附件中提取当前登录用户信息 JSON，
-        // 反序列化后设置到当前线程的用户上下文中
-        CurrentUserInfoContext.CONTEXT.set(serverAttachment.getAttachment(CurrentUserInfoContext.KEY));
-
-        // 从 RPC 附件中提取链路追踪 ID，设置到当前线程的链路追踪上下文中
-        // （非空时同步写入 MDC）
-        TraceIdContext.CONTEXT.set(serverAttachment.getAttachment(TraceIdContext.KEY));
-
-        // 执行实际调用，在 finally 中清理上下文，
-        // 确保即使发生异常也不会造成线程数据泄漏
         try {
+
+            // 从 RPC 附件中提取版本号，设置到当前线程的版本上下文中
+            VersionContext.CONTEXT.set(serverAttachment.getAttachment(VersionContext.KEY));
+
+            // 从 RPC 附件中提取测试流量标记，设置到当前线程的测试流量上下文中
+            TestFlowContext.CONTEXT.set(serverAttachment.getAttachment(TestFlowContext.KEY));
+
+            // 从 RPC 附件中提取当前登录用户信息 JSON，
+            // 反序列化后设置到当前线程的用户上下文中
+            CurrentUserInfoContext.CONTEXT.set(serverAttachment.getAttachment(CurrentUserInfoContext.KEY));
+
+            // 从 RPC 附件中提取链路追踪 ID，设置到当前线程的链路追踪上下文中
+            // （非空时同步写入 MDC）
+            TraceIdContext.CONTEXT.set(serverAttachment.getAttachment(TraceIdContext.KEY));
+
+            // 执行实际调用，在 finally 中清理上下文，
+            // 确保即使发生异常也不会造成线程数据泄漏
             return invoker.invoke(invocation);
+
         } finally {
             AbstractRequestContextHolder.clearContext();
         }

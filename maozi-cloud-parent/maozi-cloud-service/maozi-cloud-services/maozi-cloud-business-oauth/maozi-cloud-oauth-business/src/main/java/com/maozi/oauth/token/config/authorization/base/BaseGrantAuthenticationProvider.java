@@ -3,13 +3,14 @@ package com.maozi.oauth.token.config.authorization.base;
 import com.baomidou.mybatisplus.core.toolkit.ReflectionKit;
 import com.maozi.common.CollectionUtil;
 import com.maozi.oauth.token.config.domain.SecurityUserDetails;
-import com.maozi.oauth.token.constants.Oauth2TokenUserClaimConstants;
+import com.maozi.oauth.token.constant.Oauth2TokenUserClaimConstants;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.core.CredentialsContainer;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.ClaimAccessor;
@@ -203,7 +204,16 @@ public abstract class BaseGrantAuthenticationProvider<T extends BaseGrantAuthent
         try {
             UsernamePasswordAuthenticationToken usernamePasswordAuthenticationToken =
                     subAuthenticate(authenticationToken);
-            return daoAuthenticationProvider.authenticate(usernamePasswordAuthenticationToken);
+            Authentication userAuthentication =
+                    daoAuthenticationProvider.authenticate(usernamePasswordAuthenticationToken);
+
+            // 密码校验已完成，清除令牌中的明文凭证：
+            // 该令牌会作为 Principal 属性随授权记录序列化落盘，不清除会导致明文密码被持久化
+            if (userAuthentication instanceof CredentialsContainer credentialsContainer) {
+                credentialsContainer.eraseCredentials();
+            }
+
+            return userAuthentication;
         } catch (AuthenticationException e) {
             throw new OAuth2AuthenticationException(new OAuth2Error(OAuth2ErrorCodes.INVALID_REQUEST,
                     e.getMessage(), ERROR_URI), e);
@@ -442,9 +452,12 @@ public abstract class BaseGrantAuthenticationProvider<T extends BaseGrantAuthent
             Authentication authentication) {
         OAuth2ClientAuthenticationToken clientPrincipal = null;
         Object principal = authentication.getPrincipal();
-        if (OAuth2ClientAuthenticationToken.class.isAssignableFrom(principal.getClass())) {
-            clientPrincipal = (OAuth2ClientAuthenticationToken) principal;
+
+        // 主体可能为 null 或不是客户端认证令牌（如仅携带用户凭证的认证对象），使用类型匹配判断，避免直接取 class 抛 NPE
+        if (principal instanceof OAuth2ClientAuthenticationToken authenticationToken) {
+            clientPrincipal = authenticationToken;
         }
+
         if (clientPrincipal != null && clientPrincipal.isAuthenticated()) {
             return clientPrincipal;
         }

@@ -15,6 +15,11 @@
 	<!-- Feign 远程调用配置模块构件名称 -->
 	<artifactId>maozi-cloud-config-feign</artifactId>
 
+	<properties>
+		<!-- JAX-RS API 版本 -->
+		<jaxrs-api.version>2.1</jaxrs-api.version>
+	</properties>
+
 
 	<dependencies>
 
@@ -36,7 +41,7 @@
 		<dependency>
 			<groupId>javax.ws.rs</groupId>
 			<artifactId>javax.ws.rs-api</artifactId>
-			<version>2.1</version>
+			<version>${jaxrs-api.version}</version>
 		</dependency>
 
 		<!-- 项目通用工具类库 -->

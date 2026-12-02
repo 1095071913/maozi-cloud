@@ -11,7 +11,7 @@ import com.maozi.service.api.impl.result.BaseDbDtoServiceResultImpl;
 /**
  * OAuth2客户端RPC服务实现类
  * <p>
- * 除 aiSaveResult 在本类实现外，其余方法沿用 BaseDbServiceResultImpl 的通用实现，
+ * 除 aiSaveResult 在本类实现外，其余方法沿用 BaseDbDtoServiceResultImpl 的通用实现，
  * 内部委托注入的 ClientServiceImpl 完成业务处理。
  * </p>
  *
@@ -30,8 +30,9 @@ public class RpcClientServiceImpl extends BaseDbDtoServiceResultImpl<ClientServi
      */
     @Override
     public AbstractBaseResult<ClientDTO> aiSaveResult(ClientSaveUpdateParam param) {
-        Long clientId = service.adminSaveUpdate(null, param);
-        return super.getByIdResult(clientId, getColumns(ClientDTO.class));
+        // adminSaveUpdate 返回的是客户端主键ID（非 OAuth 协议中的 client_id）
+        Long clientPrimaryId = service.adminSaveUpdate(null, param);
+        return super.getByIdResult(clientPrimaryId, getColumns(ClientDTO.class));
     }
 
 }

@@ -209,11 +209,15 @@ public class JdbcMetricsRepository implements MetricsRepository<MetricEntity> {
             });
             bucketFlushScheduler.scheduleWithFixedDelay(this::flushDirtyBucketsQuietly,
                     BUCKET_FLUSH_INTERVAL_SECONDS, BUCKET_FLUSH_INTERVAL_SECONDS, TimeUnit.SECONDS);
-            logger.info("Metric aggregation enabled: {} seconds per bucket, buckets are persisted as data arrives "
-                    + "and the tail is flushed every {} seconds", aggregateSeconds, BUCKET_FLUSH_INTERVAL_SECONDS);
+            if (logger.isInfoEnabled()) {
+                logger.info("Metric aggregation enabled: {} seconds per bucket, buckets are persisted as data arrives "
+                        + "and the tail is flushed every {} seconds", aggregateSeconds, BUCKET_FLUSH_INTERVAL_SECONDS);
+            }
         }
         if (retentionDays <= 0) {
-            logger.info("Metric retention cleanup is disabled (sentinel.metric.retention-days={})", retentionDays);
+            if (logger.isInfoEnabled()) {
+                logger.info("Metric retention cleanup is disabled (sentinel.metric.retention-days={})", retentionDays);
+            }
             return;
         }
         cleanerScheduler = new ScheduledThreadPoolExecutor(1, runnable -> {
@@ -502,8 +506,10 @@ public class JdbcMetricsRepository implements MetricsRepository<MetricEntity> {
                 totalDeleted += MAX_BATCH_DELETE_ROWS;
             }
             if (totalDeleted > 0) {
-                logger.info("Cleaned expired metrics older than {} days, at least {} rows deleted",
-                        retentionDays, totalDeleted);
+                if (logger.isInfoEnabled()) {
+                    logger.info("Cleaned expired metrics older than {} days, at least {} rows deleted",
+                            retentionDays, totalDeleted);
+                }
             }
         } catch (Exception e) {
             logger.error("Error when cleaning expired metrics", e);

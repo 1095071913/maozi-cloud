@@ -10,13 +10,7 @@ import io.opentelemetry.javaagent.shaded.io.opentelemetry.context.Context;
 import java.util.Set;
 
 /**
- * HTTP 响应追踪 ID 注入定制器
- * <p>
- * 通过 OpenTelemetry SPI（{@link AutoService}）自动注册，在网关响应中注入
- * {@code X-TraceId} 响应头，便于客户端通过响应头获取链路追踪 ID。
- * 仅对 Netty 的 {@code DefaultHttpResponse} / {@code DefaultFullHttpResponse}
- * 类型生效（即网关转发场景），Service 层的 Undertow 响应不在此处理范围。
- * </p>
+ * HTTP 响应追踪 ID 注入定制器，通过 SPI 自动注册并在网关 Netty 响应中注入 {@code X-TraceId} 响应头
  *
  * @author pengjinlong
  * @date 2026/07/04
@@ -34,10 +28,7 @@ public class AgentHttpResponseCustomizer implements HttpServerResponseCustomizer
     );
 
     /**
-     * 在响应中注入 {@code X-TraceId} 响应头
-     * <p>
-     * 仅当响应类型为网关转发的 Netty 响应时注入，从当前 Span 上下文提取追踪 ID。
-     * </p>
+     * 当响应类型为网关 Netty 响应时，从当前上下文提取追踪 ID 并注入 {@code X-TraceId} 响应头
      *
      * @param context 当前上下文
      * @param response 原始响应对象

@@ -158,6 +158,11 @@ public class ResourceTreeNode extends BaseResourceMetricsVO {
         this.children = children;
     }
 
+    /**
+     * 返回资源树节点的字符串表示
+     *
+     * @return 字符串表示
+     */
     @Override
     public String toString() {
         return "ResourceTreeNode{"

@@ -32,7 +32,12 @@ import org.springframework.web.client.RestTemplate;
 @Configuration
 public class RestTemplateConfig {
 
-    /** 构建接入 Sentinel 流量防护的全局 RestTemplate */
+    /**
+     * 构建接入 Sentinel 流量防护的全局 RestTemplate
+     *
+     * @param restTemplateBuilder Spring Boot RestTemplate 构建器
+     * @return RestTemplate 实例
+     */
     @Bean
     @SentinelRestTemplate(blockHandler = "handleException", blockHandlerClass = RestTemplateConfig.class)
     public RestTemplate restTemplate(org.springframework.boot.web.client.RestTemplateBuilder restTemplateBuilder) {
@@ -41,11 +46,12 @@ public class RestTemplateConfig {
 
     /**
      * Sentinel 阻断（限流/黑名单）时的统一兜底响应
-     * <p>
-     * 授权规则拦截（黑名单）返回 {@link SystemErrorCode#BLACKLIST_ERROR}，
-     * 其余阻断（如限流）返回 {@link SystemErrorCode#CURRENT_LIMITING_ERROR}，
-     * 响应体为 JSON 序列化的统一错误结果。
-     * </p>
+     *
+     * @param request   HTTP 请求
+     * @param body      请求体字节数组
+     * @param execution 请求执行器
+     * @param exception Sentinel 阻断异常
+     * @return 统一错误码的 JSON 响应
      */
     public static ClientHttpResponse handleException(HttpRequest request, byte[] body,
             ClientHttpRequestExecution execution, BlockException exception) {

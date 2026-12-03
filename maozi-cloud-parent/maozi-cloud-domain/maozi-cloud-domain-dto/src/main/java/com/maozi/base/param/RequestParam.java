@@ -10,11 +10,7 @@ import java.io.Serial;
 import java.io.Serializable;
 
 /**
- * 通用请求入参
- * <p>
- * 统一封装请求参数的数据载体，支持泛型以适配不同的业务参数类型。
- * 搭配 {@link Valid} 注解实现嵌套参数校验。
- * </p>
+ * 通用请求入参载体，封装泛型业务数据并支持 {@link Valid} 嵌套校验
  *
  * @param <D> 业务数据类型
  * @author maozi

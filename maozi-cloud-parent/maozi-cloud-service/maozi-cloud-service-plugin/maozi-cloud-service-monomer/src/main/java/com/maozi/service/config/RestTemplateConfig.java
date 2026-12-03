@@ -20,7 +20,12 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class RestTemplateConfig {
 
-    /** 构建全局共用的 RestTemplate */
+    /**
+     * 构建全局共用的 RestTemplate
+     *
+     * @param restTemplateBuilder Spring Boot RestTemplate 构建器
+     * @return RestTemplate 实例
+     */
     @Bean
     public RestTemplate restTemplate(org.springframework.boot.web.client.RestTemplateBuilder restTemplateBuilder) {
         return RestTemplateBuilder.buildRestTemplate(restTemplateBuilder);

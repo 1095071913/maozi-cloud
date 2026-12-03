@@ -31,18 +31,8 @@ import java.util.Objects;
 /**
  * SnailJob 定时任务入口日志切面
  * <p>
- * 拦截 SnailJob 注解执行器的任务入口方法 {@code AbstractJobExecutor#jobExecute(JobContext)}，
- * 该方法为 {@code AnnotationJobExecutor}、{@code AnnotationMapJobExecutor}、
- * {@code AnnotationMapReduceJobExecutor} 等注解执行器共用的入口，
- * 由 {@code JobEndPoint} 通过 Spring 容器获取执行器 Bean 后调用，故经过代理可被拦截，
- * 一次拦截覆盖普通、分片、Map、Reduce、MergeReduce 全部任务类型。
- * 记录任务执行器信息与任务参数。
- * </p>
- * <p>
- * 注意：任务体由 SnailJob 提交至线程池异步执行，本切面记录的是调度入口日志，
- * 不统计任务耗时，任务执行结果与异常由 SnailJob 客户端上报服务端；
- * 派发阶段的异常记录日志后继续上抛。不直接拦截 {@code @JobExecutor} 注解方法的原因：
- * 注解方法由执行器反射调用，且 Map/Reduce 等任务类型使用独立注解，逐注解拦截易遗漏。
+ * 拦截 {@code AbstractJobExecutor#jobExecute(JobContext)}，统一覆盖普通、分片及 MapReduce
+ * 全部任务类型，记录调度入口与入参日志；任务体异步执行，本切面不统计耗时，派发异常原样上抛。
  * </p>
  *
  * @author maozi

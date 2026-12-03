@@ -332,10 +332,10 @@ public abstract class BaseGrantAuthenticationProvider<T extends BaseGrantAuthent
      */
     private OAuth2RefreshToken generateRefreshToken(DefaultOAuth2TokenContext.Builder tokenContextBuilder,
             OAuth2Authorization.Builder authorizationBuilder, OAuth2ClientAuthenticationToken clientPrincipal) {
+        // 仅对支持 REFRESH_TOKEN 且非公共客户端颁发刷新令牌
         if (!(clientPrincipal.getRegisteredClient().getAuthorizationGrantTypes()
                 .contains(AuthorizationGrantType.REFRESH_TOKEN)
-                && // 不向公共客户端颁发refresh token
-                !ClientAuthenticationMethod.NONE.equals(clientPrincipal.getClientAuthenticationMethod()))) {
+                && !ClientAuthenticationMethod.NONE.equals(clientPrincipal.getClientAuthenticationMethod()))) {
             return null;
         }
 

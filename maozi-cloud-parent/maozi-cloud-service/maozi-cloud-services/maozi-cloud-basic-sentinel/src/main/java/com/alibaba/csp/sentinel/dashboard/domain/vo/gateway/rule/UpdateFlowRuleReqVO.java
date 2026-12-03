@@ -37,6 +37,11 @@ public class UpdateFlowRuleReqVO extends BaseFlowRuleReqVO {
         this.id = id;
     }
 
+    /**
+     * 返回更新网关流控规则请求对象的字符串表示
+     *
+     * @return 字符串表示
+     */
     @Override
     public String toString() {
         return "UpdateFlowRuleReqVO{"

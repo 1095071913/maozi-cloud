@@ -19,17 +19,9 @@ import java.util.List;
 /**
  * 请求首段路径裁剪过滤器
  * <p>
- * 聚合服务（maozi-cloud-all-service）内各子模块控制器不携带模块前缀，
- * 外部网关按 {@code /<module>/<path>} 路由进入时，需将 {@code /oauth/user/info}
- * 改写为 {@code /user/info} 才能命中控制器。因 {@code HandlerInterceptor}
- * 在控制器解析后才执行、无法改变匹配路径，故以 Servlet Filter 实现，
- * 通过 {@link HttpServletRequestWrapper} 重写 URI 相关方法完成路径改写；
- * 过滤器 order 先于 Spring Security 过滤器链（{@code DEFAULT_FILTER_ORDER - 1}），
- * 保证安全匹配与 MVC 匹配均使用裁剪后的路径。
- * 框架端点默认不裁剪（见 {@code DEFAULT_EXCLUDED_PREFIXES} 常量），
- * 可经 {@code application.path-strip.excluded-prefixes} 覆盖
- * （{@code /userinfo} 端点不在默认排除列表，依赖时需显式补充）；
- * 设置 {@code application.path-strip.enabled=false} 可完全关闭裁剪。
+ * 用于单体聚合服务将网关路由前缀（如 {@code /oauth/user/info}）裁剪为 {@code /user/info}
+ * 以匹配子模块控制器。执行顺序早于 Spring Security 过滤链，支持通过
+ * {@code application.path-strip.enabled} 和 {@code excluded-prefixes} 控制开关与排除前缀。
  * </p>
  *
  * @author maozi

@@ -35,7 +35,12 @@ import java.util.List;
 public class ApplicationUserContextFilter implements HandlerInterceptor {
 
     /**
-     * 请求处理前从 Security 上下文提取认证用户信息并存入线程上下文，始终返回 true
+     * 请求处理前从 Security 上下文提取认证用户信息并存入线程上下文
+     *
+     * @param request  HTTP 请求
+     * @param response HTTP 响应
+     * @param handler  目标处理器
+     * @return 始终返回 true，放行请求
      */
     @Override
     public boolean preHandle(@Nonnull HttpServletRequest request, @Nonnull HttpServletResponse response,

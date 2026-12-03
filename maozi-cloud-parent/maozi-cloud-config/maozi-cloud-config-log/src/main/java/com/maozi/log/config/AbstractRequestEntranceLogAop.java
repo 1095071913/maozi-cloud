@@ -46,24 +46,9 @@ import java.util.Map;
 /**
  * 请求入口日志切面抽象基类
  * <p>
- * 拦截接口入口和基础服务实现类的请求，记录请求日志、响应日志和异常日志。
- * 在非生产环境下记录请求参数；异常发生时根据错误类型自动分类记录
- * （业务错误 warn 级别、系统错误 error 级别）。
- * </p>
- * <p>
- * 需原样上抛的异常（如 Spring Security 的权限拒绝异常）由各组件模块启动时注册到
- * {@link PassThroughExceptionContainer}，本类捕获异常后判断其类型是否在容器中，
- * 在则原样上抛交由对应框架处理，不封装为错误结果；本模块不依赖具体的异常来源框架。
- * </p>
- * <p>
- * 子类职责：
- * <ul>
- *   <li>提供具体的切点表达式
- *   （通过 {@code @Around} 绑定到 {@link #doAround(ProceedingJoinPoint)}）</li>
- *   <li>实现 {@link #getType()} 返回当前切面对应的日志类型（如 WEB、RPC）</li>
- *   <li>实现 {@link #getLocalHost()} 返回请求来源地址
- *   （REST 场景返回客户端真实 IP，RPC 场景返回当前 Dubbo 服务地址）</li>
- * </ul>
+ * 统一拦截接口入口请求，记录请求/响应与分级异常日志（非生产环境记录入参）；
+ * 命中 {@link PassThroughExceptionContainer} 的异常原样上抛。
+ * 子类需提供切点绑定、{@link #getType()} 日志类型及 {@link #getLocalHost()} 来源地址。
  * </p>
  *
  * @author maozi

@@ -15,25 +15,10 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * 灰度路由器
+ * Dubbo 灰度路由器
  * <p>
- * 基于 Dubbo 的 {@link AbstractRouter} 实现灰度发布路由策略。
- * 根据当前请求携带的版本号（从 {@link VersionContext} 获取），
- * 将流量路由到匹配版本的服务实例（灰度节点），
- * 若无匹配的灰度节点则回退到主版本节点。
- * </p>
- * <p>
- * 路由逻辑说明：
- * <ul>
- *   <li>灰度节点：服务实例的 {@code application.version} 参数与当前请求版本号完全匹配</li>
- *   <li>主版本节点：服务实例的 {@code application.version} 参数等于默认版本
- *   （{@link VersionContext#APPLICATION_DEFAULT_VERSION}）</li>
- *   <li>优先路由到灰度节点，若不存在灰度节点则回退到主版本节点，保证服务可用性</li>
- * </ul>
- * </p>
- * <p>
- * 该路由器由 {@link RouterFactory} 通过 Dubbo SPI 机制创建，
- * 在消费者端自动激活，对所有出站 RPC 调用生效。
+ * 根据 {@link VersionContext} 中的请求版本号，优先路由至 {@code application.version}
+ * 匹配的灰度实例，无匹配节点时回退至默认主版本实例。由 {@link RouterFactory} 通过 SPI 创建。
  * </p>
  *
  * @author maozi

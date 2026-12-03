@@ -16,20 +16,9 @@ import org.apache.dubbo.rpc.RpcException;
 /**
  * Dubbo 消费端链路上下文传递过滤器
  * <p>
- * 在 Dubbo 服务消费者端发起 RPC 调用时，将当前线程中的版本号、测试流量标记、
- * 当前登录用户信息（{@link com.maozi.common.dto.CurrentUserInfoDTO}）和链路追踪 ID
- * 写入 RPC 附件（Attachment）中，传递到服务提供者端，实现跨服务的链路上下文传播。
- * </p>
- * <p>
- * 与 {@link ApplicationDubboContextLoadFilter} 配合使用：
- * <ul>
- *   <li>本过滤器在消费者端负责"写"：将上下文信息写入 RPC 附件</li>
- *   <li>{@link ApplicationDubboContextLoadFilter} 在提供者端负责"读"：
- *   从 RPC 附件中提取上下文信息</li>
- * </ul>
- * </p>
- * <p>
- * 该过滤器通过 Dubbo SPI 机制加载，需在 resources/META-INF/dubbo 目录下配置。
+ * 发起 RPC 调用时将当前线程的版本号、测试流量标记、用户信息及链路追踪 ID 写入 RPC 附件，
+ * 与提供者端 {@link ApplicationDubboContextLoadFilter} 配合实现跨服务上下文传播。
+ * 通过 Dubbo SPI 加载。
  * </p>
  *
  * @author maozi

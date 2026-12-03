@@ -15,33 +15,14 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * 自定义链路追踪采样器
- * <p>
- * 基于规则过滤噪声 Span，减少无用链路数据上报。过滤策略包括：
- * <ul>
- *   <li>启动阶段（main 线程）的 Span 丢弃，避免应用启动过程产生噪声</li>
- *   <li>Nacos 心跳等指定 Span 名称直接丢弃</li>
- *   <li>通过 {@link FilterTypeEnum} 按 Span 属性过滤 HTTP（actuator/api-docs）、
- *       Redis（PING/AUTH 等）、MySQL（连接探活 SQL）等噪声请求</li>
- * </ul>
- * 未命中过滤规则的 Span 正常采样上报；
- * 过滤过程发生异常时为保证不丢数据，默认放行采样。
- * </p>
+ * 自定义链路追踪采样器，按线程、Span 名称及属性规则过滤噪声 Span，未命中或异常时默认放行采样
  *
  * @author pengjinlong
  * @date 2026/07/04
  */
 public class FilterSampler implements Sampler {
 
-    /**
-     * JUL 日志器
-     * <p>
-     * 【规约豁免说明】阿里巴巴 Java 开发手册要求使用 SLF4J 门面而非日志系统 API，
-     * 但本类运行于 javaagent 独立类加载环境：引入 SLF4J 会与宿主应用的日志框架
-     * 发生类冲突，OpenTelemetry 官方 javaagent 内部同样使用 JUL，
-     * 故此处属于合理豁免，禁止改为 SLF4J。
-     * </p>
-     */
+    /** JUL 日志器（javaagent 独立类加载环境使用 JUL 避免与宿主 SLF4J 冲突） */
     private static final Logger LOGGER = Logger.getLogger(FilterSampler.class.getName());
 
     /** 主线程名称：启动阶段的 Span 直接丢弃，避免应用启动过程产生噪声 */
@@ -107,12 +88,9 @@ public class FilterSampler implements Sampler {
             // 未命中任何过滤规则，放行采样
             return SamplingResult.create(SamplingDecision.RECORD_AND_SAMPLE);
 
-        // 边界兜底：javaagent 采样热路径不允许异常逃逸到 OTel SDK 中断采样链路，
-        // 捕获后完整记录异常（含堆栈）并放行采样，非以异常做流程控制
         } catch (Exception e) {
 
-            // 使用 Supplier 延迟构造日志消息，避免无谓的字符串拼接开销
-            // （JUL 惰性重载签名：Level, Throwable, Supplier）
+            // 过滤异常时记录日志并放行采样，使用 Supplier 延迟拼接消息
             LOGGER.log(Level.WARNING, e, () -> "Span filter error, fallback to sample. spanName=" + name);
 
             return SamplingResult.create(SamplingDecision.RECORD_AND_SAMPLE);

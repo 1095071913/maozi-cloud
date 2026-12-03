@@ -12,12 +12,7 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * MySQL Span 过滤器
- * <p>
- * 当 Span 属性 {@code db.system} 为 {@code mysql} 时，根据 {@code db.statement}
- * 匹配需要排除的 SQL 语句（如连接探活、版本查询、锁检测、information_schema 查询等），
- * 命中则丢弃对应 Span，避免连接池和框架内部维护 SQL 产生噪声链路数据。
- * </p>
+ * MySQL Span 过滤器，按 {@code db.statement} 丢弃连接探活、锁检测及元数据查询等噪声 SQL
  *
  * @author pengjinlong
  * @date 2026/07/04
@@ -52,14 +47,10 @@ public class MysqlFilterHandle extends BaseFilterHandle {
     );
 
     /**
-     * 根据 Span 属性判断 MySQL Span 是否需要过滤
-     * <p>
-     * 先校验 {@code db.system} 是否为 mysql，再比对 {@code db.statement}
-     * 是否命中排除语句列表。
-     * </p>
+     * 校验 {@code db.system} 为 mysql 后，比对 {@code db.statement} 是否命中排除语句
      *
      * @param attributes Span 携带的属性集合
-     * @return {@code true} 表示命中排除语句应丢弃；{@code false} 表示保留
+     * @return {@code true} 命中排除语句应丢弃；{@code false} 保留
      */
     @Override
     public Boolean filter(Attributes attributes) {

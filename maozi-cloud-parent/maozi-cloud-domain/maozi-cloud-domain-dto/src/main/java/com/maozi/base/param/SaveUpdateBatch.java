@@ -9,11 +9,7 @@ import java.io.Serial;
 import java.io.Serializable;
 
 /**
- * 批量新增/更新参数基类
- * <p>
- * 批量操作时的公共参数对象，仅包含主键标识字段。
- * 子类可扩展具体的业务字段。
- * </p>
+ * 批量新增/更新参数基类，定义公共主键标识字段
  *
  * @author maozi
  * @date 2026/11/08

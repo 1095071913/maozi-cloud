@@ -12,12 +12,7 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * Redis Span 过滤器
- * <p>
- * 当 Span 属性 {@code db.system} 为 {@code redis} 时，根据 {@code db.statement}
- * 匹配需要排除的 Redis 指令（如 {@code PING}、{@code AUTH}、{@code INFO server} 等），
- * 命中则丢弃对应 Span，避免连接保活和认证指令产生噪声链路数据。
- * </p>
+ * Redis Span 过滤器，按 {@code db.statement} 丢弃保活与认证等噪声指令
  *
  * @author pengjinlong
  * @date 2026/07/04
@@ -38,14 +33,10 @@ public class RedisFilterHandle extends BaseFilterHandle {
     );
 
     /**
-     * 根据 Span 属性判断 Redis Span 是否需要过滤
-     * <p>
-     * 先校验 {@code db.system} 是否为 redis，再比对 {@code db.statement}
-     * 是否命中排除指令列表。
-     * </p>
+     * 校验 {@code db.system} 为 redis 后，比对 {@code db.statement} 是否命中排除指令
      *
      * @param attributes Span 携带的属性集合
-     * @return {@code true} 表示命中排除指令应丢弃；{@code false} 表示保留
+     * @return {@code true} 命中排除指令应丢弃；{@code false} 保留
      */
     @Override
     public Boolean filter(Attributes attributes) {

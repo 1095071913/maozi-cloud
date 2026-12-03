@@ -13,12 +13,7 @@ import java.util.Objects;
 import java.util.regex.Pattern;
 
 /**
- * HTTP Span 过滤器
- * <p>
- * 根据 Span 属性中的 {@code url.path} / {@code url.full} 匹配需要排除的 HTTP 路径
- * （如 {@code /actuator}、{@code /v3/api-docs/**}），命中则丢弃对应 Span，
- * 避免监控探活和文档接口产生噪声链路数据。
- * </p>
+ * HTTP Span 过滤器，按 {@code url.path} 或 {@code url.full} 丢弃监控探活与文档接口等噪声请求
  *
  * @author pengjinlong
  * @date 2026/07/04
@@ -75,14 +70,10 @@ public class HttpFilterHandle extends BaseFilterHandle {
     }
 
     /**
-     * 根据 Span 属性中的请求路径判断是否过滤该 Span
-     * <p>
-     * 优先取 {@code url.path}，为空时回退到 {@code url.full}；
-     * 完整 URL 会先剥离协议与域名部分并去除查询参数，再进行路径匹配。
-     * </p>
+     * 根据 Span 属性中的请求路径判断是否过滤该 Span（优先取 {@code url.path}，缺失时回退 {@code url.full}）
      *
      * @param attributes Span 携带的属性集合
-     * @return {@code true} 表示路径命中排除规则应丢弃；{@code false} 表示保留
+     * @return {@code true} 命中排除规则应丢弃；{@code false} 保留
      */
     @Override
     public Boolean filter(Attributes attributes) {
@@ -128,11 +119,7 @@ public class HttpFilterHandle extends BaseFilterHandle {
     }
 
     /**
-     * 检查请求路径是否匹配需要排除的路径模式。
-     * <p>
-     * 使用预编译正则（排除规则中的 {@code **} 通配符已转为 {@code .*}）
-     * 与请求路径整串匹配。
-     * </p>
+     * 检查请求路径是否匹配需要排除的路径模式
      *
      * @param path HTTP 请求路径
      * @return {@code true} 命中排除规则；{@code false} 未命中

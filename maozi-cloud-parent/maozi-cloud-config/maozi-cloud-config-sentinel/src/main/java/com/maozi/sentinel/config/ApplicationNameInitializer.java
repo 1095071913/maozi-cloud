@@ -10,21 +10,9 @@ import org.springframework.core.env.ConfigurableEnvironment;
 /**
  * Sentinel 应用名称初始化器
  * <p>
- * Spring Cloud Alibaba 的 {@code SentinelApplicationContextInitializer} 启动时读取
- * {@code spring.application.name} 写入 Sentinel 应用名称系统属性
- * {@code csp.sentinel.app.name}（仅在该属性为空时写入），该名称用于
- * Sentinel 控制台注册、心跳上报与监控数据归属。当 {@code spring.application.name}
- * 不能调整但 Sentinel 需以其他名称注册时，本初始化器提供覆盖能力：
- * 配置 {@code spring.cloud.sentinel.name} 后，以该值优先写入
- * {@code csp.sentinel.app.name}，使 Spring Cloud Alibaba 的回退写入被跳过；
- * 未配置时行为不变，仍回退 {@code spring.application.name}。
- * </p>
- * <p>
- * 本初始化器通过 spring.factories 注册并返回最高优先级，保证先于
- * Spring Cloud Alibaba 的同名扩展点执行：一是先占位使其跳过回退写入，
- * 二是先于 {@code spring.cloud.sentinel.eager=true} 触发的 Sentinel 提前初始化生效
- * （Sentinel 应用名称在核心配置类 {@link SentinelConfig} 类加载时一次性解析，
- * 之后不再读取该系统属性）。
+ * 以最高优先级运行，在配置了 {@code spring.cloud.sentinel.name} 时提前写入系统属性
+ * {@code csp.sentinel.app.name}，覆盖默认的 {@code spring.application.name}，
+ * 确保早于 Sentinel 客户端初始化生效。
  * </p>
  *
  * @author maozi

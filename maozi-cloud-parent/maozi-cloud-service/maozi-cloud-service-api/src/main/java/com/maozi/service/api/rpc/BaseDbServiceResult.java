@@ -11,12 +11,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 基础服务结果接口
+ * 基础数据库服务结果接口
  * <p>
- * 定义通用的 CRUD 服务方法签名，由 {@code BaseDbServiceResultImpl}
- * 基于 {@code BaseServiceImpl} 统一实现，
- * 业务服务继承后即具备这些能力，
- * 涵盖查询、计数、新增/修改、删除、可用性校验和下拉列表等标准操作。
+ * 定义通用 CRUD、状态更新、可用性校验及下拉列表等标准服务签名，由 {@code BaseDbServiceResultImpl} 统一实现。
  * </p>
  *
  * @param <D> 数据传输对象类型

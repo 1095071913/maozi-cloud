@@ -24,22 +24,8 @@ import java.util.List;
 /**
  * Spring Boot Admin 客户端注册地址修正配置
  * <p>
- * Admin 客户端默认通过 {@code InetAddress.getLocalHost()} 解析注册主机，
- * 宿主机上该结果来自 /etc/hosts 的 hostname 映射（通常为 127.0.0.1），
- * 导致注册到 Admin Server 的地址不可访问；Docker 容器内容器 hostname
- * 解析为容器 IP，因此不受影响。
- * </p>
- * <p>
- * 本配置以自定义 {@link ApplicationFactory} 覆盖自动装配的默认实现
- * （自动装配处标注 @ConditionalOnMissingBean，用户 Bean 优先生效），
- * 仅修正主机解析：注册 IP 固定取 Spring Cloud 解析的
- * {@code spring.cloud.client.ip-address}（选取时自动跳过回环地址，
- * 宿主机环境为内网 IP，容器环境为容器 IP）。
- * </p>
- * <p>
- * 注册端口仍由 WebServerInitializedEvent 事件在服务启动后动态获取实际端口，
- * 因此 {@code server.port=0} 随机端口场景同样适用；
- * 注意不可配置 service-base-url，配置后将使用静态地址导致随机端口失效。
+ * 覆盖默认的 {@link ApplicationFactory}，将注册主机改为 {@code spring.cloud.client.ip-address}
+ * （避免宿主机上解析为 127.0.0.1），同时保留动态端口获取能力以兼容 {@code server.port=0}。
  * </p>
  *
  * @author maozi

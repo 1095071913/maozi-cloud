@@ -16,9 +16,7 @@ import java.util.Objects;
 /**
  * OAuth 令牌服务降级工厂
  * <p>
- * 当 OAuth 认证服务不可用时，提供降级响应，将服务端的错误信息原样返回。
- * 令牌内省主链路已切换为 Dubbo RPC（{@link com.maozi.oauth.token.api.rpc.RpcOauthTokenService}），
- * 本工厂仅配合保留的 Feign 兼容入口使用，Feign 链路移除时可一并删除。
+ * OAuth 服务不可用时配合 Feign 兼容入口返回降级错误响应；主链路已切换至 {@link com.maozi.oauth.token.api.rpc.RpcOauthTokenService}。
  * </p>
  *
  * @author maozi
@@ -52,7 +50,12 @@ public class RestOauthTokenServiceFallBackFactory implements FallbackFactory<Res
         final ErrorResult finalResult = result;
         return new RestOauthTokenService() {
 
-            /** 降级处理：直接返回解析出的服务端错误结果 */
+            /**
+             * 降级处理，直接返回解析出的错误结果
+             *
+             * @param token 待内省的令牌字符串
+             * @return 降级错误结果
+             */
             @Override
             public AbstractBaseResult<Map<String, Object>> introspectResult(String token) {
                 return finalResult;

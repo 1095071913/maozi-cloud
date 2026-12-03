@@ -183,10 +183,7 @@ public class GatewayExceptionHandler implements ErrorWebExceptionHandler {
 
         ServerHttpRequest request = exchange.getRequest();
 
-        // 客户端在响应发送过程中断开连接（AbortedException，含 Connection closed/reset、
-        // ClosedChannelException 包装）属于正常业务现象，
-        // 连接已关闭无法写回错误响应，不记录错误日志直接透传
-        // （透传后由 ReactorHooksConfiguration 的 onErrorDropped 钩子静默处理）
+        // 客户端中途断连时连接已关闭，不记录错误日志直接透传（由 Reactor 钩子静默处理）
         if (e instanceof AbortedException) {
             return Mono.error(e);
         }

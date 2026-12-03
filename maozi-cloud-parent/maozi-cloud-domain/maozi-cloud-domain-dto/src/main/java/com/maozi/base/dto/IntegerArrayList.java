@@ -7,11 +7,7 @@ import java.io.Serial;
 import java.util.ArrayList;
 
 /**
- * 整型列表类型
- * <p>
- * 继承 {@link ArrayList}{@code <Integer>}，供 JSON 反序列化时正确推断元素类型，
- * 解决泛型擦除导致的类型丢失问题。
- * </p>
+ * 整型列表类型，继承 {@link ArrayList}{@code <Integer>} 以在 JSON 反序列化时保留元素泛型类型
  *
  * @author pengjinlong
  * @date 2026/5/11

@@ -6,12 +6,7 @@ import io.opentelemetry.sdk.autoconfigure.spi.traces.ConfigurableSamplerProvider
 import io.opentelemetry.sdk.trace.samplers.Sampler;
 
 /**
- * 自定义采样器 SPI 提供者
- * <p>
- * 通过 {@link AutoService} 自动注册到 OpenTelemetry 自动配置体系，
- * 将 {@link FilterSampler} 作为名为 {@value #PROVIDER_NAME} 的可配置采样器暴露，
- * 供 {@code otel.traces.sampler} 配置项按名称选用。
- * </p>
+ * 自定义采样器 SPI 提供者，将 {@link FilterSampler} 注册为可配置的 OpenTelemetry 采样器
  *
  * @author pengjinlong
  * @date 2026/07/04

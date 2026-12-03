@@ -126,11 +126,7 @@ public class SecuritySecureConfig {
         }
         successHandler.setDefaultTargetUrl(defaultTargetUrl);
 
-        // Spring Security 6.1+ 默认使用 XorCsrfTokenRequestAttributeHandler（BREACH 保护），
-        // 会将表单里的 _csrf 做 XOR 编码；而 SBA 的 Vue 前端是从 XSRF-TOKEN cookie 读明文 token
-        // 放到请求 header，
-        // 明文 token 会被 Xor 处理器判为不匹配 → 403。
-        // 这里改用 CsrfTokenRequestAttributeHandler 做明文匹配，适配 SPA 的 cookie-header 模式。
+        // 使用明文 CSRF 处理器，适配 SBA 前端从 XSRF-TOKEN cookie 读取明文 token 的模式
         CsrfTokenRequestAttributeHandler csrfRequestHandler = new CsrfTokenRequestAttributeHandler();
         csrfRequestHandler.setCsrfRequestAttributeName(null);
 
@@ -140,28 +136,14 @@ public class SecuritySecureConfig {
         String logoutPagePath = this.adminServer.path(LOGOUT_PATH);
 
         http
-                // Spring Security 6.0+ 默认让整条安全过滤链对 ASYNC / ERROR dispatch 也生效，会引发两个问题：
-                // 问题 1（ASYNC）：SBA 的 /applications 是 SSE 端点，初始 REQUEST 认证通过后开始推流，
-                // 此时 response 已 committed。后续 ASYNC dispatch 再进入安全链时，异步线程拿不到 SecurityContext，
-                // RememberMeAuthenticationFilter 误判未登录并重新认证，想通过 getSession() 存上下文，
-                // 但响应已提交，最终 Undertow 抛出 UT010067。
-                // 问题 2（ERROR）：SSE 推流出错会触发 ERROR dispatch 到 /error，
-                // 安全链判未登录想重定向到登录页，但响应已提交无法重定向，
-                // 于是输出 status:999，浏览器跳到 /error?continue。
-                // 解法：securityMatcher 让整条安全链只处理初始 REQUEST，ASYNC / ERROR dispatch 全部跳过。
-                // 初始 REQUEST 已完成认证，异步推流和错误分发阶段无需再跑安全过滤器。
+                // 仅对初始 REQUEST 启用安全链，跳过 ASYNC/ERROR 分发，避免 SSE 推流及错误分发触发重复认证异常
                 .securityMatcher((RequestMatcher) request -> {
                     DispatcherType type = request.getDispatcherType();
                     return type != DispatcherType.ASYNC && type != DispatcherType.ERROR;
                 })
                 .authorizeHttpRequests((authorize) -> authorize
                         .requestMatchers(this.adminServer.path(ASSETS_PATH_PATTERN)).permitAll()
-                        // SBA 在根路径动态生成的两个运行时资源（不在 /assets/ 下），
-                        // 登录页 HTML 就引用它们：
-                        // /sba-settings.js 是前端运行时配置，/variables.css 是主题变量。
-                        // 必须匿名可访问，否则会被重定向到登录页成为 saved request，
-                        // 登录成功后 successHandler
-                        // 把用户重定向到这些文件，浏览器直接展示 JS/CSS 文本而非进入主页。
+                        // 放行登录页引用的 SBA 动态运行时资源，避免被记录为 saved request 导致登录后跳转异常
                         .requestMatchers(this.adminServer.path(SBA_SETTINGS_SCRIPT_PATH)).permitAll()
                         .requestMatchers(this.adminServer.path(VARIABLES_STYLE_PATH)).permitAll()
                         .requestMatchers(actuatorPath).permitAll()

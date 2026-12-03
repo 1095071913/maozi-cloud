@@ -52,6 +52,11 @@ public class GatewayParamFlowItemVO extends BasePatternItemVO {
         this.fieldName = fieldName;
     }
 
+    /**
+     * 返回网关参数流控项的字符串表示
+     *
+     * @return 字符串表示
+     */
     @Override
     public String toString() {
         return "GatewayParamFlowItemVO{"

@@ -28,24 +28,11 @@ import static org.apache.dubbo.common.constants.CommonConstants.TAG_KEY;
 import static org.apache.dubbo.common.constants.CommonConstants.TIMESTAMP_KEY;
 
 /**
- * 服务提供者优先参数配置
+ * Dubbo 服务提供者优先参数配置
  * <p>
- * 继承 Dubbo 的 {@link DefaultProviderFirstParams}，定义服务提供者端
- * 优先使用的参数集合。这些参数以服务提供者的值为准，不会被消费者端的值覆盖。
- * </p>
- * <p>
- * 包含的参数说明：
- * <ul>
- *   <li>{@code release} - Dubbo 框架的发布版本号</li>
- *   <li>{@code dubbo} - Dubbo 协议版本号</li>
- *   <li>{@code methods} - 服务暴露的方法列表</li>
- *   <li>{@code timestamp} - 服务注册时间戳</li>
- *   <li>{@code tag} - 服务标签（可用于标签路由）</li>
- *   <li>{@code application.version} - 自定义的应用版本号（用于灰度发布路由）</li>
- * </ul>
- * </p>
- * <p>
- * 该类通过 Dubbo SPI 机制加载，需在 resources/META-INF/dubbo 目录下配置。
+ * 扩展 {@link DefaultProviderFirstParams}，将 {@code release}、{@code dubbo}、{@code methods}、
+ * {@code timestamp}、{@code tag} 及自定义灰度参数 {@code application.version} 设为提供者优先，
+ * 防止被消费者端覆盖。通过 Dubbo SPI 加载。
  * </p>
  *
  * @author maozi

@@ -31,10 +31,7 @@ public class ApiWhitelistProperties {
 
     static {
 
-        // 使用不可变集合，防止运行期被外部增删导致全局白名单被篡改
-        // OAuth2 令牌内省端点，供资源服务器验证令牌有效性；
-        // Swagger UI 依赖的静态资源路径；Spring Boot Actuator 监控端点，用于健康检查和运维监控；
-        // 应用配置相关端点；OpenAPI 3.0 API 文档端点
+        // 默认不可变白名单：OAuth2 内省、Swagger/OpenAPI 文档、Actuator 监控及应用配置端点
         DEFAULT_WHITE_LIST = List.of("/oauth2/introspect",
                 "/remote/oauth/token/**/introspect",
                 "/webjars/**",

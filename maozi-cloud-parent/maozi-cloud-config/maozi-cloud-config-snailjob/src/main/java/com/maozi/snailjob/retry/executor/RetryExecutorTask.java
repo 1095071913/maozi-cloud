@@ -107,10 +107,7 @@ public class RetryExecutorTask implements ExecutorMethod {
         Throwable ex = null;
         try {
 
-            // 标记当前为远程重试流量，并恢复上报时保存的链路上下文
-            // （链路追踪 ID、版本号、测试流量标记）；
-            // set 位于 try 内，保证 set 之后、业务执行之前抛出异常时
-            // finally 仍能清理线程上下文
+            // 标记远程重试流量并恢复链路上下文（置于 try 内确保异常时由 finally 清理）
             RetryContextHolder.setRetry(true);
             TraceIdContext.CONTEXT.set(retryParam.getTraceId());
             VersionContext.CONTEXT.set(retryParam.getVersion());

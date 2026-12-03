@@ -77,10 +77,7 @@ public class MessageSendStream {
         // 获取当前服务在注册中心的全部存活实例
         List<ServiceInstance> instances = discoveryClient.getInstances(ApplicationEnvironmentContext.serviceName);
 
-        // 按实例元数据中的 version（灰度标识）对存活实例分组，
-        // 用于判断当前版本是否仍有存活实例
-        // （元数据缺失 version 的实例归入默认版本分组，
-        // 避免 groupingBy 分类函数返回 null 抛 NPE）
+        // 按实例元数据 version 分组（缺失时归入默认版本，避免 groupingBy 抛 NPE）
         Map<String, List<ServiceInstance>> applicationClients = instances.stream()
                 .collect(Collectors.groupingBy(instance -> {
                     String instanceVersion = instance.getMetadata().get(VersionContext.NACOS_VERSION_KEY);

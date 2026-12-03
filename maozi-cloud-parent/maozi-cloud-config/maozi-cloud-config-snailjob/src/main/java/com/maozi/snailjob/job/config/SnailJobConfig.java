@@ -45,18 +45,10 @@ public class SnailJobConfig {
             "com.aizuda.snailjob.client.core.executor.RemoteRetryExecutor";
 
     static {
-        // Fory 默认使用自带的 ForyLogger 直接 System.out 打印日志（自带格式，绕过 SLF4J/Logback，
-        // 应用侧无论怎么调 Logback 级别都无法管控），
-        // 必须在其首次创建内部 Logger 前切换为
-        // SLF4J 实现，才能纳入应用统一日志体系；本静态块在配置类加载时执行，
-        // 早于 SnailJob 客户端 Bean 初始化与 Fory 类加载，时序可靠。
+        // 将 Fory 日志切换至 SLF4J 并压至 ERROR，避免绕过 Logback 输出框架内部噪音
         org.apache.fory.logging.LoggerFactory.useSlf4jLogging(true);
-        // Fory 的类注册告警、实例创建、序列化代码生成与白名单提示均为框架内部行为，
-        // 与业务无关，
-        // 全局级别压至 ERROR 屏蔽；该级别在 Fory 每次打日志时动态校验，
-        // 对已创建的 ForyLogger 同样生效
         org.apache.fory.logging.LoggerFactory.setLogLevel(org.apache.fory.logging.LogLevel.ERROR_LEVEL);
-        // 双保险：SLF4J 通道下再由 Logback 级别兜底（当前日志实现非 Logback 时不做处理）
+        // SLF4J 通道下同步由 Logback 级别兜底
         if (LoggerFactory.getILoggerFactory() instanceof LoggerContext loggerContext) {
             loggerContext.getLogger(FORY_LOGGER_NAME).setLevel(Level.ERROR);
         }

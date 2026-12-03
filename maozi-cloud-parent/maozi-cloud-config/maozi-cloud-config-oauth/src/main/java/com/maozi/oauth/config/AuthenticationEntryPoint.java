@@ -57,11 +57,7 @@ public class AuthenticationEntryPoint implements org.springframework.security.we
         // （Spring Security会将自定义异常包装在AuthenticationException中）
         Throwable causeException = authException.getCause();
 
-        // 尝试从异常链中提取BusinessResultException：
-        // 如果异常链第二层（authException 的 cause 的 cause）是BusinessResultException，
-        // 则使用其携带的错误信息（保留了原始的业务错误详情）；
-        // 否则使用默认的用户认证错误码返回
-
+        // 从异常链第二层提取 BusinessResultException，否则回退为默认认证错误码
         ErrorResult<?> errorResult;
         Throwable cause = ObjectUtil.isNotNull(causeException) ? causeException.getCause() : null;
         if (ObjectUtil.isNotNull(cause) && cause instanceof BusinessResultException businessResultException) {

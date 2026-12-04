@@ -18,7 +18,7 @@ package com.alibaba.csp.sentinel.dashboard.repository.metric;
 import java.util.List;
 
 /**
- * 聚合指标数据的仓储接口
+ * 聚合指标数据的仓储接口。
  *
  * @param <T> 指标数据类型
  * @author Eric Zhao
@@ -27,21 +27,21 @@ import java.util.List;
 public interface MetricsRepository<T> {
 
     /**
-     * 保存单条指标数据到仓储
+     * 保存单条指标数据到仓储。
      *
      * @param metric 待保存的指标数据
      */
     void save(T metric);
 
     /**
-     * 批量保存指标数据到仓储
+     * 批量保存指标数据到仓储。
      *
      * @param metrics 待保存的指标数据集合
      */
     void saveAll(Iterable<T> metrics);
 
     /**
-     * 查询指定应用和资源在一段时间内的全部指标数据
+     * 查询指定应用和资源在一段时间内的全部指标数据。
      *
      * @param app       Sentinel 应用名
      * @param resource  资源名
@@ -52,7 +52,7 @@ public interface MetricsRepository<T> {
     List<T> queryByAppAndResourceBetween(String app, String resource, long startTime, long endTime);
 
     /**
-     * 列出指定应用在 {@code [startTime, endTime]} 区间内有指标数据的资源名
+     * 列出指定应用在 {@code [startTime, endTime]} 区间内有指标数据的资源名。
      *
      * @param app       应用名
      * @param startTime 开始时间戳

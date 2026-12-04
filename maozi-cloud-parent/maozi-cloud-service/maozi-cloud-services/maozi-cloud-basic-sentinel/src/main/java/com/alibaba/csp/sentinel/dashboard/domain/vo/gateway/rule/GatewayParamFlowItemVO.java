@@ -18,7 +18,7 @@ package com.alibaba.csp.sentinel.dashboard.domain.vo.gateway.rule;
 import com.alibaba.csp.sentinel.dashboard.domain.vo.gateway.BasePatternItemVO;
 
 /**
- * 网关流控规则的热点参数项，供新增/修改规则请求使用
+ * 网关流控规则的热点参数项，供新增/修改规则请求使用。
  *
  * @author cdfive
  * @date 2026/11/22
@@ -26,10 +26,10 @@ import com.alibaba.csp.sentinel.dashboard.domain.vo.gateway.BasePatternItemVO;
  */
 public class GatewayParamFlowItemVO extends BasePatternItemVO {
 
-    /** 从网关请求中提取参数的策略（URL 参数、Host、Header 或 Cookie） */
+    /** 从网关请求中提取参数的策略（URL 参数、Host、Header 或 Cookie）。 */
     private Integer parseStrategy;
 
-    /** 提取字段名称，如 Header 名或参数名，取决于 parseStrategy */
+    /** 提取字段名称，如 Header 名或参数名，取决于 parseStrategy。 */
     private String fieldName;
 
     /** 获取从网关请求中提取参数的策略。 */

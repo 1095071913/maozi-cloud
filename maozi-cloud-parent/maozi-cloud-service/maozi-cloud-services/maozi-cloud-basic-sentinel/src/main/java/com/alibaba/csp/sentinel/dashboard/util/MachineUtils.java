@@ -21,19 +21,19 @@ import com.alibaba.csp.sentinel.util.function.Tuple2;
 import java.util.Optional;
 
 /**
- * 解析 {@code ip@commandPort} 形式机器 ID 的工具类
+ * 解析 {@code ip@commandPort} 形式机器 ID 的工具类。
  *
  * @author Eric Zhao
  * @date 2026/11/22
  */
 public final class MachineUtils {
 
-    /** 机器 ID 中 ip 与命令端口之间的分隔符 */
+    /** 机器 ID 中 ip 与命令端口之间的分隔符。 */
     public static final String MACHINE_ID_SEPARATOR = "@";
 
     /**
      * 从 {@code ip@commandPort} 形式的机器 ID 解析命令端口，
-     * ID 无端口或无法解析时返回 empty
+     * ID 无端口或无法解析时返回 empty。
      */
     public static Optional<Integer> parseCommandPort(String machineIp) {
         return parseCommandIpAndPort(machineIp).map(ipPort -> ipPort.r2);
@@ -41,7 +41,7 @@ public final class MachineUtils {
 
     /**
      * 从 {@code ip@commandPort} 形式的机器 ID 解析 ip 与命令端口，
-     * ID 为空、无端口或无法解析时返回 empty
+     * ID 为空、无端口或无法解析时返回 empty。
      */
     public static Optional<Tuple2<String, Integer>> parseCommandIpAndPort(String machineIp) {
         try {
@@ -59,6 +59,6 @@ public final class MachineUtils {
         }
     }
 
-    /** 私有构造方法，防止实例化 */
+    /** 私有构造方法，防止实例化。 */
     private MachineUtils() {}
 }

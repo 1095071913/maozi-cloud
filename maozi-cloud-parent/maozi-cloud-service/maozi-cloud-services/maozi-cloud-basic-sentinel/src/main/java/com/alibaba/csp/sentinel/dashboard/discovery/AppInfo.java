@@ -27,6 +27,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 应用信息，包含应用名、应用类型及注册到该应用的机器集合。
+ *
  * @author maozi
  * @date 2026/11/22
  */

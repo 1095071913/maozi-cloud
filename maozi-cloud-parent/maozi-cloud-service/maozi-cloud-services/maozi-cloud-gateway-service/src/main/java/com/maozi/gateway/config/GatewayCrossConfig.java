@@ -35,9 +35,7 @@ import reactor.core.publisher.Mono;
 @Configuration
 public class GatewayCrossConfig {
 
-    /**
-     * CORS 预检请求缓存时间（秒）
-     */
+    /** CORS 预检请求缓存时间（秒） */
     private static final String MAX_AGE = "3600";
 
     /** Access-Control-Allow-Credentials 响应头取值：允许携带凭证 */

@@ -21,6 +21,7 @@ import java.util.Objects;
 
 /**
  * 机器信息，即应用的一个 Sentinel 客户端实例。
+ *
  * @author maozi
  * @date 2026/11/22
  */

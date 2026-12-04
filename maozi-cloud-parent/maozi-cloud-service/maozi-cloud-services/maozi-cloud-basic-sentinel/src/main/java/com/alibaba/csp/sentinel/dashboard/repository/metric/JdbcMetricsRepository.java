@@ -43,10 +43,10 @@ import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
 /**
- * 将指标数据持久化到 MySQL
+ * 将指标数据持久化到 MySQL。
  * <p>
  * 表（含索引）通过 {@code schema.sql} 在启动时自动创建，
- * 数据库由 JDBC url 的 {@code createDatabaseIfNotExist=true} 参数自动创建
+ * 数据库由 JDBC url 的 {@code createDatabaseIfNotExist=true} 参数自动创建。
  *
  * @author maozi
  * @date 2026/11/08
@@ -54,13 +54,13 @@ import java.util.concurrent.TimeUnit;
 @Component
 public class JdbcMetricsRepository implements MetricsRepository<MetricEntity> {
 
-    /** 日志记录器 */
+    /** 日志记录器。 */
     private static final Logger logger = LoggerFactory.getLogger(JdbcMetricsRepository.class);
 
-    /** 单条语句最多删除的行数，避免单次 DELETE 执行过久 */
+    /** 单条语句最多删除的行数，避免单次 DELETE 执行过久。 */
     private static final long MAX_BATCH_DELETE_ROWS = 5000;
 
-    /** 插入指标行，唯一键（app+resource+timestamp）冲突时更新各指标列 */
+    /** 插入指标行，唯一键（app+resource+timestamp）冲突时更新各指标列。 */
     private static final String UPSERT_SQL =
             "INSERT INTO sentinel_metric (gmt_create, gmt_modified, app, `timestamp`, resource, "
                 + "pass_qps, success_qps, block_qps, exception_qps, rt, `count`) "
@@ -69,50 +69,50 @@ public class JdbcMetricsRepository implements MetricsRepository<MetricEntity> {
                 + "success_qps = VALUES(success_qps), block_qps = VALUES(block_qps), "
                 + "exception_qps = VALUES(exception_qps), rt = VALUES(rt), `count` = VALUES(`count`)";
 
-    /** 按时间戳升序加载一个 app+resource 在时间区间内的指标 */
+    /** 按时间戳升序加载一个 app+resource 在时间区间内的指标。 */
     private static final String QUERY_SQL =
             "SELECT id, gmt_create, gmt_modified, app, `timestamp`, resource, "
                 + "pass_qps, success_qps, block_qps, exception_qps, rt, `count` "
                 + "FROM sentinel_metric WHERE app = ? AND resource = ? AND `timestamp` BETWEEN ? AND ? "
                 + "ORDER BY `timestamp` ASC";
 
-    /** 按资源汇总一个应用在窗口内的阻塞/通过 QPS，阻塞最多的资源排在前 */
+    /** 按资源汇总一个应用在窗口内的阻塞/通过 QPS，阻塞最多的资源排在前。 */
     private static final String LIST_RESOURCES_SQL =
             "SELECT resource, SUM(block_qps) AS block_qps_total, SUM(pass_qps) AS pass_qps_total "
                 + "FROM sentinel_metric WHERE app = ? AND `timestamp` >= ? AND `timestamp` <= ? "
                 + "GROUP BY resource ORDER BY block_qps_total DESC, pass_qps_total DESC";
 
-    /** 每次执行最多删除 {@link #MAX_BATCH_DELETE_ROWS} 行早于指定时间戳的数据 */
+    /** 每次执行最多删除 {@link #MAX_BATCH_DELETE_ROWS} 行早于指定时间戳的数据。 */
     private static final String DELETE_EXPIRED_SQL =
             "DELETE FROM sentinel_metric WHERE `timestamp` < ? LIMIT " + MAX_BATCH_DELETE_ROWS;
 
-    /** 一秒对应的毫秒数 */
+    /** 一秒对应的毫秒数。 */
     private static final long ONE_SECOND_MS = 1000L;
 
     /**
      * 超过该时长的聚合桶从内存淘汰。拉取器重启后最多回拉 15 秒数据，
-     * 15 分钟远大于任何迟到数据
+     * 15 分钟远大于任何迟到数据。
      */
     private static final long BUCKET_EVICT_MS = 1000 * 60 * 15;
 
     /**
      * 后台刷盘存在未落盘秒数的桶的调度间隔。桶在每次 {@link #saveAll} 时已同步
      * 落盘，该调度仅兜底尾部数据（流量停止后拉取器不再调用 {@code saveAll}）
-     * 并淘汰过期桶，短周期保证尾部数据近实时可见
+     * 并淘汰过期桶，短周期保证尾部数据近实时可见。
      */
     private static final int BUCKET_FLUSH_INTERVAL_SECONDS = 2;
 
-    /** 每日过期指标清理任务的初始延迟（分钟） */
+    /** 每日过期指标清理任务的初始延迟（分钟）。 */
     private static final int CLEAN_INITIAL_DELAY_MINUTES = 5;
 
-    /** 每日过期指标清理任务的执行周期（分钟），即一天一次 */
+    /** 每日过期指标清理任务的执行周期（分钟），即一天一次。 */
     private static final int CLEAN_PERIOD_MINUTES = 1440;
 
-    /** 操作指标表的 Spring JDBC 访问器 */
+    /** 操作指标表的 Spring JDBC 访问器。 */
     private final JdbcTemplate jdbcTemplate;
 
     /**
-     * 指标数据保留天数，过期数据每天清理一次；非正数表示关闭清理
+     * 指标数据保留天数，过期数据每天清理一次；非正数表示关闭清理。
      */
     @Value("${sentinel.metric.retention-days:30}")
     private int retentionDays;
@@ -124,26 +124,26 @@ public class JdbcMetricsRepository implements MetricsRepository<MetricEntity> {
      * N 秒窗口内的请求总量（非秒均值），如 N=1000 且窗口内有 3 个请求则
      * pass_qps=3；{@code rt} 保持 {@link MetricEntity#getRt()} 的总 RT 语义，
      * 读取时 {@code rt / successQps} 即为请求加权平均 RT，任意 N 均成立。
-     * 默认值 1 保持原始的秒级存储
+     * 默认值 1 保持原始的秒级存储。
      */
     @Value("${sentinel.metric.aggregate-seconds:1}")
     private int aggregateSeconds;
 
     /**
      * {@code app__resource__bucketStartMs -> 累计中的桶}，
-     * 仅在 {@code aggregateSeconds > 1} 时使用
+     * 仅在 {@code aggregateSeconds > 1} 时使用。
      */
     private final ConcurrentHashMap<String, BucketAccumulator> bucketBuffer = new ConcurrentHashMap<>();
 
-    /** 每日过期指标行清理的调度器；清理关闭时为 null */
+    /** 每日过期指标行清理的调度器；清理关闭时为 null。 */
     private ScheduledExecutorService cleanerScheduler;
 
-    /** 聚合桶尾部刷盘的调度器；聚合关闭时为 null */
+    /** 聚合桶尾部刷盘的调度器；聚合关闭时为 null。 */
     private ScheduledExecutorService bucketFlushScheduler;
 
-    /** 将 sentinel_metric 表的一行映射为 {@link MetricEntity} */
+    /** 将 sentinel_metric 表的一行映射为 {@link MetricEntity}。 */
     private final RowMapper<MetricEntity> metricRowMapper = new RowMapper<MetricEntity>() {
-        /** 将当前结果集行映射为指标实体 */
+        /** 将当前结果集行映射为指标实体。 */
         @Override
         public MetricEntity mapRow(ResultSet rs, int rowNum) throws SQLException {
             MetricEntity entity = new MetricEntity();
@@ -167,30 +167,30 @@ public class JdbcMetricsRepository implements MetricsRepository<MetricEntity> {
      * 一个 N 秒桶的内存累加器：按秒实体折叠出的累计值与已折叠的秒数。
      * 拉取器的窗口不重叠推进，重复到达的秒只能来自调度停顿后的回拉
      * （见 {@code MetricFetcher} 的 {@code MAX_LAST_FETCH_INTERVAL_MS}），
-     * 跳过这类重复秒避免重复计数
+     * 跳过这类重复秒避免重复计数。
      * <p>
      * {@code flushedSeconds} 记录当前累计值中已落盘的秒数；由于
      * {@code foldedSeconds} 只增不减，比较两者大小即为无竞态的"脏"判定，
-     * 保证每批新秒数只触发一次写入
+     * 保证每批新秒数只触发一次写入。
      *
      * @author maozi
      * @date 2026/11/08
      */
     private static final class BucketAccumulator {
-        /** 桶的累计值，保存在一个时间戳为桶起始时间的指标实体中 */
+        /** 桶的累计值，保存在一个时间戳为桶起始时间的指标实体中。 */
         private final MetricEntity entity;
-        /** 已折叠进累计值的秒（毫秒、截断后），同时用于去重 */
+        /** 已折叠进累计值的秒（毫秒、截断后），同时用于去重。 */
         private final Set<Long> foldedSeconds = ConcurrentHashMap.newKeySet();
-        /** 累计值中已落盘的秒数 */
+        /** 累计值中已落盘的秒数。 */
         private volatile int flushedSeconds;
 
-        /** 基于一个初始化（全零）的桶实体创建累加器 */
+        /** 基于一个初始化（全零）的桶实体创建累加器。 */
         BucketAccumulator(MetricEntity entity) {
             this.entity = entity;
         }
     }
 
-    /** 使用操作指标表的 JDBC 访问器创建仓储 */
+    /** 使用操作指标表的 JDBC 访问器创建仓储。 */
     public JdbcMetricsRepository(JdbcTemplate jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
     }
@@ -231,7 +231,7 @@ public class JdbcMetricsRepository implements MetricsRepository<MetricEntity> {
                 CLEAN_INITIAL_DELAY_MINUTES, CLEAN_PERIOD_MINUTES, TimeUnit.MINUTES);
     }
 
-    /** 关闭调度器，并尽力把内存中残留的聚合桶刷盘 */
+    /** 关闭调度器，并尽力把内存中残留的聚合桶刷盘。 */
     @PreDestroy
     public void destroy() {
         if (cleanerScheduler != null) {
@@ -250,7 +250,7 @@ public class JdbcMetricsRepository implements MetricsRepository<MetricEntity> {
         }
     }
 
-    /** 通过 {@link #saveAll} 保存单个指标实体；入参为 null 或应用名为空时忽略 */
+    /** 通过 {@link #saveAll} 保存单个指标实体；入参为 null 或应用名为空时忽略。 */
     @Override
     public void save(MetricEntity metric) {
         if (metric == null || StringUtil.isBlank(metric.getApp())) {
@@ -263,7 +263,7 @@ public class JdbcMetricsRepository implements MetricsRepository<MetricEntity> {
 
     /**
      * 持久化给定指标：先过滤 null 实体、应用名为空或时间戳为 null 的实体，
-     * 再依据 {@link #aggregateSeconds} 折叠进 N 秒桶或直接批量写入
+     * 再依据 {@link #aggregateSeconds} 折叠进 N 秒桶或直接批量写入。
      */
     @Override
     public void saveAll(Iterable<MetricEntity> metrics) {
@@ -291,7 +291,7 @@ public class JdbcMetricsRepository implements MetricsRepository<MetricEntity> {
      * 将秒级实体合并进 N 秒桶（内存中）并立即持久化。拉取器按约 6 秒窗口拉取，
      * 一个桶会跨多次调用渐进折叠；窗口回退后重复拉取的秒只折叠一次。
      * 每批新秒数立即以 upsert 快照（幂等全量替换）落盘，
-     * 桶收集期间数据即可近实时可见
+     * 桶收集期间数据即可近实时可见。
      */
     private void bufferAndPersistBuckets(List<MetricEntity> metrics) {
         long bucketMs = aggregateSeconds * ONE_SECOND_MS;
@@ -340,11 +340,11 @@ public class JdbcMetricsRepository implements MetricsRepository<MetricEntity> {
     /**
      * 持久化存在未落盘秒数的桶（含仍在收集与已关闭的桶）并淘汰过期桶。
      * 每次折叠后同步执行，且由后台刷盘调度兜底，流量停止、{@link #saveAll}
-     * 不再被调用后尾部数据仍能落库
+     * 不再被调用后尾部数据仍能落库。
      * <p>
      * 桶的落盘行是已折叠内容的 upsert 快照（QPS 字段为已折叠秒数的请求总量），
      * 桶收集期间数值近实时增长；每批新秒数恰好触发一次写入，
-     * 同步刷盘与调度刷盘的竞争最多造成一次幂等的多余写入，不会丢数据
+     * 同步刷盘与调度刷盘的竞争最多造成一次幂等的多余写入，不会丢数据。
      */
     private void flushDirtyBuckets() {
         long now = System.currentTimeMillis();
@@ -379,7 +379,7 @@ public class JdbcMetricsRepository implements MetricsRepository<MetricEntity> {
 
     /**
      * 刷盘调度的 {@link #flushDirtyBuckets} 包装：吞掉并记录异常，
-     * 保证调度永不中断
+     * 保证调度永不中断。
      */
     private void flushDirtyBucketsQuietly() {
         try {
@@ -395,7 +395,7 @@ public class JdbcMetricsRepository implements MetricsRepository<MetricEntity> {
      * "N 秒窗口内的 QPS"：N=1000 且窗口内有 3 个请求时 pass_qps=3（非秒均值）。
      * {@code rt} 保持总 RT 语义（平均 RT * successQps），读取时
      * {@code rt / successQps} 即为请求加权平均 RT，任意 N 均成立。
-     * 内存累加器保留累计值以便继续折叠
+     * 内存累加器保留累计值以便继续折叠。
      */
     private MetricEntity normalizeBucket(BucketAccumulator accumulator) {
         MetricEntity bucket = accumulator.entity;
@@ -418,14 +418,14 @@ public class JdbcMetricsRepository implements MetricsRepository<MetricEntity> {
 
     /**
      * 用 {@link #UPSERT_SQL} 批量写入实体；捕获并记录数据库异常，
-     * 保证指标拉取循环永不中断
+     * 保证指标拉取循环永不中断。
      */
     private void doUpsert(List<MetricEntity> validMetrics) {
         // 缓存待写入指标数，批量回调与异常日志共用，避免同一方法内重复调用 size()
         int batchSize = validMetrics.size();
         try {
             jdbcTemplate.batchUpdate(UPSERT_SQL, new BatchPreparedStatementSetter() {
-                /** 将第 i 个指标的各字段绑定到 upsert 语句 */
+                /** 将第 i 个指标的各字段绑定到 upsert 语句。 */
                 @Override
                 public void setValues(PreparedStatement ps, int i) throws SQLException {
                     MetricEntity metric = validMetrics.get(i);
@@ -448,7 +448,7 @@ public class JdbcMetricsRepository implements MetricsRepository<MetricEntity> {
                     ps.setInt(11, metric.getCount());
                 }
 
-                /** 返回待写入的指标数量 */
+                /** 返回待写入的指标数量。 */
                 @Override
                 public int getBatchSize() {
                     return batchSize;
@@ -462,7 +462,7 @@ public class JdbcMetricsRepository implements MetricsRepository<MetricEntity> {
 
     /**
      * 加载一个 app+resource 在 [startTime, endTime] 区间（双边均含）内的指标，
-     * 按时间戳升序排列；入参为空或数据库异常时返回空列表
+     * 按时间戳升序排列；入参为空或数据库异常时返回空列表。
      */
     @Override
     public List<MetricEntity> queryByAppAndResourceBetween(String app, String resource,
@@ -481,7 +481,7 @@ public class JdbcMetricsRepository implements MetricsRepository<MetricEntity> {
 
     /**
      * 列出应用在 [startTime, endTime] 区间内有指标数据的资源，
-     * 按阻塞 QPS 总和、通过 QPS 总和降序排列；应用名为空或数据库异常时返回空列表
+     * 按阻塞 QPS 总和、通过 QPS 总和降序排列；应用名为空或数据库异常时返回空列表。
      */
     @Override
     public List<String> listResourcesOfApp(String app, long startTime, long endTime) {
@@ -500,7 +500,7 @@ public class JdbcMetricsRepository implements MetricsRepository<MetricEntity> {
 
     /**
      * 按 {@link #MAX_BATCH_DELETE_ROWS} 分批删除早于 {@link #retentionDays} 天的
-     * 指标行，直到单批影响行数小于批大小为止
+     * 指标行，直到单批影响行数小于批大小为止。
      */
     private void cleanExpiredMetrics() {
         try {

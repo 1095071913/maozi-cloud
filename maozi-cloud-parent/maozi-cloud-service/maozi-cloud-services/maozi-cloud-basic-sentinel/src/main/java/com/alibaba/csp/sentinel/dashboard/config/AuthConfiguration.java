@@ -32,6 +32,7 @@ import javax.servlet.http.HttpServletRequest;
 /**
  * 注册认证相关 Bean 的 Spring 配置：{@link AuthService}、登录认证过滤器和授权拦截器，
  * 各 Bean 均可被用户自定义的同名 Bean 覆盖。
+ *
  * @author maozi
  * @date 2026/11/22
  */

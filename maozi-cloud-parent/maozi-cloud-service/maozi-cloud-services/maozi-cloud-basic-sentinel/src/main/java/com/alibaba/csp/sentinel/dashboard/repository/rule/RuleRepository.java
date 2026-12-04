@@ -20,7 +20,7 @@ import com.alibaba.csp.sentinel.dashboard.discovery.MachineInfo;
 import java.util.List;
 
 /**
- * 规则的存储与查询接口
+ * 规则的存储与查询接口。
  *
  * @author leyou
  * @date 2026/11/22
@@ -28,7 +28,7 @@ import java.util.List;
 public interface RuleRepository<T, ID> {
 
     /**
-     * 保存给定的规则实体
+     * 保存给定的规则实体。
      *
      * @param entity 待保存的实体
      * @return 保存后的实体
@@ -36,7 +36,7 @@ public interface RuleRepository<T, ID> {
     T save(T entity);
 
     /**
-     * 批量保存给定的规则
+     * 批量保存给定的规则。
      *
      * @param rules 待保存的规则列表
      * @return 保存后的规则列表
@@ -44,7 +44,7 @@ public interface RuleRepository<T, ID> {
     List<T> saveAll(List<T> rules);
 
     /**
-     * 删除指定 id 的规则
+     * 删除指定 id 的规则。
      *
      * @param id 待删除实体的 id
      * @return 被删除的实体，id 不存在时返回 {@code null}
@@ -52,7 +52,7 @@ public interface RuleRepository<T, ID> {
     T delete(ID id);
 
     /**
-     * 查询指定 id 的规则
+     * 查询指定 id 的规则。
      *
      * @param id 实体 id
      * @return 对应 id 的实体，不存在时返回 {@code null}
@@ -60,7 +60,7 @@ public interface RuleRepository<T, ID> {
     T findById(ID id);
 
     /**
-     * 查询绑定到指定机器的全部规则
+     * 查询绑定到指定机器的全部规则。
      *
      * @param machineInfo 待查询规则的机器
      * @return 绑定到该机器的规则
@@ -68,7 +68,7 @@ public interface RuleRepository<T, ID> {
     List<T> findAllByMachine(MachineInfo machineInfo);
 
     /**
-     * 查询指定应用的全部规则
+     * 查询指定应用的全部规则。
      *
      * @param appName 应用名，不能为空
      * @return 该应用的全部规则

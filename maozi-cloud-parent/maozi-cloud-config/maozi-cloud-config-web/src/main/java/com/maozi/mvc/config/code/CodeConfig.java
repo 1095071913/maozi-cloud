@@ -110,7 +110,7 @@ public class CodeConfig {
      */
     public static ErrorCode getErrorCode(Integer code) {
 
-        // 错码值为空时直接返回默认错误码（ConcurrentHashMap 不允许 null 键）
+        // 错误码值为空时直接返回默认错误码（ConcurrentHashMap 不允许 null 键）
         if (Objects.isNull(code)) {
             return SystemErrorCode.NOT_EXIST_CODE_ERROR;
         }

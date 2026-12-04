@@ -16,7 +16,7 @@
 package com.alibaba.csp.sentinel.dashboard.domain.vo.gateway.rule;
 
 /**
- * 修改网关流控规则请求 VO
+ * 修改网关流控规则请求 VO。
  *
  * @author cdfive
  * @date 2026/11/22
@@ -24,7 +24,7 @@ package com.alibaba.csp.sentinel.dashboard.domain.vo.gateway.rule;
  */
 public class UpdateFlowRuleReqVO extends BaseFlowRuleReqVO {
 
-    /** 待修改的网关流控规则 ID */
+    /** 待修改的网关流控规则 ID。 */
     private Long id;
 
     /** 获取待修改的网关流控规则 ID。 */

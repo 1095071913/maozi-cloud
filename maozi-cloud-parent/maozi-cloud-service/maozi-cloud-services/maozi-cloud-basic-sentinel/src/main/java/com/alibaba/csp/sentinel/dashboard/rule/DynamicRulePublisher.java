@@ -16,7 +16,7 @@
 package com.alibaba.csp.sentinel.dashboard.rule;
 
 /**
- * 将应用规则发布到远端规则仓库的接口
+ * 将应用规则发布到远端规则仓库的接口。
  *
  * @author Eric Zhao
  * @date 2026/11/22
@@ -25,7 +25,7 @@ package com.alibaba.csp.sentinel.dashboard.rule;
 public interface DynamicRulePublisher<T> {
 
     /**
-     * 将规则发布到指定应用的远端规则配置中心
+     * 将规则发布到指定应用的远端规则配置中心。
      *
      * @param app 应用名
      * @param rules 待推送的规则列表

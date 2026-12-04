@@ -22,7 +22,7 @@ import org.springframework.stereotype.Component;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * 将 {@link FlowRuleEntity} 存储在内存中
+ * 将 {@link FlowRuleEntity} 存储在内存中。
  *
  * @author leyou
  * @date 2026/11/22
@@ -30,10 +30,10 @@ import java.util.concurrent.atomic.AtomicLong;
 @Component
 public class InMemFlowRuleStore extends AbstractInMemoryRuleRepository<FlowRuleEntity> {
 
-    /** 存储实体的静态 id 生成器 */
+    /** 存储实体的静态 id 生成器。 */
     private static AtomicLong ids = new AtomicLong(0);
 
-    /** 使用静态计数器生成下一个自增 id */
+    /** 使用静态计数器生成下一个自增 id。 */
     @Override
     protected long nextId() {
         return ids.incrementAndGet();
@@ -41,7 +41,7 @@ public class InMemFlowRuleStore extends AbstractInMemoryRuleRepository<FlowRuleE
 
     /**
      * 实体处于集群模式时确保其存在集群流控配置，
-     * 并将规则 id 写入配置作为集群流控 id
+     * 并将规则 id 写入配置作为集群流控 id。
      */
     @Override
     protected FlowRuleEntity preProcess(FlowRuleEntity entity) {

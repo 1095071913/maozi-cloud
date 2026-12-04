@@ -34,7 +34,7 @@ import java.util.concurrent.TimeUnit;
 @SpringBootApplication
 public class DashboardApplication {
 
-    /** Sentinel 初始化任务队列容量：仅提交一个初始化任务，按需指定容量避免使用无界队列 */
+    /** Sentinel 初始化任务队列容量：仅提交一个初始化任务，按需指定容量避免使用无界队列。 */
     private static final int INIT_TASK_QUEUE_CAPACITY = 1;
 
     /**

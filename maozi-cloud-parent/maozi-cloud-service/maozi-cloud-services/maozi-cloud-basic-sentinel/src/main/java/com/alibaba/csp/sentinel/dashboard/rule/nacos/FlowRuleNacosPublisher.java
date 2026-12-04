@@ -25,7 +25,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * 基于 Nacos 的流控规则发布者
+ * 基于 Nacos 的流控规则发布者。
  *
  * @author maozi
  * @date 2026/11/08
@@ -33,12 +33,12 @@ import java.util.stream.Collectors;
 @Component("flowRuleNacosPublisher")
 public class FlowRuleNacosPublisher implements DynamicRulePublisher<List<FlowRuleEntity>> {
 
-    /** 用于写入规则配置的 Nacos 配置服务 */
+    /** 用于写入规则配置的 Nacos 配置服务。 */
     private final ConfigService configService;
-    /** Nacos 连接配置，提供规则配置所在分组 */
+    /** Nacos 连接配置，提供规则配置所在分组。 */
     private final NacosProperties nacosProperties;
 
-    /** 使用给定的配置服务与 Nacos 配置创建发布者 */
+    /** 使用给定的配置服务与 Nacos 配置创建发布者。 */
     public FlowRuleNacosPublisher(ConfigService configService, NacosProperties nacosProperties) {
         this.configService = configService;
         this.nacosProperties = nacosProperties;
@@ -47,7 +47,7 @@ public class FlowRuleNacosPublisher implements DynamicRulePublisher<List<FlowRul
     /**
      * 将实体转换为 {@link FlowRule} 后，把应用的流控规则推送到
      * 配置分组中的 Nacos 配置 {@code appName + FLOW_DATA_ID_POSTFIX}。
-     * rules 为 {@code null} 时不做任何操作
+     * rules 为 {@code null} 时不做任何操作。
      */
     @Override
     public void publish(String app, List<FlowRuleEntity> rules) throws Exception {

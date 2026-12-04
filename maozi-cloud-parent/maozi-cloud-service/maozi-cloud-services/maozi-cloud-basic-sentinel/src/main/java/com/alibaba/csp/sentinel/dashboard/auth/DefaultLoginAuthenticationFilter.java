@@ -64,7 +64,7 @@ public class DefaultLoginAuthenticationFilter implements LoginAuthenticationFilt
     @Value("#{'${auth.filter.exclude-url-suffixes}'.split(',')}")
     private List<String> authFilterExcludeUrlSuffixes;
 
-    /** 补全点号后的无需认证 URL 后缀列表，由 {@link #init} 预处理得到 */
+    /** 补全点号后的无需认证 URL 后缀列表，由 {@link #init} 预处理得到。 */
     private List<String> normalizedAuthFilterExcludeUrlSuffixes;
 
     /** 用于校验登录请求的认证服务。 */

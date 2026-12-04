@@ -28,7 +28,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * 基于 Nacos 的网关 API 定义提供者
+ * 基于 Nacos 的网关 API 定义提供者。
  *
  * @author maozi
  * @date 2026/11/08
@@ -36,12 +36,12 @@ import java.util.stream.Collectors;
 @Component("apiDefinitionNacosProvider")
 public class ApiDefinitionNacosProvider implements DynamicRuleProvider<List<ApiDefinitionEntity>> {
 
-    /** 用于读取规则配置的 Nacos 配置服务 */
+    /** 用于读取规则配置的 Nacos 配置服务。 */
     private final ConfigService configService;
-    /** Nacos 连接配置，提供规则配置所在分组 */
+    /** Nacos 连接配置，提供规则配置所在分组。 */
     private final NacosProperties nacosProperties;
 
-    /** 使用给定的配置服务与 Nacos 配置创建提供者 */
+    /** 使用给定的配置服务与 Nacos 配置创建提供者。 */
     public ApiDefinitionNacosProvider(ConfigService configService, NacosProperties nacosProperties) {
         this.configService = configService;
         this.nacosProperties = nacosProperties;
@@ -50,7 +50,7 @@ public class ApiDefinitionNacosProvider implements DynamicRuleProvider<List<ApiD
     /**
      * 从配置分组中的 Nacos 配置 {@code appName + GATEWAY_API_DATA_ID_POSTFIX}
      * 加载应用的网关 API 定义，解析 JSON 内容并转换为实体（ip 与端口留空）。
-     * 配置为空或不存在时返回空列表
+     * 配置为空或不存在时返回空列表。
      */
     @Override
     public List<ApiDefinitionEntity> getRules(String appName) throws Exception {

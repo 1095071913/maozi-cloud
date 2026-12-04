@@ -37,7 +37,7 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * 将集群通用状态 VO 封装为应用级服务端/客户端状态与集群分组的工具类
+ * 将集群通用状态 VO 封装为应用级服务端/客户端状态与集群分组的工具类。
  *
  * @author Eric Zhao
  * @date 2026/11/22
@@ -45,16 +45,16 @@ import java.util.Set;
  */
 public final class ClusterEntityUtils {
 
-    /** 地址（ip:port）中 ip 与端口之间的分隔符 */
+    /** 地址（ip:port）中 ip 与端口之间的分隔符。 */
     private static final String ADDRESS_SEPARATOR = ":";
 
-    /** 字符串仅由分隔符组成、取不到 ip 时返回的空串 */
+    /** 字符串仅由分隔符组成、取不到 ip 时返回的空串。 */
     private static final String IP_NOT_FOUND = "";
 
     /**
      * 将机器状态封装为应用级 Token 服务端状态：先处理运行在本应用机器上的
      * Token 服务端（含连接数），再处理从客户端配置推断出的外部 Token 服务端
-     * （标记为不属于本应用）
+     * （标记为不属于本应用）。
      */
     public static List<AppClusterServerStateWrapVO> wrapToAppClusterServerState(
             List<ClusterUniversalStatePairVO> list) {
@@ -140,7 +140,7 @@ public final class ClusterEntityUtils {
 
     /**
      * 将机器状态封装为应用级 Token 客户端状态，
-     * 每台运行在 Token 客户端模式的机器生成一个条目
+     * 每台运行在 Token 客户端模式的机器生成一个条目。
      */
     public static List<AppClusterClientStateWrapVO> wrapToAppClusterClientState(
             List<ClusterUniversalStatePairVO> list) {
@@ -181,7 +181,7 @@ public final class ClusterEntityUtils {
     /**
      * 将机器状态按 Token 服务端地址分组为集群分组：每台服务端机器创建一个分组，
      * 随后把每个 Token 客户端加入其指向服务端的分组（服务端不在机器列表中时
-     * 隐式创建分组）
+     * 隐式创建分组）。
      */
     public static List<ClusterGroupEntity> wrapToClusterGroup(List<ClusterUniversalStatePairVO> list) {
         if (list == null || list.isEmpty()) {
@@ -259,7 +259,7 @@ public final class ClusterEntityUtils {
         return new ArrayList<>(map.values());
     }
 
-    /** 返回 {@code ip:port} 字符串的 ip 部分，不含冒号时返回整个字符串 */
+    /** 返回 {@code ip:port} 字符串的 ip 部分，不含冒号时返回整个字符串。 */
     private static String getIp(String str) {
         if (!str.contains(ADDRESS_SEPARATOR)) {
             return str;
@@ -270,18 +270,18 @@ public final class ClusterEntityUtils {
         return segments.length > 0 ? segments[0] : IP_NOT_FOUND;
     }
 
-    /** 私有构造方法，防止实例化 */
+    /** 私有构造方法，防止实例化。 */
     private ClusterEntityUtils() {}
 
     /**
-     * 待挂载到 Token 服务端分组的客户端绑定信息（首轮遍历暂存，避免二次遍历重复取值）
+     * 待挂载到 Token 服务端分组的客户端绑定信息（首轮遍历暂存，避免二次遍历重复取值）。
      */
     private static final class ClientBinding {
-        /** 目标服务端主机地址 */
+        /** 目标服务端主机地址。 */
         private final String targetServer;
-        /** 目标服务端端口 */
+        /** 目标服务端端口。 */
         private final Integer targetPort;
-        /** 客户端机器标识（ip@commandPort） */
+        /** 客户端机器标识（ip@commandPort）。 */
         private final String clientId;
 
         private ClientBinding(String targetServer, Integer targetPort, String clientId) {

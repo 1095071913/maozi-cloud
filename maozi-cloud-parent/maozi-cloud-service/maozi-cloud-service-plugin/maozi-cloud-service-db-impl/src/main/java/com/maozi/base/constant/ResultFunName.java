@@ -3,7 +3,7 @@ package com.maozi.base.constant;
 /**
  * 结果方法名常量
  * <p>
- * 定义 {@code BaseServiceResult} 中需反射调用的方法名字符串常量，
+ * 定义 {@code BaseDbServiceResult} 中需反射调用的方法名字符串常量，
  * 用于填充关联数据时匹配目标方法。
  * </p>
  *

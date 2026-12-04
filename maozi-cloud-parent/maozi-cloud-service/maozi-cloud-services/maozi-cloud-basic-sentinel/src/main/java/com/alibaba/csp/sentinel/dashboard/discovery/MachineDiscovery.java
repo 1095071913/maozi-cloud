@@ -20,6 +20,7 @@ import java.util.Set;
 
 /**
  * 已发现应用及其机器的注册表接口。
+ *
  * @author maozi
  * @date 2026/11/22
  */

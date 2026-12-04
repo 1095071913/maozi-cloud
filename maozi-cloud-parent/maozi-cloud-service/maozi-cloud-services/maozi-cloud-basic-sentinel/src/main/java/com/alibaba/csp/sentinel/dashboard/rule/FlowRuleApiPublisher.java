@@ -27,7 +27,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 默认流控规则发布者：通过 Sentinel 传输 API 将规则推送到应用的每台健康机器
+ * 默认流控规则发布者：通过 Sentinel 传输 API 将规则推送到应用的每台健康机器。
  *
  * @author Eric Zhao
  * @date 2026/11/22
@@ -36,12 +36,12 @@ import java.util.Set;
 @Component("flowRuleDefaultPublisher")
 public class FlowRuleApiPublisher implements DynamicRulePublisher<List<FlowRuleEntity>> {
 
-    /** 与机器 Sentinel 传输端点通信的客户端 */
+    /** 与机器 Sentinel 传输端点通信的客户端。 */
     private final SentinelApiClient sentinelApiClient;
-    /** 提供各应用机器信息的注册表 */
+    /** 提供各应用机器信息的注册表。 */
     private final AppManagement appManagement;
 
-    /** 使用 Sentinel API 客户端与应用注册表创建发布者 */
+    /** 使用 Sentinel API 客户端与应用注册表创建发布者。 */
     public FlowRuleApiPublisher(SentinelApiClient sentinelApiClient, AppManagement appManagement) {
         this.sentinelApiClient = sentinelApiClient;
         this.appManagement = appManagement;
@@ -49,7 +49,7 @@ public class FlowRuleApiPublisher implements DynamicRulePublisher<List<FlowRuleE
 
     /**
      * 通过 Sentinel 传输 API 将给定流控规则推送到应用的每台健康机器。
-     * 应用名为空或 rules 为 {@code null} 时不做任何操作
+     * 应用名为空或 rules 为 {@code null} 时不做任何操作。
      */
     @Override
     public void publish(String app, List<FlowRuleEntity> rules) throws Exception {

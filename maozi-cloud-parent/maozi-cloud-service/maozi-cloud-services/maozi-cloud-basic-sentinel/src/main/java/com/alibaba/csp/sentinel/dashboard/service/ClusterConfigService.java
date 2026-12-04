@@ -42,7 +42,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
 /**
- * 查询应用机器集群状态并通过 Sentinel 命令 API 修改集群客户端/服务端配置的服务
+ * 查询应用机器集群状态并通过 Sentinel 命令 API 修改集群客户端/服务端配置的服务。
  *
  * @author Eric Zhao
  * @date 2026/11/22
@@ -51,12 +51,12 @@ import java.util.stream.Collectors;
 @Service
 public class ClusterConfigService {
 
-    /** 向机器发送集群状态/配置请求的客户端 */
+    /** 向机器发送集群状态/配置请求的客户端。 */
     private final SentinelApiClient sentinelApiClient;
-    /** 提供应用及其机器信息的注册表 */
+    /** 提供应用及其机器信息的注册表。 */
     private final AppManagement appManagement;
 
-    /** 注入 Sentinel API 客户端与应用注册表 */
+    /** 注入 Sentinel API 客户端与应用注册表。 */
     public ClusterConfigService(SentinelApiClient sentinelApiClient, AppManagement appManagement) {
         this.sentinelApiClient = sentinelApiClient;
         this.appManagement = appManagement;
@@ -64,7 +64,7 @@ public class ClusterConfigService {
 
     /**
      * 修改请求机器的集群客户端配置，随后将机器切换为 Token 客户端模式。
-     * 请求不合法时抛出 {@link IllegalArgumentException}
+     * 请求不合法时抛出 {@link IllegalArgumentException}。
      */
     public CompletableFuture<Void> modifyClusterClientConfig(ClusterClientModifyRequest request) {
         if (notClientRequestValid(request)) {
@@ -79,7 +79,7 @@ public class ClusterConfigService {
 
     /**
      * 判断客户端请求是否不合法：请求为 null、端口缺失、客户端配置为 null、serverHost 为空，
-     * 或 serverPort/requestTimeout 缺失及非正数
+     * 或 serverPort/requestTimeout 缺失及非正数。
      */
     private boolean notClientRequestValid(ClusterClientModifyRequest request) {
         if (request == null || request.getPort() == null) {
@@ -99,7 +99,7 @@ public class ClusterConfigService {
     /**
      * 修改请求机器的集群服务端配置：依次推送命名空间集合、传输配置与流控配置，
      * 随后将机器切换为 Token 服务端模式。任一配置不合法或命名空间集合为
-     * null 时抛出 {@link IllegalArgumentException}
+     * null 时抛出 {@link IllegalArgumentException}。
      */
     public CompletableFuture<Void> modifyClusterServerConfig(ClusterServerModifyRequest request) {
         // 请求或端口缺失时后续取值/拆箱会抛 NPE，统一按非法参数处理
@@ -133,7 +133,7 @@ public class ClusterConfigService {
     }
 
     /**
-     * 获取指定应用全部可用机器的集群状态列表
+     * 获取指定应用全部可用机器的集群状态列表。
      *
      * @param app 应用名
      * @return 该应用全部可用机器的集群状态列表
@@ -168,7 +168,7 @@ public class ClusterConfigService {
     /**
      * 根据应用健康机器的集群状态，获取指定机器（machineId 为
      * {@code ip@commandPort} 形式）作为该应用 Token 服务端所属的集群分组。
-     * 机器不存在、已失联或不是 Token 服务端时返回失败的 Future
+     * 机器不存在、已失联或不是 Token 服务端时返回失败的 Future。
      */
     public CompletableFuture<ClusterGroupEntity> getClusterUniversalStateForAppMachine(String app, String machineId) {
         if (StringUtil.isBlank(app)) {
@@ -208,7 +208,7 @@ public class ClusterConfigService {
 
     /**
      * 拉取单台机器的集群模式，并在 Token 客户端可用时补充客户端配置、
-     * Token 服务端可用时补充服务端状态到状态 VO
+     * Token 服务端可用时补充服务端状态到状态 VO。
      */
     public CompletableFuture<ClusterUniversalStateVO> getClusterUniversalState(String app, String ip, int port) {
         return sentinelApiClient.fetchClusterMode(ip, port)
@@ -235,7 +235,7 @@ public class ClusterConfigService {
     }
 
     /**
-     * 判断传输配置是否为 null，或其 port/idleSeconds 缺失及非正数
+     * 判断传输配置是否为 null，或其 port/idleSeconds 缺失及非正数。
      */
     private boolean invalidTransportConfig(ServerTransportConfig transportConfig) {
         if (transportConfig == null) {
@@ -249,7 +249,7 @@ public class ClusterConfigService {
 
     /**
      * 判断流控配置是否为 null、sampleCount 或 intervalMs 缺失及非正数、
-     * intervalMs 不能被 sampleCount 整除，或 maxAllowedQps 缺失及为负数
+     * intervalMs 不能被 sampleCount 整除，或 maxAllowedQps 缺失及为负数。
      */
     private boolean invalidFlowConfig(ServerFlowConfig flowConfig) {
         if (flowConfig == null) {

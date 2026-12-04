@@ -40,6 +40,7 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * 演示控制器：提供用于测试 Sentinel 资源、调用链路与流量生产的示例端点。
+ *
  * @author maozi
  * @date 2026/11/22
  */

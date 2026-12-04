@@ -26,6 +26,7 @@ import java.util.Set;
 
 /**
  * 控制台的应用管理，将机器发现操作委托给底层的 {@link MachineDiscovery} 实现。
+ *
  * @author maozi
  * @date 2026/11/22
  */

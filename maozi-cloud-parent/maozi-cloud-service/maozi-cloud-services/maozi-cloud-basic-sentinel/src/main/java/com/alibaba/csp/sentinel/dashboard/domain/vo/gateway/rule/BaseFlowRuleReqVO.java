@@ -16,7 +16,7 @@
 package com.alibaba.csp.sentinel.dashboard.domain.vo.gateway.rule;
 
 /**
- * 新增/修改网关流控规则请求的公共基类 VO，持有两种请求共有的字段
+ * 新增/修改网关流控规则请求的公共基类 VO，持有两种请求共有的字段。
  *
  * @author cdfive
  * @date 2026/11/22
@@ -24,31 +24,31 @@ package com.alibaba.csp.sentinel.dashboard.domain.vo.gateway.rule;
  */
 public abstract class BaseFlowRuleReqVO {
 
-    /** 目标应用名称 */
+    /** 目标应用名称。 */
     protected String app;
 
-    /** 规则的阈值类型，0 表示线程数、1 表示 QPS（见 RuleConstant） */
+    /** 规则的阈值类型，0 表示线程数、1 表示 QPS（见 RuleConstant）。 */
     protected Integer grade;
 
-    /** 流控规则阈值 */
+    /** 流控规则阈值。 */
     protected Double count;
 
-    /** 统计间隔，单位由 intervalUnit 决定 */
+    /** 统计间隔，单位由 intervalUnit 决定。 */
     protected Long interval;
 
-    /** 统计间隔的时间单位（秒、分、时、天） */
+    /** 统计间隔的时间单位（秒、分、时、天）。 */
     protected Integer intervalUnit;
 
-    /** 阈值超出后的流控效果，如直接拒绝或匀速排队 */
+    /** 阈值超出后的流控效果，如直接拒绝或匀速排队。 */
     protected Integer controlBehavior;
 
-    /** 阈值超出时允许额外放行的突发请求数 */
+    /** 阈值超出时允许额外放行的突发请求数。 */
     protected Integer burst;
 
-    /** 流控效果为匀速排队时的最大排队超时时间（毫秒） */
+    /** 流控效果为匀速排队时的最大排队超时时间（毫秒）。 */
     protected Integer maxQueueingTimeoutMs;
 
-    /** 热点参数规则项，普通网关流控规则时为 null */
+    /** 热点参数规则项，普通网关流控规则时为 null。 */
     protected GatewayParamFlowItemVO paramItem;
 
     /** 获取目标应用名称。 */

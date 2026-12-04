@@ -234,7 +234,7 @@ public class RetryTaskReportAop {
      * @return Spring Bean 名称
      */
     private String getBeanName(Object bean) {
-        // 使用 Spring 默认 Bean 命名相同的解首字母大写规则，避免前两位均为大写的类名被错误转小写
+        // 使用与 Spring 默认 Bean 命名一致的解首字母大写规则，避免前两位均为大写的类名被错误转小写
         return Introspector.decapitalize(bean.getClass().getSimpleName());
     }
 

@@ -31,10 +31,10 @@ import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.stream.Collectors;
 
 /**
- * 将一段时间内的指标数据缓存在内存中
+ * 将一段时间内的指标数据缓存在内存中。
  * <p>
  * 默认 {@code @Component} 已由 {@link JdbcMetricsRepository} 取代，
- * 保留该实现供参考与单元测试使用
+ * 保留该实现供参考与单元测试使用。
  *
  * @author Carpenter Lee
  * @author Eric Zhao
@@ -42,22 +42,22 @@ import java.util.stream.Collectors;
  */
 public class InMemoryMetricsRepository implements MetricsRepository<MetricEntity> {
 
-    /** 指标实体在内存缓存中的最长保留时间（毫秒） */
+    /** 指标实体在内存缓存中的最长保留时间（毫秒）。 */
     private static final long MAX_METRIC_LIVE_TIME_MS = 1000 * 60 * 5;
 
-    /** 集合初始化的默认容量 */
+    /** 集合初始化的默认容量。 */
     private static final int INITIAL_CAPACITY = 16;
 
-    /** 全部缓存指标，结构为 {@code app -> resource -> timestamp -> metric} */
+    /** 全部缓存指标，结构为 {@code app -> resource -> timestamp -> metric}。 */
     private Map<String, Map<String, LinkedHashMap<Long, MetricEntity>>> allMetrics =
             new ConcurrentHashMap<>(INITIAL_CAPACITY);
 
-    /** 保护 {@link #allMetrics} 访问的读写锁 */
+    /** 保护 {@link #allMetrics} 访问的读写锁。 */
     private final ReentrantReadWriteLock readWriteLock = new ReentrantReadWriteLock();
 
     /**
      * 按应用/资源/时间戳保存单个指标实体，入参为 null 或应用名为空时忽略，
-     * 更新 Map 期间持有写锁
+     * 更新 Map 期间持有写锁。
      */
     @Override
     public void save(MetricEntity entity) {
@@ -75,7 +75,7 @@ public class InMemoryMetricsRepository implements MetricsRepository<MetricEntity
         try {
             allMetrics.computeIfAbsent(app, e -> new HashMap<>(INITIAL_CAPACITY))
                     .computeIfAbsent(entity.getResource(), e -> new LinkedHashMap<Long, MetricEntity>() {
-                        /** 每次插入时淘汰超过 {@link #MAX_METRIC_LIVE_TIME_MS} 的旧指标 */
+                        /** 每次插入时淘汰超过 {@link #MAX_METRIC_LIVE_TIME_MS} 的旧指标。 */
                         @Override
                         protected boolean removeEldestEntry(Entry<Long, MetricEntity> eldest) {
                             return eldest.getKey() < TimeUtil.currentTimeMillis() - MAX_METRIC_LIVE_TIME_MS;
@@ -89,7 +89,7 @@ public class InMemoryMetricsRepository implements MetricsRepository<MetricEntity
 
     /**
      * 逐条调用 {@link #save} 保存全部指标实体，整个批处理期间持有写锁，
-     * 入参为 null 时忽略
+     * 入参为 null 时忽略。
      */
     @Override
     public void saveAll(Iterable<MetricEntity> metrics) {
@@ -108,7 +108,7 @@ public class InMemoryMetricsRepository implements MetricsRepository<MetricEntity
 
     /**
      * 查询指定应用和资源在 [startTime, endTime] 区间（双边均含）内的缓存指标，
-     * 应用名为空或应用/资源不存在时返回空列表
+     * 应用名为空或应用/资源不存在时返回空列表。
      */
     @Override
     public List<MetricEntity> queryByAppAndResourceBetween(String app, String resource,
@@ -145,7 +145,7 @@ public class InMemoryMetricsRepository implements MetricsRepository<MetricEntity
     /**
      * 列出指定应用在 [startTime, endTime] 区间内有指标数据的资源，
      * 指标按查询窗口聚合后按阻塞 QPS 降序排列（相同时按通过 QPS 降序），
-     * 应用名为空或不存在时返回空列表
+     * 应用名为空或不存在时返回空列表。
      */
     @Override
     public List<String> listResourcesOfApp(String app, long startTime, long endTime) {

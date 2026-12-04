@@ -28,7 +28,7 @@ public class CurrentUserInfoDTO implements Serializable {
     @Serial
     private static final long serialVersionUID = 1L;
 
-    /** 用户ID */
+    /** 用户 ID */
     private Long userId;
 
     /** 客户端 ID（OAuth2 Registered Client 主键） */

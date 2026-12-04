@@ -22,7 +22,7 @@ import org.springframework.stereotype.Component;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * 热点参数流控规则的内存存储
+ * 热点参数流控规则的内存存储。
  *
  * @author Eric Zhao
  * @date 2026/11/22
@@ -31,10 +31,10 @@ import java.util.concurrent.atomic.AtomicLong;
 @Component
 public class InMemParamFlowRuleStore extends AbstractInMemoryRuleRepository<ParamFlowRuleEntity> {
 
-    /** 存储实体的静态 id 生成器 */
+    /** 存储实体的静态 id 生成器。 */
     private static AtomicLong ids = new AtomicLong(0);
 
-    /** 使用静态计数器生成下一个自增 id */
+    /** 使用静态计数器生成下一个自增 id。 */
     @Override
     protected long nextId() {
         return ids.incrementAndGet();
@@ -42,7 +42,7 @@ public class InMemParamFlowRuleStore extends AbstractInMemoryRuleRepository<Para
 
     /**
      * 规则处于集群模式时将规则 id 设置为集群配置的集群流控 id；
-     * 注意：实体原本无配置时此处新建的配置不会回写到实体上
+     * 注意：实体原本无配置时此处新建的配置不会回写到实体上。
      */
     @Override
     protected ParamFlowRuleEntity preProcess(ParamFlowRuleEntity entity) {

@@ -43,8 +43,7 @@ public class SimpleMachineDiscovery implements MachineDiscovery {
     @Override
     public long addMachine(MachineInfo machineInfo) {
         AssertUtil.notNull(machineInfo, "machineInfo cannot be null");
-        // 缓存应用名，避免同一方法内重复获取
-        // 缓存应用类型，创建应用信息时与注册机器时取值一致，避免重复获取
+        // 缓存应用名与应用类型，避免同一方法内重复获取
         String appName = machineInfo.getApp();
         Integer appType = machineInfo.getAppType();
         AppInfo appInfo = apps.computeIfAbsent(appName, key -> new AppInfo(appName, appType));

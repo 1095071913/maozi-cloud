@@ -25,6 +25,7 @@ import com.alibaba.csp.sentinel.util.StringUtil;
 /**
  * 规则实体的公共校验工具类，从各规则控制器的 {@code checkEntityInternal}
  * 方法中抽取，使公共校验只编写一次。
+ *
  * @author maozi
  * @date 2026/11/22
  */

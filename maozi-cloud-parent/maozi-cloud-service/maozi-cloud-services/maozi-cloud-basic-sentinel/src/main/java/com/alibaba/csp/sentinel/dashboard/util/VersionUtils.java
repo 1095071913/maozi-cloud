@@ -21,7 +21,7 @@ import com.alibaba.csp.sentinel.util.StringUtil;
 import java.util.Optional;
 
 /**
- * 解析 Sentinel 版本字符串的工具类
+ * 解析 Sentinel 版本字符串的工具类。
  *
  * @author Eric Zhao
  * @date 2026/11/22
@@ -29,11 +29,11 @@ import java.util.Optional;
  */
 public final class VersionUtils {
 
-    /** 版本号（x.x.x）的段数 */
+    /** 版本号（x.x.x）的段数。 */
     private static final int VERSION_SEGMENT_COUNT = 3;
 
     /**
-     * 从原始字符串解析 Sentinel 版本
+     * 从原始字符串解析 Sentinel 版本。
      *
      * @param verStr 版本字符串
      * @return 版本合法时返回解析出的 {@link SentinelVersion}；格式有误时返回 empty
@@ -91,6 +91,6 @@ public final class VersionUtils {
         }
     }
 
-    /** 私有构造方法，防止实例化 */
+    /** 私有构造方法，防止实例化。 */
     private VersionUtils() {}
 }

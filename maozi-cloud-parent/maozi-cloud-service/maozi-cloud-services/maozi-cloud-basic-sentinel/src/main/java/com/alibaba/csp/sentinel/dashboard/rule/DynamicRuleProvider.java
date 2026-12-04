@@ -16,7 +16,7 @@
 package com.alibaba.csp.sentinel.dashboard.rule;
 
 /**
- * 从远端规则仓库拉取应用规则的接口
+ * 从远端规则仓库拉取应用规则的接口。
  *
  * @author Eric Zhao
  * @date 2026/11/22
@@ -25,7 +25,7 @@ package com.alibaba.csp.sentinel.dashboard.rule;
 public interface DynamicRuleProvider<T> {
 
     /**
-     * 从远端规则仓库获取指定应用的规则
+     * 从远端规则仓库获取指定应用的规则。
      *
      * @param appName 应用名
      * @return 指定应用的规则

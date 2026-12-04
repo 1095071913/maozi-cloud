@@ -48,7 +48,7 @@ import java.util.stream.Collectors;
 
 /**
  * {@link ClusterAssignService} 的默认实现：通过 Sentinel 命令 API
- * 为应用分配 Token 服务端与 Token 客户端，并解绑集群机器
+ * 为应用分配 Token 服务端与 Token 客户端，并解绑集群机器。
  *
  * @author Eric Zhao
  * @date 2026/11/22
@@ -57,30 +57,30 @@ import java.util.stream.Collectors;
 @Service
 public class ClusterAssignServiceImpl implements ClusterAssignService {
 
-    /** 日志记录器 */
+    /** 日志记录器。 */
     private static final Logger LOGGER = LoggerFactory.getLogger(ClusterAssignServiceImpl.class);
 
-    /** 对命令 API 的单次集群分配/读取操作的超时时间（秒） */
+    /** 对命令 API 的单次集群分配/读取操作的超时时间（秒）。 */
     private static final long CLUSTER_OP_TIMEOUT_SECONDS = 10L;
 
-    /** 集群客户端配置使用的请求超时时间（毫秒） */
+    /** 集群客户端配置使用的请求超时时间（毫秒）。 */
     private static final int CLIENT_REQUEST_TIMEOUT_MS = 20;
 
-    /** 集群服务端传输配置使用的空闲时间（秒） */
+    /** 集群服务端传输配置使用的空闲时间（秒）。 */
     private static final int SERVER_IDLE_SECONDS = 600;
 
-    /** 集群服务端最大允许 QPS 的上限（不含） */
+    /** 集群服务端最大允许 QPS 的上限（不含）。 */
     private static final double MAX_ALLOWED_QPS_LIMIT = 200_000D;
 
-    /** 不属于本应用的 Token 服务端地址（ip:port）中 ip 与端口的分隔符 */
+    /** 不属于本应用的 Token 服务端地址（ip:port）中 ip 与端口的分隔符。 */
     private static final String NOT_IN_APP_ADDRESS_SEPARATOR = ":";
 
-    /** 向机器发送集群模式/配置修改请求的客户端 */
+    /** 向机器发送集群模式/配置修改请求的客户端。 */
     private final SentinelApiClient sentinelApiClient;
-    /** 查询应用机器集群状态的服务 */
+    /** 查询应用机器集群状态的服务。 */
     private final ClusterConfigService clusterConfigService;
 
-    /** 注入 Sentinel API 客户端与集群配置服务 */
+    /** 注入 Sentinel API 客户端与集群配置服务。 */
     public ClusterAssignServiceImpl(SentinelApiClient sentinelApiClient,
             ClusterConfigService clusterConfigService) {
         this.sentinelApiClient = sentinelApiClient;
@@ -89,7 +89,7 @@ public class ClusterAssignServiceImpl implements ClusterAssignService {
 
     /**
      * 判断 machineId 是否为 {@code ip:port} 形式地址，该形式指未注册为
-     * 本应用机器的 Token 服务端（应用内机器 ID 为 {@code ip@commandPort} 形式）
+     * 本应用机器的 Token 服务端（应用内机器 ID 为 {@code ip@commandPort} 形式）。
      */
     private boolean isMachineNotInApp(String machineId) {
         return machineId.contains(NOT_IN_APP_ADDRESS_SEPARATOR);
@@ -99,7 +99,7 @@ public class ClusterAssignServiceImpl implements ClusterAssignService {
      * 解绑不属于本应用机器的 Token 服务端（控制台无法直接访问它）：
      * 找出应用内客户端配置指向该 {@code ip:port} 服务端的全部 Token 客户端，
      * 将其重置为 NOT-STARTED 模式。失败项记入结果的失败客户端集合
-     * （状态查询失败时记入服务端地址本身）
+     * （状态查询失败时记入服务端地址本身）。
      */
     private ClusterAppAssignResultVO handleUnbindClusterServerNotInApp(String app, String machineId) {
         // 失败集合会在并行流中被多个线程写入，必须使用线程安全集合
@@ -149,7 +149,7 @@ public class ClusterAssignServiceImpl implements ClusterAssignService {
 
     /**
      * 将 {@code toModifySet} 中的每台机器（ID 为 {@code ip@commandPort} 形式）
-     * 并行重置为 NOT-STARTED 集群模式，失败项记入 {@code failedSet}
+     * 并行重置为 NOT-STARTED 集群模式，失败项记入 {@code failedSet}。
      */
     private void modifyToNonStarted(Set<String> toModifySet, Set<String> failedSet) {
         toModifySet.parallelStream()
@@ -167,7 +167,7 @@ public class ClusterAssignServiceImpl implements ClusterAssignService {
     /**
      * 将指定机器及其名下全部 Token 客户端重置为 NOT-STARTED 模式以解绑该机器。
      * machineId 为外部 Token 服务端的 {@code ip:port} 地址时，仅重置其应用内的
-     * Token 客户端。失败的机器 ID 记入结果的失败客户端集合
+     * Token 客户端。失败的机器 ID 记入结果的失败客户端集合。
      */
     @Override
     public ClusterAppAssignResultVO unbindClusterServer(String app, String machineId) {
@@ -206,7 +206,7 @@ public class ClusterAssignServiceImpl implements ClusterAssignService {
     }
 
     /**
-     * 逐个解绑集合中的每台机器，并将各次解绑操作的失败集合合并为一个结果
+     * 逐个解绑集合中的每台机器，并将各次解绑操作的失败集合合并为一个结果。
      */
     @Override
     public ClusterAppAssignResultVO unbindClusterServers(String app, Set<String> machineIdSet) {
@@ -229,7 +229,7 @@ public class ClusterAssignServiceImpl implements ClusterAssignService {
      * 分三步将集群分配映射应用到该应用：属于本应用的条目切换为 Token 服务端模式
      * 并下发传输/流控/命名空间配置；每个条目的客户端集合切换为指向该条目服务端的
      * Token 客户端模式；剩余未分配的机器重置为 NOT-STARTED。
-     * 失败的服务端 ID 与客户端 ID 记入结果
+     * 失败的服务端 ID 与客户端 ID 记入结果。
      */
     @Override
     public ClusterAppAssignResultVO applyAssignToApp(String app, List<ClusterAppAssignMap> clusterMap,
@@ -269,7 +269,7 @@ public class ClusterAssignServiceImpl implements ClusterAssignService {
 
     /**
      * 将 {@code remainingSet} 中剩余（未分配的）机器并行重置为 NOT-STARTED 模式，
-     * 失败项记入 {@code failedSet}；集合为 null 或空时不做任何操作
+     * 失败项记入 {@code failedSet}；集合为 null 或空时不做任何操作。
      */
     private void applyAllRemainingMachineSet(Set<String> remainingSet, Set<String> failedSet) {
         if (remainingSet == null || remainingSet.isEmpty()) {
@@ -292,7 +292,7 @@ public class ClusterAssignServiceImpl implements ClusterAssignService {
 
     /**
      * 将分配映射客户端集合中的每台机器切换为 Token 客户端模式并指向
-     * 该映射的服务端（固定 20ms 请求超时），失败项记入 {@code failedSet}
+     * 该映射的服务端（固定 20ms 请求超时），失败项记入 {@code failedSet}。
      */
     private void applyAllClientConfigChange(String app, ClusterAppAssignMap assignMap,
             Set<String> failedSet) {
@@ -326,7 +326,7 @@ public class ClusterAssignServiceImpl implements ClusterAssignService {
 
     /**
      * 最多等待 10 秒直到给定 Future 完成；失败时记录错误日志
-     * 并将机器 ID 记入 {@code failedSet}
+     * 并将机器 ID 记入 {@code failedSet}。
      */
     private void handleFutureSync(Tuple2<String, CompletableFuture<Void>> futureTuple, Set<String> failedSet) {
         try {
@@ -345,7 +345,7 @@ public class ClusterAssignServiceImpl implements ClusterAssignService {
 
     /**
      * 恢复当前线程的中断标记，按给定消息记录指定机器的失败日志，
-     * 并将机器 ID 记入失败集合
+     * 并将机器 ID 记入失败集合。
      */
     private void onInterrupted(String machineId, String message, InterruptedException ex, Set<String> failedSet) {
         Thread.currentThread().interrupt();
@@ -355,7 +355,7 @@ public class ClusterAssignServiceImpl implements ClusterAssignService {
 
     /**
      * 依次为已分配的服务端下发 Token 服务端配置：传输配置
-     * （固定 600 秒空闲时间）、流控配置、命名空间集合
+     * （固定 600 秒空闲时间）、流控配置、命名空间集合。
      */
     private CompletableFuture<Void> applyServerConfigChange(String app, String ip, int commandPort,
             ClusterAppAssignMap assignMap) {
@@ -369,7 +369,7 @@ public class ClusterAssignServiceImpl implements ClusterAssignService {
 
     /**
      * 向 Token 服务端下发最大允许 QPS 流控配置，
-     * 值缺失、非正数或大于 200000 时跳过
+     * 值缺失、非正数或大于 200000 时跳过。
      */
     private CompletableFuture<Void> applyServerFlowConfigChange(String app, String ip, int commandPort,
             ClusterAppAssignMap assignMap) {
@@ -382,7 +382,7 @@ public class ClusterAssignServiceImpl implements ClusterAssignService {
     }
 
     /**
-     * 向 Token 服务端下发命名空间集合，集合为 null 或空时跳过
+     * 向 Token 服务端下发命名空间集合，集合为 null 或空时跳过。
      */
     private CompletableFuture<Void> applyServerNamespaceSetConfig(String app, String ip, int commandPort,
             ClusterAppAssignMap assignMap) {
@@ -393,14 +393,14 @@ public class ClusterAssignServiceImpl implements ClusterAssignService {
         return sentinelApiClient.modifyClusterServerNamespaceSet(app, ip, commandPort, namespaceSet);
     }
 
-    /** 修改指定命令端口机器的集群模式 */
+    /** 修改指定命令端口机器的集群模式。 */
     private CompletableFuture<Void> modifyMode(String ip, int port, int mode) {
         return sentinelApiClient.modifyClusterMode(ip, port, mode);
     }
 
     /**
      * 从分配映射的机器 ID 解析命令端口，解析失败时
-     * 回退为 {@link ServerTransportConfig#DEFAULT_PORT}
+     * 回退为 {@link ServerTransportConfig#DEFAULT_PORT}。
      */
     private int parsePort(ClusterAppAssignMap assignMap) {
         return MachineUtils.parseCommandPort(assignMap.getMachineId())

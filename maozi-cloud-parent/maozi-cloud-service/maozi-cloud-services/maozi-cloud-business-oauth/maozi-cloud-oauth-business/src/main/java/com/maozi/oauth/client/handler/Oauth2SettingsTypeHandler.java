@@ -55,7 +55,7 @@ public class Oauth2SettingsTypeHandler extends JacksonTypeHandler {
      *
      * @param json 数据库中存储的JSON字符串
      * @return 反序列化后的设置对象（Map类型）
-     * @throws RuntimeException JSON解析失败时抛出
+     * @throws IllegalStateException JSON解析失败时抛出
      */
     @Override
     public Object parse(String json) {

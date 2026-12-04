@@ -51,7 +51,7 @@ public class FakeAuthServiceImpl implements AuthService<HttpServletRequest> {
      */
     static final class AuthUserImpl implements AuthUser {
 
-        /** 序列化版本号 */
+        /** 序列化版本号。 */
         private static final long serialVersionUID = 1L;
 
         /** {@inheritDoc} 始终返回 true，不校验目标与权限。 */

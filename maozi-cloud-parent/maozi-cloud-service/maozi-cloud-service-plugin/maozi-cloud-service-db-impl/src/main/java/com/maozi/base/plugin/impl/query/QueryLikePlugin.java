@@ -4,9 +4,9 @@ import com.github.yulichang.wrapper.MPJLambdaWrapper;
 import com.maozi.base.plugin.BaseQueryPlugin;
 
 /**
- * 模糊匹配查询条件插件
+ * 右模糊匹配查询条件插件
  * <p>
- * 实现 {@code WHERE field LIKE '%data%'} 的 SQL 条件拼接（全模糊匹配）。
+ * 实现 {@code WHERE field LIKE 'data%'} 的 SQL 条件拼接（前缀匹配）。
  * </p>
  *
  * @author maozi

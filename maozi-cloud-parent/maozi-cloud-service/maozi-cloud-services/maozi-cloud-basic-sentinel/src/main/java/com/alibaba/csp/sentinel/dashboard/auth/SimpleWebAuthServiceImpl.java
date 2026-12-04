@@ -54,7 +54,7 @@ public class SimpleWebAuthServiceImpl implements AuthService<HttpServletRequest>
      */
     public static final class SimpleWebAuthUserImpl implements AuthUser {
 
-        /** 序列化版本号 */
+        /** 序列化版本号。 */
         private static final long serialVersionUID = 1L;
 
         /** 登录用户名。 */

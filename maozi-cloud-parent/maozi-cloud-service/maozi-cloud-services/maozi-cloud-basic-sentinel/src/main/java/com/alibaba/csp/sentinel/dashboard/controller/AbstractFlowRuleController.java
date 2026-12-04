@@ -30,6 +30,7 @@ import java.util.function.Consumer;
 /**
  * 流控规则控制器（v1 与 v2）的公共基类：持有仓储/拉取/推送的公共装配，
  * 并封装查询、新增、保存推送、删除推送的通用逻辑，子类只保留各自的 API 差异。
+ *
  * @author maozi
  * @date 2026/11/22
  */

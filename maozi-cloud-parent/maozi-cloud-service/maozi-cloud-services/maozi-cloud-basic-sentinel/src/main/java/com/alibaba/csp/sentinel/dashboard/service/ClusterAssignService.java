@@ -22,7 +22,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 应用集群 Token 服务端与客户端的分配及解绑服务
+ * 应用集群 Token 服务端与客户端的分配及解绑服务。
  *
  * @author Eric Zhao
  * @date 2026/11/22
@@ -31,7 +31,7 @@ import java.util.Set;
 public interface ClusterAssignService {
 
     /**
-     * 解绑指定的集群服务端及其客户端
+     * 解绑指定的集群服务端及其客户端。
      *
      * @param app 应用名
      * @param machineId 有效的机器 ID（{@code host@commandPort}）
@@ -40,7 +40,7 @@ public interface ClusterAssignService {
     ClusterAppAssignResultVO unbindClusterServer(String app, String machineId);
 
     /**
-     * 解绑一组集群服务端及其客户端
+     * 解绑一组集群服务端及其客户端。
      *
      * @param app 应用名
      * @param machineIdSet 有效机器 ID（{@code host@commandPort}）集合
@@ -49,7 +49,7 @@ public interface ClusterAssignService {
     ClusterAppAssignResultVO unbindClusterServers(String app, Set<String> machineIdSet);
 
     /**
-     * 为指定应用执行集群服务端与客户端的分配
+     * 为指定应用执行集群服务端与客户端的分配。
      *
      * @param app 应用名
      * @param clusterMap 集群分配映射（服务端 -> 客户端）

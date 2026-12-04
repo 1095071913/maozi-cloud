@@ -19,6 +19,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
  * 控制台认证配置属性，绑定 "auth" 前缀。
+ *
  * @author maozi
  * @date 2026/11/22
  */

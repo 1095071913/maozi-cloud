@@ -16,7 +16,7 @@
 package com.alibaba.csp.sentinel.dashboard.domain.vo.gateway.rule;
 
 /**
- * 新增网关流控规则请求 VO
+ * 新增网关流控规则请求 VO。
  *
  * @author cdfive
  * @date 2026/11/22
@@ -24,16 +24,16 @@ package com.alibaba.csp.sentinel.dashboard.domain.vo.gateway.rule;
  */
 public class AddFlowRuleReqVO extends BaseFlowRuleReqVO {
 
-    /** 规则所属 Sentinel 客户端机器的 IP */
+    /** 规则所属 Sentinel 客户端机器的 IP。 */
     private String ip;
 
-    /** 规则所属 Sentinel 客户端机器的端口 */
+    /** 规则所属 Sentinel 客户端机器的端口。 */
     private Integer port;
 
-    /** 规则限流的资源：路由 ID 或 API 名称，取决于 resourceMode */
+    /** 规则限流的资源：路由 ID 或 API 名称，取决于 resourceMode。 */
     private String resource;
 
-    /** 资源模式：0 表示路由 ID，1 表示自定义 API 名称（见 SentinelGatewayConstants） */
+    /** 资源模式：0 表示路由 ID，1 表示自定义 API 名称（见 SentinelGatewayConstants）。 */
     private Integer resourceMode;
 
     /** 获取规则所属 Sentinel 客户端机器的 IP。 */

@@ -31,6 +31,7 @@ import org.springframework.web.bind.annotation.ResponseBody;
 
 /**
  * 接收 Sentinel 客户端心跳请求并注册或更新对应机器的控制器。
+ *
  * @author maozi
  * @date 2026/11/22
  */

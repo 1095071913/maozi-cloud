@@ -21,7 +21,7 @@ import org.springframework.stereotype.Component;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * 授权规则的内存存储
+ * 授权规则的内存存储。
  *
  * @author Eric Zhao
  * @date 2026/11/22
@@ -30,10 +30,10 @@ import java.util.concurrent.atomic.AtomicLong;
 @Component
 public class InMemAuthorityRuleStore extends AbstractInMemoryRuleRepository<AuthorityRuleEntity> {
 
-    /** 存储实体的静态 id 生成器 */
+    /** 存储实体的静态 id 生成器。 */
     private static AtomicLong ids = new AtomicLong(0);
 
-    /** 使用静态计数器生成下一个自增 id */
+    /** 使用静态计数器生成下一个自增 id。 */
     @Override
     protected long nextId() {
         return ids.incrementAndGet();

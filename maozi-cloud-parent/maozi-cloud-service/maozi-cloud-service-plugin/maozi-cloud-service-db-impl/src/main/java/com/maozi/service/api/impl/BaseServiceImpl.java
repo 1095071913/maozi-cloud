@@ -158,7 +158,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
             return new Page<>(DEFAULT_PAGE_CURRENT, DEFAULT_PAGE_SIZE);
         }
 
-        // 分页参数未传时兜底：默认第 1 页、每页 10 条
+        // 页码或每页条数未传时兜底为默认值
         Long currentParam = pageParam.getCurrent();
         long current = currentParam == null ? DEFAULT_PAGE_CURRENT : currentParam;
 

@@ -74,7 +74,7 @@ import java.util.Objects;
 @Slf4j
 public class GatewayExceptionHandler implements ErrorWebExceptionHandler {
 
-    /** 入口日志 Map 的初始容量 */
+    /** 错误日志 Map 的初始容量 */
     private static final int LOG_MAP_INITIAL_CAPACITY = 8;
 
     /** HTTP 消息读取器列表，用于解析请求体 */

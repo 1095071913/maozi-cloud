@@ -88,6 +88,8 @@ public class MybatisPlusLog implements Log {
      * <p>
      * 将 SQL 的 Preparing 和 Parameters 信息收集到线程变量中，
      * 并将参数值替换到 SQL 的占位符中，形成完整的可执行 SQL。
+     * 仅当日志内容为 SQL 准备语句或参数信息时才初始化线程变量，
+     * 避免非 SQL 的 debug 输出（如启动阶段框架日志）在线程上留下空构建器。
      * </p>
      *
      * @param s SQL 日志内容
@@ -95,27 +97,34 @@ public class MybatisPlusLog implements Log {
     @Override
     public void debug(String s) {
 
-        // 从线程变量中获取 SQL 日志构建器
-        StringBuilder sqlLog = SqlLogContext.CONTEXT.get();
-
-        // 如果当前线程还没有初始化 SQL 日志构建器，则创建并设置到线程变量中
-        if (Objects.isNull(sqlLog)) {
-            sqlLog = new StringBuilder();
-            SqlLogContext.CONTEXT.set(sqlLog);
-        }
-
         // 入参为 null 时直接返回，避免调用 contains 抛 NPE
         if (Objects.isNull(s)) {
             return;
         }
 
+        // 是否为 SQL 准备语句（结果复用，避免分支内重复调用 contains）
+        boolean preparing = s.contains(PREPARING_PREFIX);
+
+        // 是否为 SQL 参数信息（与准备语句互斥；两者皆否时为非 SQL 内容，直接返回不收集）
+        boolean parameters = !preparing && s.contains(PARAMETERS_PREFIX);
+        if (!preparing && !parameters) {
+            return;
+        }
+
+        // 从线程变量中获取 SQL 日志构建器；确认是 SQL 内容后才创建并设置到线程变量
+        StringBuilder sqlLog = SqlLogContext.CONTEXT.get();
+        if (Objects.isNull(sqlLog)) {
+            sqlLog = new StringBuilder();
+            SqlLogContext.CONTEXT.set(sqlLog);
+        }
+
         // 处理 SQL 准备语句：提取 SQL 模板（包含 ? 占位符）
-        if (s.contains(PREPARING_PREFIX)) {
+        if (preparing) {
             s = s.replace(PREPARING_PREFIX, SymbolConstant.EMPTY);
             sqlLog.append(s);
 
-        // 处理 SQL 参数：将参数值替换到 SQL 模板中的 ? 占位符位置（与准备语句互斥，使用 else if）
-        } else if (s.contains(PARAMETERS_PREFIX)) {
+        // 处理 SQL 参数：将参数值替换到 SQL 模板中的 ? 占位符位置（与准备语句互斥）
+        } else {
 
             s = s.replace(PARAMETERS_PREFIX, SymbolConstant.EMPTY);
 

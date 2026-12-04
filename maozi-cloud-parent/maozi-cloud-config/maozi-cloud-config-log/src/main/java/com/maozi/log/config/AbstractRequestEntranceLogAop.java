@@ -69,7 +69,7 @@ public abstract class AbstractRequestEntranceLogAop {
      *   <li>记录请求基本信息</li>
      *   <li>执行业务方法</li>
      *   <li>捕获异常并转换为统一错误结果（容器中注册的透传异常原样上抛，Error 记录后原样上抛）</li>
-     *   <li>在 finally 块中记录 SQL 日志并按结果分类输出日志</li>
+     *   <li>在 finally 块中记录 SQL 日志（记录后清理线程变量）并按结果分类输出日志</li>
      * </ol>
      * </p>
      *
@@ -138,10 +138,12 @@ public abstract class AbstractRequestEntranceLogAop {
 
         } finally {
 
-            // 记录本次请求过程中执行的 SQL 日志（从 ThreadLocal 中获取）
+            // 记录本次请求过程中执行的 SQL 日志（从 ThreadLocal 中获取），记录完成后立即清理：
+            // 保证 SQL 日志与请求一一对应，避免线程复用时残留内容累积到后续请求的入口日志
             StringBuilder sqlLog = SqlLogContext.CONTEXT.get();
             if (ObjectUtil.isNotNull(sqlLog)) {
                 logs.put(LogTag.SQL, sqlLog.toString());
+                SqlLogContext.CONTEXT.remove();
             }
 
             // 透传异常与 Error 已在异常分支记录日志，不再重复输出（finally 中不使用 return，避免丢弃返回值）

@@ -9,8 +9,11 @@ import java.util.concurrent.CopyOnWriteArrayList;
 /**
  * 请求链路上下文持有器父类
  * <p>
- * 内部持有 {@link TransmittableThreadLocal}，封装上下文值的获取、设置与清理，
- * 支持线程池和异步场景下的上下文传递。
+ * 内部持有线程上下文载体，封装上下文值的获取、设置与清理。
+ * 默认使用 {@link TransmittableThreadLocal}，支持线程池和异步场景下的上下文传递；
+ * 不需要跨线程传递的上下文（如 SQL 日志）可通过
+ * {@link #AbstractRequestContextHolder(ThreadLocal)} 注入普通 {@link ThreadLocal}，
+ * 避免子线程在创建时继承父线程的同一对象引用造成数据串积。
  * 子类在单例初始化后通过 {@link #register()} 注册到持有器注册表，
  * 供 {@link #removeAll()} 循环清理所有继承了本类的上下文。
  * </p>
@@ -25,12 +28,29 @@ public abstract class AbstractRequestContextHolder<T> {
     private static final List<AbstractRequestContextHolder<?>> HOLDERS = new CopyOnWriteArrayList<>();
 
     /** 当前线程的上下文值 */
-    private final TransmittableThreadLocal<T> context = new TransmittableThreadLocal<>();
+    private final ThreadLocal<T> context;
 
     /**
      * 构造方法，不包含任何业务逻辑
+     * <p>
+     * 默认使用 {@link TransmittableThreadLocal}，支持线程池和异步场景下的上下文传递。
+     * </p>
      */
     protected AbstractRequestContextHolder() {
+        this(new TransmittableThreadLocal<>());
+    }
+
+    /**
+     * 构造方法，注入自定义的线程上下文载体
+     * <p>
+     * 供不需要跨线程传递的上下文（如 SQL 日志构建器）使用普通 {@link ThreadLocal}，
+     * 保证值仅当前线程可见，不被新建线程继承。
+     * </p>
+     *
+     * @param context 线程上下文载体
+     */
+    protected AbstractRequestContextHolder(ThreadLocal<T> context) {
+        this.context = context;
     }
 
     /**

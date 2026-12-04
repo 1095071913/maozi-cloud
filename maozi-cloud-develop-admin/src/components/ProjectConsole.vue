@@ -438,7 +438,24 @@
                   {{ svcVisual(s).icon || svcName(s).charAt(0).toUpperCase() }}
                 </div>
                 <div class="pc-svc-title">
-                  <span class="pc-svc-name mono-text" :title="s">{{ svcName(s) }}</span>
+                  <div class="pc-svc-name-row">
+                    <span class="pc-svc-name mono-text" :title="s">{{ svcName(s) }}</span>
+                    <!-- 容器 IP 徽标：随资源统计轮询刷新，仅运行中的容器有值（多网络逗号分隔） -->
+                    <span
+                      v-if="isRunning(s) && composeStats[s]?.ip"
+                      class="pc-svc-ip mono-text"
+                      :title="`容器 IP：${composeStats[s]!.ip}（随资源统计轮询刷新）`"
+                    >
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="18" cy="5" r="3" />
+                        <circle cx="6" cy="12" r="3" />
+                        <circle cx="18" cy="19" r="3" />
+                        <path d="M8.59 13.51l6.83 3.98" />
+                        <path d="M15.41 6.51l-6.82 3.98" />
+                      </svg>
+                      {{ composeStats[s]!.ip }}
+                    </span>
+                  </div>
                   <span class="pc-svc-state" :class="stateClass(s)"><i></i>{{ stateText(s) }}</span>
                 </div>
               </div>
@@ -832,7 +849,24 @@
                   {{ svcVisual(s.name).icon || appSvcName(s.base ?? s.name).charAt(0).toUpperCase() }}
                 </div>
                 <div class="pc-svc-title">
-                  <span class="pc-svc-name mono-text" :title="s.name">{{ appSvcName(s.base ?? s.name) }}</span>
+                  <div class="pc-svc-name-row">
+                    <span class="pc-svc-name mono-text" :title="s.name">{{ appSvcName(s.base ?? s.name) }}</span>
+                    <!-- 容器 IP 徽标：随资源统计轮询刷新，仅运行中的容器有值（多网络逗号分隔） -->
+                    <span
+                      v-if="isAppSvcRunning(appSvcTab, s.name) && appStat(appSvcTab, s.name)?.ip"
+                      class="pc-svc-ip mono-text"
+                      :title="`容器 IP：${appStat(appSvcTab, s.name)!.ip}（随资源统计轮询刷新）`"
+                    >
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="18" cy="5" r="3" />
+                        <circle cx="6" cy="12" r="3" />
+                        <circle cx="18" cy="19" r="3" />
+                        <path d="M8.59 13.51l6.83 3.98" />
+                        <path d="M15.41 6.51l-6.82 3.98" />
+                      </svg>
+                      {{ appStat(appSvcTab, s.name)!.ip }}
+                    </span>
+                  </div>
                   <div class="pc-svc-badges">
                     <span class="pc-svc-state" :class="isAppSvcRunning(appSvcTab, s.name) ? 'on' : 'off'">
                       <i></i>{{ isAppSvcRunning(appSvcTab, s.name) ? '运行中' : '已停止' }}
@@ -967,9 +1001,9 @@
             </div>
           </div>
 
-          <!-- 全链路日志：仅微服务 Tab，放在服务列表下方 -->
-          <div v-if="appSvcTab === 'distributeds' && activeAppSvcServices.length" class="pas-trace-row">
-            <span class="pas-trace-hint">输入链路 ID，跨所有运行中的微服务与 nginx 入口检索日志</span>
+          <!-- 全链路日志：单体 / 微服务 Tab 均可用（按当前 Tab 的变体检索），放在服务列表下方 -->
+          <div v-if="activeAppSvcServices.length" class="pas-trace-row">
+            <span class="pas-trace-hint">输入链路 ID，跨所有运行中的{{ APP_SVC_LABELS[appSvcTab] }}与 nginx 入口检索日志</span>
             <button class="pc-btn cyan" @click="openTraceQuery">🔍 全链路日志查询</button>
           </div>
           </div>
@@ -3105,7 +3139,7 @@
             </div>
             <div>
               <div class="pcd-title">全链路日志查询</div>
-              <div class="pcd-subtitle">输入链路 ID（trace ID），跨所有运行中的微服务与 nginx 入口检索日志（含异常堆栈）</div>
+              <div class="pcd-subtitle">输入链路 ID（trace ID），跨所有运行中的{{ APP_SVC_LABELS[appSvcTab] }}与 nginx 入口检索日志（含异常堆栈）</div>
             </div>
           </div>
           <button class="pcd-close" type="button" @click="traceVisible = false">✕</button>
@@ -5716,7 +5750,7 @@ async function confirmSshClone(): Promise<void> {
   }
 }
 
-/** ===== 全链路日志查询：按链路 ID 检索所有运行中微服务容器的日志（每条含异常堆栈） ===== */
+/** ===== 全链路日志查询：按链路 ID 检索当前变体（单体/微服务）所有运行中容器的日志（每条含异常堆栈） ===== */
 const traceVisible = ref(false)
 const traceId = ref('')
 const traceLoading = ref(false)
@@ -5832,7 +5866,7 @@ async function runTraceQuery(): Promise<void> {
   traceCollapsed.value = {}
   traceSummary.value = ''
   try {
-    const r = await api.projects.traceLogQuery(kw)
+    const r = await api.projects.traceLogQuery(kw, undefined, appSvcTab.value)
     if (r.ok && r.data) {
       traceEntries.value = r.data.entries
       traceSummary.value = r.data.message
@@ -9892,6 +9926,45 @@ onMounted(loadState)
 
 .pc-svc:not(.on) .pc-svc-name {
   color: #8a94a6;
+}
+
+/* 名称行：服务名 + IP 徽标同一横排（名称过长省略，徽标不缩）。
+ * align-self 撑满整行——pc-svc-title 的 align-items:flex-start 会让子项收缩为内容宽，
+ * 不撑满时 IP 徽标的 margin-left:auto 无空间可推、无法贴右 */
+.pc-svc-name-row {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+}
+
+/* 容器 IP 徽标：网络节点图标 + 地址（信息型蓝，与运行/健康绿区分）；名称行内靠右，
+ * 离卡片右缘留 ~20px 呼吸空间（顶栏自带 16px 内边距 + 此处 4px） */
+.pc-svc-ip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  margin-left: auto;
+  margin-right: 4px;
+  max-width: 65%;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  color: #2563eb;
+  background: #eff6ff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pc-svc-ip svg {
+  width: 10px;
+  height: 10px;
+  flex-shrink: 0;
 }
 
 /* 状态胶囊：浅灰 = 停止，浅绿 = 运行 */

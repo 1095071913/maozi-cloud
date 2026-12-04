@@ -175,10 +175,11 @@ export interface ElectronApi {
     ) => Promise<PlatformResult>
     /** 应用服务全量启动/关闭（start 前自动互斥关闭另一变体） */
     appServiceAll: (variant: string, action: string, sid?: string, opts?: { foreground?: boolean }) => Promise<PlatformResult>
-    /** 全链路日志查询：按链路 ID 检索所有运行中微服务容器的日志，每条命中日志含异常堆栈 / 多行消息 */
+    /** 全链路日志查询：按链路 ID 检索指定变体（单体/微服务，缺省微服务）所有运行中服务容器的日志，每条命中日志含异常堆栈 / 多行消息 */
     traceLogQuery: (
       traceId: string,
-      tail?: number
+      tail?: number,
+      variant?: string
     ) => Promise<IpcResult<{ entries: TraceLogEntry[]; message: string }>>
     /** 远程服务器（SSH）：可用 Linux 密钥列表 */
     sshConfigs: () => Promise<IpcResult<Array<{ id: string; name: string; address: string }>>>

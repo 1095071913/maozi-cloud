@@ -3130,33 +3130,45 @@ async function computeAppSvcStats(): Promise<AppSvcStatsData> {
     }
   }
   if (pairs.length > 0) {
-    const names = pairs.map((p) => p.name)
-    const [statsRes, inspRes] = await Promise.all([
-      projExec('docker', ['stats', '--no-stream', '--format', '{{.Name}}:{{.CPUPerc}}:{{.MemUsage}}'], {
-        timeout: 15_000
-      }),
-      // inspect 走 projExec 路由（远程绑定时查远端 docker，本地 exec 会查错机器）
-      projExec(
-        'docker',
-        ['inspect', '--format', '{{.Name}} {{.HostConfig.Memory}} {{.HostConfig.NanoCpus}}', ...names],
-        { timeout: 15_000 }
-      ).catch(() => null),
-      specsPromise
-    ])
+    // stats 先行：yml 解析的名单含从未创建 / 已 down 移除的容器，docker inspect 遇不存在的名字会整体
+    // 报错（exit 1，本地 promisify 与远端 sshExec 均直接抛错），故 inspect 目标以 stats 实际返回
+    // （= 运行中）的容器为准，在 stats 完成后再执行（specsPromise 仍全程并行）
+    const statsRes = await projExec('docker', ['stats', '--no-stream', '--format', '{{.Name}}:{{.CPUPerc}}:{{.MemUsage}}'], {
+      timeout: 15_000
+    })
     const byName = new Map<string, ReturnType<typeof parseStatsLine>>()
     for (const line of statsRes.stdout.split('\n')) {
       const e = parseStatsLine(line)
       if (e) byName.set(e.name, e)
     }
     const limitByName = new Map<string, { mem: number; cpus: number }>()
+    /** 容器名 → IP（多网络逗号分隔；无 IP 不入表） */
+    const ipByName = new Map<string, string>()
+    const running = pairs.map((p) => p.name).filter((n) => byName.has(n))
+    // inspect 走 projExec 路由（远程绑定时查远端 docker，本地 exec 会查错机器）；
+    // 行尾按网络逐个输出 IP（容器名 / 配额均不含空格，故 IP 从第 4 段起取）
+    const inspRes = running.length
+      ? await projExec(
+          'docker',
+          [
+            'inspect',
+            '--format',
+            '{{.Name}} {{.HostConfig.Memory}} {{.HostConfig.NanoCpus}} {{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}',
+            ...running
+          ],
+          { timeout: 15_000 }
+        ).catch(() => null)
+      : null
     if (inspRes) {
       for (const line of inspRes.stdout.trim().split('\n')) {
         if (!line.trim()) continue
-        const [rawName, memStr, cpusStr] = line.trim().split(' ')
+        const [rawName, memStr, cpusStr, ...ips] = line.trim().split(' ')
         limitByName.set(rawName.replace(/^\//, ''), {
           mem: parseInt(memStr ?? '0', 10) || 0,
           cpus: (parseInt(cpusStr ?? '0', 10) || 0) / 1e9
         })
+        const ip = ips.filter(Boolean).join(', ')
+        if (ip) ipByName.set(rawName.replace(/^\//, ''), ip)
       }
     }
     for (const p of pairs) {
@@ -3167,7 +3179,8 @@ async function computeAppSvcStats(): Promise<AppSvcStatsData> {
         cpuPercent: e.cpuPercent,
         memUsed: e.memUsed,
         memLimit: cgroup?.mem ?? 0,
-        cpusLimit: +(cgroup?.cpus ?? 0).toFixed(2)
+        cpusLimit: +(cgroup?.cpus ?? 0).toFixed(2),
+        ip: ipByName.get(p.name)
       }
     }
   }
@@ -3664,19 +3677,21 @@ ipcMain.handle('projects:appServicesStats', async (_e, preferCacheArg?: boolean)
   })
 
   /**
-   * 全链路日志查询：按链路 ID（trace ID）检索分布式变体所有运行容器的日志：微服务日志文件
-   * （/application/<服务名>/logs/*.log）+ 入口 nginx 容器的访问日志（写 /dev/stdout 由 docker 接管，
+   * 全链路日志查询：按链路 ID（trace ID）检索指定变体（单体/微服务）所有运行容器的日志：服务日志文件
+   * （/application/<服务名>/logs/*.log，两变体镜像同构）+ 入口 nginx 容器的访问日志（写 /dev/stdout 由 docker 接管，
    * 经 docker logs 抽取，TID 取自网关响应头 X-TraceId，与各服务 MDC 的 traceId 同源）。
    * 一条日志的首行带 TID，异常堆栈 / 多行消息在后续行（不含 TID）：由 TRACE_LOG_AWK 按整条日志抽取，
    * 任一行命中即返回整条（含堆栈）；每容器只取最近 tail 条命中，返回按首行时间跨服务排序
    */
-  ipcMain.handle('projects:traceLogQuery', async (_e, traceId: string, tailArg?: number) => {
+  ipcMain.handle('projects:traceLogQuery', async (_e, traceId: string, tailArg?: number, variantArg?: string) => {
     try {
       const b = getBinding()
       if (!b) throw new Error('尚未绑定项目')
       const kw = String(traceId ?? '').trim()
       if (!kw || kw.length < 4) throw new Error('请输入至少 4 个字符的链路 ID')
       if (!/^[A-Za-z0-9_-]+$/.test(kw)) throw new Error('链路 ID 仅支持字母、数字、中划线、下划线')
+      const variant: AppSvcVariant = variantArg === 'monomer' ? 'monomer' : 'distributeds'
+      const scopeLabel = variant === 'monomer' ? '单体服务' : '微服务'
       const tail = Math.min(Math.max(parseInt(String(tailArg ?? 5000), 10) || 5000, 100), 20000)
       await checkDockerCompose()
       const pathEnv = await getShellPath()
@@ -3686,10 +3701,10 @@ ipcMain.handle('projects:appServicesStats', async (_e, preferCacheArg?: boolean)
       const { stdout: psOut } = await exec('docker', ['ps', '--format', '{{.Names}}'], { timeout: 15_000, env })
       const runningSet = new Set(psOut.split(/\r?\n/).map((l) => l.trim()).filter(Boolean))
 
-      // 查 services / nginx 两个 yml 定义的容器（不含 admin）：微服务日志写到文件，nginx 日志走 stdout。
+      // 查该变体 services / nginx 两个 yml 定义的容器（不含 admin）：服务日志写到文件，nginx 日志走 stdout。
       // 服务名/容器名含 ${ENVIRONMENT}/${VERSION} 占位：须按 业务.env/系统环境 插值成真实名称，
       // 否则与 docker ps 的实际容器名（如 maozi-cloud-gateway-service-dev-main）比对不上
-      const def = APP_SVC_DEFS.distributeds
+      const def = APP_SVC_DEFS[variant]
       const interp = await appSvcNameValues()
       const svcNames: Record<string, string> = {}
       const nginxContainers = new Set<string>()
@@ -3765,7 +3780,7 @@ ipcMain.handle('projects:appServicesStats', async (_e, preferCacheArg?: boolean)
       if (allHits.length === 0) {
         return {
           ok: true,
-          data: { entries: [], message: `未在任何运行中的微服务 / nginx 入口日志中找到包含「${kw}」的记录` }
+          data: { entries: [], message: `未在任何运行中的${scopeLabel} / nginx 入口日志中找到包含「${kw}」的记录` }
         }
       }
       const svcCount = new Set(allHits.map((h) => h.service)).size
@@ -3965,9 +3980,17 @@ ipcMain.handle('projects:appServicesStats', async (_e, preferCacheArg?: boolean)
         projExec('docker', ['stats', '--no-stream', '--format', '{{.Name}}:{{.CPUPerc}}:{{.MemUsage}}'], {
           timeout: 15_000
         }),
-        projExec('docker', ['inspect', '--format', '{{.Name}} {{.HostConfig.Memory}} {{.HostConfig.NanoCpus}}', ...nameByService.values()], {
-          timeout: 15_000
-        }).catch(() => null),
+        // 行尾按网络逐个输出 IP（容器名 / 配额均不含空格，故 IP 从第 4 段起取）
+        projExec(
+          'docker',
+          [
+            'inspect',
+            '--format',
+            '{{.Name}} {{.HostConfig.Memory}} {{.HostConfig.NanoCpus}} {{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}',
+            ...nameByService.values()
+          ],
+          { timeout: 15_000 }
+        ).catch(() => null),
         specsPromise
       ])
       const byName = new Map<string, ReturnType<typeof parseStatsLine>>()
@@ -3977,14 +4000,18 @@ ipcMain.handle('projects:appServicesStats', async (_e, preferCacheArg?: boolean)
       }
       // 真实资源配额：Memory 为 0 表示内存未限制；NanoCpus 折算 CPU 核数，0 表示未限制
       const limitByName = new Map<string, { mem: number; cpus: number }>()
+      /** 容器名 → IP（多网络逗号分隔；无 IP 不入表） */
+      const ipByName = new Map<string, string>()
       if (inspRes) {
         for (const line of inspRes.stdout.trim().split('\n')) {
           if (!line.trim()) continue
-          const [rawName, memStr, cpusStr] = line.trim().split(' ')
+          const [rawName, memStr, cpusStr, ...ips] = line.trim().split(' ')
           limitByName.set(rawName.replace(/^\//, ''), {
             mem: parseInt(memStr ?? '0', 10) || 0,
             cpus: (parseInt(cpusStr ?? '0', 10) || 0) / 1e9
           })
+          const ip = ips.filter(Boolean).join(', ')
+          if (ip) ipByName.set(rawName.replace(/^\//, ''), ip)
         }
         for (const [svc, name] of nameByService) {
           const e = byName.get(name)
@@ -3994,7 +4021,8 @@ ipcMain.handle('projects:appServicesStats', async (_e, preferCacheArg?: boolean)
             cpuPercent: e.cpuPercent,
             memUsed: e.memUsed,
             memLimit: cgroup?.mem ?? 0,
-            cpusLimit: +(cgroup?.cpus ?? 0).toFixed(2)
+            cpusLimit: +(cgroup?.cpus ?? 0).toFixed(2),
+            ip: ipByName.get(name)
           }
         }
       } else {

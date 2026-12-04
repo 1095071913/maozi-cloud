@@ -97,6 +97,8 @@ export interface ComposeServiceStats {
   memLimit: number
   /** CPU 配额（核数，如 2 = 2 核）；0 = 未设置限制 */
   cpusLimit: number
+  /** 容器 IP（多网络时逗号分隔）；未运行 / host 网络等无 IP 时缺省 */
+  ip?: string
 }
 
 /** 全链路日志查询：单条命中日志（保持日志文件原样，含异常堆栈 / 多行消息等后续行） */

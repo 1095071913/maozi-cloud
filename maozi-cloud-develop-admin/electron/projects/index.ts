@@ -1541,6 +1541,17 @@ END {
 const TRACE_LOG_SH =
   'exec awk -v kw="$1" -v n="$2" -v cap="$3" -v emax="$4" "$5" /application/*/logs/*.log 2>/dev/null'
 
+/** nginx 访问日志的读取窗口（最近行数；访问日志单条一行，行数≈条数），窗口内再由 awk 限流最近 n 条命中 */
+const TRACE_LOG_NGINX_TAIL_LINES = 100000
+
+/** 全链路日志抽取的 nginx 容器命令（在宿主机执行，非 docker exec）：nginx 访问日志写 /dev/stdout 由 docker 接管，
+ *  容器内没有日志文件，改经 docker logs 取最近若干行再交同一 awk 程序抽取；
+ *  位置参数 $1 读取行数、$2 容器名、$3~$6 同 TRACE_LOG_SH 的 $1~$4。
+ *  docker logs 会把容器 stdout/stderr 分别落到自身 stdout/stderr：访问日志在 stdout，error_log 在 stderr 且不带 TID，
+ *  2>/dev/null 丢弃 stderr——混入会黏到上一条访问日志的正文里（--stdout/--stderr 标志 Docker 23 起已移除） */
+const TRACE_LOG_NGINX_SH =
+  'docker logs --tail "$1" "$2" 2>/dev/null | awk -v kw="$3" -v n="$4" -v cap="$5" -v emax="$6" "$7"'
+
 /** 解析 TRACE_LOG_AWK 的输出：每行一条命中日志（行内以 US 分隔原日志各行），RS 开头的末行是被淘汰的条数 */
 function parseTraceLogOutput(stdout: string, service: string): { entries: TraceLogEntry[]; dropped: number } {
   const entries: TraceLogEntry[] = []
@@ -3653,7 +3664,9 @@ ipcMain.handle('projects:appServicesStats', async (_e, preferCacheArg?: boolean)
   })
 
   /**
-   * 全链路日志查询：按链路 ID（trace ID）检索分布式变体所有运行容器的日志文件（/application/<服务名>/logs/*.log）。
+   * 全链路日志查询：按链路 ID（trace ID）检索分布式变体所有运行容器的日志：微服务日志文件
+   * （/application/<服务名>/logs/*.log）+ 入口 nginx 容器的访问日志（写 /dev/stdout 由 docker 接管，
+   * 经 docker logs 抽取，TID 取自网关响应头 X-TraceId，与各服务 MDC 的 traceId 同源）。
    * 一条日志的首行带 TID，异常堆栈 / 多行消息在后续行（不含 TID）：由 TRACE_LOG_AWK 按整条日志抽取，
    * 任一行命中即返回整条（含堆栈）；每容器只取最近 tail 条命中，返回按首行时间跨服务排序
    */
@@ -3673,44 +3686,68 @@ ipcMain.handle('projects:appServicesStats', async (_e, preferCacheArg?: boolean)
       const { stdout: psOut } = await exec('docker', ['ps', '--format', '{{.Names}}'], { timeout: 15_000, env })
       const runningSet = new Set(psOut.split(/\r?\n/).map((l) => l.trim()).filter(Boolean))
 
-      // 仅查 services yml 定义的容器（不含 admin），日志写到文件而非 stdout。
+      // 查 services / nginx 两个 yml 定义的容器（不含 admin）：微服务日志写到文件，nginx 日志走 stdout。
       // 服务名/容器名含 ${ENVIRONMENT}/${VERSION} 占位：须按 业务.env/系统环境 插值成真实名称，
       // 否则与 docker ps 的实际容器名（如 maozi-cloud-gateway-service-dev-main）比对不上
-      const servicesYml = path.join(b.path, APP_SVC_DEFS.distributeds.dir, APP_SVC_DEFS.distributeds.servicesFile)
+      const def = APP_SVC_DEFS.distributeds
       const interp = await appSvcNameValues()
-      const rawNames = parseServiceContainerNames(fs.readFileSync(servicesYml, 'utf8'))
       const svcNames: Record<string, string> = {}
-      for (const [svc, container] of Object.entries(rawNames)) {
-        svcNames[interpolateTemplate(svc, interp)] = interpolateTemplate(container, interp)
+      const nginxContainers = new Set<string>()
+      for (const file of [def.servicesFile, def.nginxFile]) {
+        const rawNames = parseServiceContainerNames(fs.readFileSync(path.join(b.path, def.dir, file), 'utf8'))
+        for (const [svc, container] of Object.entries(rawNames)) {
+          const containerName = interpolateTemplate(container, interp)
+          svcNames[interpolateTemplate(svc, interp)] = containerName
+          if (file === def.nginxFile) nginxContainers.add(containerName)
+        }
       }
 
-      // 逐容器并行抽取命中日志（含异常堆栈）
+      // 逐容器并行抽取命中日志（含异常堆栈）；nginx 容器日志走 stdout，改在宿主机经 docker logs 抽取
       const allHits: TraceLogEntry[] = []
       let dropped = 0
       const jobs: Promise<void>[] = []
       for (const [svc, container] of Object.entries(svcNames)) {
         if (!runningSet.has(container)) continue
+        const isNginx = nginxContainers.has(container)
         jobs.push(
           (async () => {
             try {
-              const { stdout } = await exec(
-                'docker',
-                [
-                  'exec',
-                  container,
-                  'sh',
-                  '-c',
-                  TRACE_LOG_SH,
-                  // sh -c 的 $0 与位置参数：$1 关键字、$2 条数上限、$3 行数上限、$4 单条行数上限、$5 awk 程序
-                  'sh',
-                  kw,
-                  String(tail),
-                  String(TRACE_LOG_MAX_LINES),
-                  String(TRACE_LOG_ENTRY_MAX_LINES),
-                  TRACE_LOG_AWK
-                ],
-                { timeout: 30_000, env, maxBuffer: 64 * 1024 * 1024 }
-              )
+              const { stdout } = isNginx
+                ? await exec(
+                    'sh',
+                    [
+                      '-c',
+                      TRACE_LOG_NGINX_SH,
+                      // sh -c 的 $0 与位置参数：$1 读取行数、$2 容器名、$3~$6 同容器内命令的 $1~$4、$7 awk 程序
+                      'sh',
+                      String(TRACE_LOG_NGINX_TAIL_LINES),
+                      container,
+                      kw,
+                      String(tail),
+                      String(TRACE_LOG_MAX_LINES),
+                      String(TRACE_LOG_ENTRY_MAX_LINES),
+                      TRACE_LOG_AWK
+                    ],
+                    { timeout: 30_000, env, maxBuffer: 64 * 1024 * 1024 }
+                  )
+                : await exec(
+                    'docker',
+                    [
+                      'exec',
+                      container,
+                      'sh',
+                      '-c',
+                      TRACE_LOG_SH,
+                      // sh -c 的 $0 与位置参数：$1 关键字、$2 条数上限、$3 行数上限、$4 单条行数上限、$5 awk 程序
+                      'sh',
+                      kw,
+                      String(tail),
+                      String(TRACE_LOG_MAX_LINES),
+                      String(TRACE_LOG_ENTRY_MAX_LINES),
+                      TRACE_LOG_AWK
+                    ],
+                    { timeout: 30_000, env, maxBuffer: 64 * 1024 * 1024 }
+                  )
               const parsed = parseTraceLogOutput(stdout, svc)
               for (const entry of parsed.entries) allHits.push(entry)
               dropped += parsed.dropped
@@ -3726,7 +3763,10 @@ ipcMain.handle('projects:appServicesStats', async (_e, preferCacheArg?: boolean)
       allHits.sort((a, b) => a.ts - b.ts)
 
       if (allHits.length === 0) {
-        return { ok: true, data: { entries: [], message: `未在任何运行中的微服务日志中找到包含「${kw}」的记录` } }
+        return {
+          ok: true,
+          data: { entries: [], message: `未在任何运行中的微服务 / nginx 入口日志中找到包含「${kw}」的记录` }
+        }
       }
       const svcCount = new Set(allHits.map((h) => h.service)).size
       const lineCount = allHits.reduce((sum, h) => sum + h.lines.length, 0)
@@ -3736,7 +3776,7 @@ ipcMain.handle('projects:appServicesStats', async (_e, preferCacheArg?: boolean)
           entries: allHits,
           message:
             `共 ${svcCount} 个服务命中 ${allHits.length} 条日志（含异常堆栈共 ${lineCount} 行），已按时间排序` +
-            `（检索范围：每服务最近 ${tail} 条命中日志）` +
+            `（检索范围：每服务最近 ${tail} 条命中日志，nginx 入口为最近 ${TRACE_LOG_NGINX_TAIL_LINES} 行访问日志）` +
             (dropped > 0 ? `；另有 ${dropped} 条更早的命中超出展示上限未展示` : '')
         }
       }

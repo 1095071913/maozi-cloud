@@ -437,12 +437,12 @@
                       :title="
                         isRunning(s) && composeStats[s]
                           ? composeStats[s].cpusLimit > 0
-                            ? `CPU ${composeStats[s].cpuPercent.toFixed(1)}%（配额 ${composeStats[s].cpusLimit} 核）`
-                            : `CPU ${composeStats[s].cpuPercent.toFixed(1)}%（单核语义，可超 100%，未设配额）`
+                            ? `CPU ${composeStats[s].cpuPercent.toFixed(2)}%（配额 ${composeStats[s].cpusLimit} 核）`
+                            : `CPU ${composeStats[s].cpuPercent.toFixed(2)}%（单核语义，可超 100%，未设配额）`
                           : '服务未运行'
                       "
                       >{{
-                        isRunning(s) && composeStats[s] ? `${composeStats[s].cpuPercent.toFixed(1)}%` : '—'
+                        isRunning(s) && composeStats[s] ? `${composeStats[s].cpuPercent.toFixed(2)}%` : '—'
                       }}</b
                     >
                   </div>
@@ -471,12 +471,12 @@
                       :title="
                         isRunning(s) && composeStats[s]
                           ? composeStats[s].memLimit > 0
-                            ? `内存 ${fmtBytes(composeStats[s].memUsed)} / 配额 ${fmtBytes(composeStats[s].memLimit)}`
-                            : `内存 ${fmtBytes(composeStats[s].memUsed)} · 未设容器上限`
+                            ? `内存 ${fmtMem(composeStats[s].memUsed)} / 配额 ${fmtMem(composeStats[s].memLimit)}`
+                            : `内存 ${fmtMem(composeStats[s].memUsed)} · 未设容器上限`
                           : '服务未运行'
                       "
                       >{{
-                        isRunning(s) && composeStats[s] ? fmtBytes(composeStats[s].memUsed) : '—'
+                        isRunning(s) && composeStats[s] ? fmtMem(composeStats[s].memUsed) : '—'
                       }}</b
                     >
                   </div>
@@ -826,12 +826,12 @@
                       :title="
                         isAppSvcRunning(appSvcTab, s.name) && appStat(appSvcTab, s.name)
                           ? appStat(appSvcTab, s.name)!.cpusLimit > 0
-                            ? `CPU ${appStat(appSvcTab, s.name)!.cpuPercent.toFixed(1)}%（配额 ${appStat(appSvcTab, s.name)!.cpusLimit} 核）`
-                            : `CPU ${appStat(appSvcTab, s.name)!.cpuPercent.toFixed(1)}%（单核语义，可超 100%，未设配额）`
+                            ? `CPU ${appStat(appSvcTab, s.name)!.cpuPercent.toFixed(2)}%（配额 ${appStat(appSvcTab, s.name)!.cpusLimit} 核）`
+                            : `CPU ${appStat(appSvcTab, s.name)!.cpuPercent.toFixed(2)}%（单核语义，可超 100%，未设配额）`
                           : '服务未运行'
                       "
                       >{{
-                        isAppSvcRunning(appSvcTab, s.name) && appStat(appSvcTab, s.name) ? `${appStat(appSvcTab, s.name)!.cpuPercent.toFixed(1)}%` : '—'
+                        isAppSvcRunning(appSvcTab, s.name) && appStat(appSvcTab, s.name) ? `${appStat(appSvcTab, s.name)!.cpuPercent.toFixed(2)}%` : '—'
                       }}</b
                     >
                   </div>
@@ -860,12 +860,12 @@
                       :title="
                         isAppSvcRunning(appSvcTab, s.name) && appStat(appSvcTab, s.name)
                           ? appStat(appSvcTab, s.name)!.memLimit > 0
-                            ? `内存 ${fmtBytes(appStat(appSvcTab, s.name)!.memUsed)} / 配额 ${fmtBytes(appStat(appSvcTab, s.name)!.memLimit)}`
-                            : `内存 ${fmtBytes(appStat(appSvcTab, s.name)!.memUsed)} · 未设容器上限`
+                            ? `内存 ${fmtMem(appStat(appSvcTab, s.name)!.memUsed)} / 配额 ${fmtMem(appStat(appSvcTab, s.name)!.memLimit)}`
+                            : `内存 ${fmtMem(appStat(appSvcTab, s.name)!.memUsed)} · 未设容器上限`
                           : '服务未运行'
                       "
                       >{{
-                        isAppSvcRunning(appSvcTab, s.name) && appStat(appSvcTab, s.name) ? fmtBytes(appStat(appSvcTab, s.name)!.memUsed) : '—'
+                        isAppSvcRunning(appSvcTab, s.name) && appStat(appSvcTab, s.name) ? fmtMem(appStat(appSvcTab, s.name)!.memUsed) : '—'
                       }}</b
                     >
                   </div>
@@ -931,7 +931,7 @@
 
           <!-- 全链路日志：仅微服务 Tab，放在服务列表下方 -->
           <div v-if="appSvcTab === 'distributeds' && activeAppSvcServices.length" class="pas-trace-row">
-            <span class="pas-trace-hint">输入链路 ID，跨所有运行中的微服务检索日志</span>
+            <span class="pas-trace-hint">输入链路 ID，跨所有运行中的微服务与 nginx 入口检索日志</span>
             <button class="pc-btn cyan" @click="openTraceQuery">🔍 全链路日志查询</button>
           </div>
           </div>
@@ -3067,7 +3067,7 @@
             </div>
             <div>
               <div class="pcd-title">全链路日志查询</div>
-              <div class="pcd-subtitle">输入链路 ID（trace ID），跨所有运行中的微服务检索日志（含异常堆栈）</div>
+              <div class="pcd-subtitle">输入链路 ID（trace ID），跨所有运行中的微服务与 nginx 入口检索日志（含异常堆栈）</div>
             </div>
           </div>
           <button class="pcd-close" type="button" @click="traceVisible = false">✕</button>
@@ -3112,7 +3112,7 @@
               </button>
               <span class="pcd-log-status">按时间排序</span>
             </div>
-            <div class="pcd-log ptq-lines">
+            <div ref="traceLogBox" class="pcd-log ptq-lines">
               <!-- 每条命中日志：首行 + 其异常堆栈 / 多行消息（按日志文件原样） -->
               <div v-for="(m, i) in traceModels" :key="i" class="ptq-entry">
                 <div class="plg-row ptq-head-row" :class="m.level ? `has-${m.level}` : ''">
@@ -5687,6 +5687,32 @@ const traceEntries = ref<TraceLogEntry[]>([])
 const traceSummary = ref('')
 /** 各条日志是否收起异常堆栈（序号 → true）；默认收起，点「堆栈」或「全部展开堆栈」查看 */
 const traceCollapsed = ref<Record<number, boolean>>({})
+/** 结果日志框：查询完成后滚动到底部（最新日志在最下面） */
+const traceLogBox = ref<HTMLElement>()
+
+/** 滚动结果框到真实底端：屏外条目走 content-visibility 估算高度（34px），真实首行折行后更高，
+ *  一次 scrollTo 只能到估算底端；须逐帧重滚 —— 每帧渲染出一批真实高度、底端下移，直到缺口不再出现 */
+function scrollTraceBottom(): void {
+  let frames = 0
+  const step = (): void => {
+    const el = traceLogBox.value
+    // TODO 临时诊断：定位「查询后未滚到底」在真实环境的成因，确认后移除
+    if (!el || !el.isConnected) {
+      console.warn(`[trace-scroll] 中止：box=${el ? '已断开' : '未绑定'}`)
+      return
+    }
+    // 先量上一帧滚动后重新裂开的缺口（内容增长发生在两帧之间，赋值后立即量恒为 0）
+    const gap = el.scrollHeight - el.scrollTop - el.clientHeight
+    el.scrollTop = el.scrollHeight
+    if (frames === 0 || frames % 10 === 0) {
+      console.log(`[trace-scroll] 帧${frames} gap=${Math.round(gap)} top=${Math.round(el.scrollTop)}/${el.scrollHeight}`)
+    }
+    // 缺口仍大于 2px 且未超帧数上限（约 1.5s）则下一帧继续
+    if (gap > 2 && ++frames < 90) requestAnimationFrame(step)
+    else console.log(`[trace-scroll] 完成：帧${frames} top=${Math.round(el.scrollTop)} 底=${el.scrollHeight - el.clientHeight}`)
+  }
+  requestAnimationFrame(step)
+}
 
 function openTraceQuery(): void {
   traceVisible.value = true
@@ -5774,6 +5800,10 @@ async function runTraceQuery(): Promise<void> {
       const collapsed: Record<number, boolean> = {}
       r.data.entries.forEach((_, i) => (collapsed[i] = true))
       traceCollapsed.value = collapsed
+      // 渲染完成后滚动到底部，直接定位到最新的日志
+      // TODO 临时诊断：确认真实环境滚动成因后移除
+      console.log(`[trace-scroll] 查询完成：${r.data.entries.length} 条，准备滚动`)
+      void nextTick(scrollTraceBottom)
     } else {
       traceError.value = r.error ?? '查询失败'
     }
@@ -6594,6 +6624,14 @@ function fmtBytes(n: number): string {
     i++
   }
   return `${v >= 100 ? v.toFixed(0) : v.toFixed(1)} ${units[i]}`
+}
+
+/** 服务内存格式化：始终以 MiB 显示具体数值（如 1028 MiB），避免 1.0 GiB 这类粗略读数 */
+function fmtMem(n: number): string {
+  if (!n || n <= 0) return '0 MiB'
+  const mib = n / 1024 ** 2
+  if (mib < 1) return fmtBytes(n)
+  return `${mib >= 100 ? mib.toFixed(0) : mib.toFixed(1)} MiB`
 }
 
 /**

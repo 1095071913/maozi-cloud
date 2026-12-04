@@ -29,6 +29,11 @@ server {
     listen       80;
     server_name  _;
 
+    # 访问日志的环境名字段 (nginx.conf 的 log_format 引用 $log_environment):
+    # OpenResty 无 envsubst 模板机制, 运行时从环境变量读取 (需 nginx.conf 的 env 声明),
+    # 未设置 ENVIRONMENT 时输出 '-' (与 logback %X{trace_id:-} 缺省风格一致)
+    set_by_lua_block $log_environment { return os.getenv("ENVIRONMENT") or "-" }
+
     # ---------- 各应用路由片段 (include 为文本级展开, 片段内为 server 级指令) ----------
     include /etc/nginx/conf.d/routes/*.nginx.conf.template;
 

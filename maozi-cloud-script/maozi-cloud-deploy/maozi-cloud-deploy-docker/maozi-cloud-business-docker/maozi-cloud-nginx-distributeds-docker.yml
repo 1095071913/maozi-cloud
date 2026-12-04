@@ -13,6 +13,8 @@ services:
       # 传递部署标识给容器内 Lua (os.getenv 拼接后端容器域名)
       VERSION: ${VERSION:-${APPLICATION_VERSION:-main}}
       ENVIRONMENT: ${ENVIRONMENT:-${APPLICATION_ENVIRONMENT:-dev}}
+      # 访问日志使用北京时间 (需配合 nginx.conf 的 env TZ 声明, worker 才继承到)
+      TZ: Asia/Shanghai
     volumes:
       # 主配置: env 声明 / Docker DNS resolver / Lua 模块路径
       - ./maozi-cloud-business-nginx/config/nginx.conf:/usr/local/openresty/nginx/conf/nginx.conf:ro

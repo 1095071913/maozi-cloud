@@ -259,6 +259,8 @@ export interface ElectronApi {
     initImages: () => Promise<IpcResult<{ images: Array<{ name: string; dir: string; exists: boolean }> }>>
     /** 构建初始化镜像：进入定义目录 docker buildx build -f Dockerfile -t <name> .（日志走会话） */
     initImageBuild: (name: string, sid?: string) => Promise<PlatformResult>
+    /** 探针更新：mvn 编译 maozi-cloud-agent-opentelemetry，产物 jar 覆盖到 business-jdk 镜像目录（日志走会话） */
+    agentUpdate: (sid?: string) => Promise<PlatformResult>
     /** 中断当前正在执行的脚本（进程组 SIGINT/SIGKILL） */
     stopScript: (sid?: string) => Promise<PlatformResult>
     /** 订阅脚本 / 命令执行日志；返回取消订阅函数 */

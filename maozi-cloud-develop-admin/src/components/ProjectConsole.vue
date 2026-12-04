@@ -1784,6 +1784,15 @@
 
       <template #footer>
         <div class="pcd-footer">
+          <button
+            class="pcd-btn plain"
+            type="button"
+            title="Maven 编译 maozi-cloud-agent-opentelemetry，产物 jar 覆盖到 business-jdk 镜像目录"
+            :disabled="runningOf((a) => a.type === 'agentUpdate')"
+            @click="onAgentUpdate"
+          >
+            {{ runningOf((a) => a.type === 'agentUpdate') ? '⏳ 探针更新中' : '🛰 探针更新' }}
+          </button>
           <button class="pcd-btn plain" type="button" @click="loadInitImages">⟳ 刷新</button>
           <button class="pcd-btn primary" type="button" @click="initImagesVisible = false">关闭</button>
         </div>
@@ -3576,6 +3585,7 @@ type LastAction =
   | { type: 'appSvcAll'; variant: 'monomer' | 'distributeds'; action: 'start' | 'stop' | 'restart' }
   | { type: 'hotSwap'; variant: 'monomer' | 'distributeds' }
   | { type: 'initImage'; image: string }
+  | { type: 'agentUpdate' }
   | { type: 'dockerClear' }
   | { type: 'dockerRestart' }
 
@@ -3833,6 +3843,7 @@ function onRerunLast(): Promise<void> {
   if (a.type === 'appSvcAll') return onAppServiceAll(a.action, true)
   if (a.type === 'hotSwap') return toggleHotSwap(a.variant) // 开关重放=再切一次，回到目标状态
   if (a.type === 'initImage') return onInitImageBuild(a.image)
+  if (a.type === 'agentUpdate') return onAgentUpdate()
   if (a.type === 'dockerClear') return onDockerClear(true)
   if (a.type === 'dockerRestart') return restartDocker(true)
   if (a.type === 'gitPull') return onGitPull()
@@ -6208,6 +6219,33 @@ async function onInitImageBuild(name: string): Promise<void> {
     // invoke 被 reject（如主进程未注册处理器）：会话收尾并给出可见错误，不再无感失败
     finishSession(s, false)
     ElMessage.error(`镜像构建发起失败：${(err as Error).message}`)
+  } finally {
+    s.running = false
+    stopRequestedSids.delete(s.id)
+  }
+}
+
+/** 探针更新：mvn clean package 编译 maozi-cloud-agent-opentelemetry，产物 jar 覆盖到 business-jdk 镜像目录，日志走会话 */
+async function onAgentUpdate(): Promise<void> {
+  if (focusRunning((a) => a.type === 'agentUpdate')) return
+  const s = startSession(
+    { type: 'agentUpdate' },
+    {
+      label: '探针更新',
+      icon: '🛰️',
+      title: '探针更新 · Maven 构建',
+      sub: 'maozi-cloud-agent-opentelemetry · mvn clean package 后覆盖 business-jdk 镜像目录 jar'
+    }
+  )
+  try {
+    const r = await api.projects.agentUpdate(s.id)
+    finishSession(s, r.ok)
+    if (!r.ok && !stopRequestedSids.has(s.id)) ElMessage.error(r.error ?? '探针更新失败')
+    else if (r.ok && !stopRequestedSids.has(s.id)) ElMessage.success('探针 jar 已更新，强制重新构建 business-jdk 镜像后生效')
+  } catch (err) {
+    // invoke 被 reject（如主进程未注册处理器）：会话收尾并给出可见错误，不再无感失败
+    finishSession(s, false)
+    ElMessage.error(`探针更新发起失败：${(err as Error).message}`)
   } finally {
     s.running = false
     stopRequestedSids.delete(s.id)

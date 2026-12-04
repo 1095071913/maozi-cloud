@@ -152,6 +152,8 @@ contextBridge.exposeInMainWorld('api', {
     hotSwap: (variant: string, enable: boolean, sid?: string) => ipcRenderer.invoke('projects:hotSwap', variant, enable, sid),
     initImages: () => ipcRenderer.invoke('projects:initImages'),
     initImageBuild: (name: string, sid?: string) => ipcRenderer.invoke('projects:initImageBuild', name, sid),
+    /** 探针更新：mvn 编译 maozi-cloud-agent-opentelemetry 并将 jar 覆盖到 business-jdk 镜像目录（日志走会话） */
+    agentUpdate: (sid?: string) => ipcRenderer.invoke('projects:agentUpdate', sid),
     stopScript: (sid?: string) => ipcRenderer.invoke('projects:stopScript', sid),
     onScriptLog: (cb: (payload: { kind: 'line' | 'update'; text: string; sid?: string }) => void) => {
       const listener = (

@@ -557,6 +557,13 @@ const INIT_BASE_IMAGE_FILE = 'maozi-cloud-script/maozi-cloud-utils/init_base_ima
 /** 初始化镜像构建目录根（相对项目根目录） */
 const DOCKER_IMAGE_DIR = 'maozi-cloud-script/maozi-cloud-deploy/maozi-cloud-deploy-docker-image'
 
+/** OTel 探针扩展模块目录（相对项目根目录）：mvn clean package 编译出自定义扩展 jar */
+const AGENT_OTEL_MODULE_DIR = 'maozi-cloud-parent/maozi-cloud-agent-opentelemetry'
+/** OTel 探针扩展 jar 名（模块 finalName = artifactId） */
+const AGENT_OTEL_JAR = 'maozi-cloud-agent-opentelemetry.jar'
+/** 探针 jar 投放目录：business-jdk 镜像构建目录（Dockerfile COPY 到 /opt/opentelemetry） */
+const AGENT_OTEL_IMAGE_DIR = path.join(DOCKER_IMAGE_DIR, 'maozi-cloud-business-jdk-image')
+
 /** 项目内置 hosts 映射 */
 interface HostsDef {
   ip: string
@@ -4591,6 +4598,62 @@ ipcMain.handle('projects:appServicesStats', async (_e, preferCacheArg?: boolean)
         'buildx', 'build', '-f', 'Dockerfile', '-t', name, '.'
       ], { cwd, timeoutMs: 30 * 60_000, sid })
       send(`✓ 镜像 ${name} 构建完成`)
+      return { ok: true }
+    } catch (err) {
+      return { ok: false, error: (err as Error).message }
+    }
+  })
+
+  /**
+   * 探针更新：进入 maozi-cloud-agent-opentelemetry 执行 mvn clean package -DskipTests，
+   * 编译产物 jar 覆盖到 business-jdk 镜像构建目录（Dockerfile COPY 引用），
+   * 本地/远程绑定各自在对应机器执行，日志走 projects:scriptLog
+   */
+  ipcMain.handle('projects:agentUpdate', async (event, sidArg?: string) => {
+    try {
+      const b = getBinding()
+      if (!b) throw new Error('尚未绑定项目')
+      const sid = validSid(sidArg)
+      // 前置校验：mvn 可用（远程同理，projExec 自动路由 SSH）+ 模块与投放目录存在
+      try {
+        await projExec('mvn', ['-v'], { timeout: 20_000 })
+      } catch {
+        throw new Error('未检测到 mvn 命令，请先安装 Maven')
+      }
+      if (!(await projFileExists(path.join(AGENT_OTEL_MODULE_DIR, 'pom.xml')))) {
+        throw new Error(`未找到 ${path.join(AGENT_OTEL_MODULE_DIR, 'pom.xml')}`)
+      }
+      if (!(await projFileExists(path.join(AGENT_OTEL_IMAGE_DIR, 'Dockerfile')))) {
+        throw new Error(`未找到 ${path.join(AGENT_OTEL_IMAGE_DIR, 'Dockerfile')}`)
+      }
+      const send = (text: string): void => {
+        if (!event.sender.isDestroyed()) {
+          event.sender.send('projects:scriptLog', { kind: 'line', text, sid })
+        }
+      }
+      send(`▶ cd ${AGENT_OTEL_MODULE_DIR} && mvn clean package -DskipTests`)
+      await projStream(event.sender, 'projects:scriptLog', 'mvn', ['clean', 'package', '-DskipTests'], {
+        cwd: projPath(AGENT_OTEL_MODULE_DIR),
+        timeoutMs: 30 * 60_000,
+        sid
+      })
+      // 编译成功后复制 jar 到镜像构建目录（本地 fs 或 SSH cp）
+      const jarRel = path.join(AGENT_OTEL_MODULE_DIR, 'target', AGENT_OTEL_JAR)
+      const dstRel = path.join(AGENT_OTEL_IMAGE_DIR, AGENT_OTEL_JAR)
+      const ctx = getProjectCtx()
+      if (ctx.isRemote && ctx.ssh) {
+        const src = projPath(jarRel)
+        const dst = projPath(dstRel)
+        const check = await sshExec(ctx.ssh, `test -f "${src}" && echo YES || echo NO`, 10_000)
+        if (!check.includes('YES')) throw new Error(`编译产物不存在：${jarRel}`)
+        await sshExec(ctx.ssh, `cp "${src}" "${dst}"`, 30_000)
+      } else {
+        const src = projPath(jarRel)
+        if (!fs.existsSync(src)) throw new Error(`编译产物不存在：${jarRel}`)
+        await fs.promises.copyFile(src, projPath(dstRel))
+      }
+      send(`▶ cp ${jarRel} -> ${dstRel}`)
+      send(`✓ 探针 ${AGENT_OTEL_JAR} 已更新，强制重新构建 business-jdk 镜像后生效`)
       return { ok: true }
     } catch (err) {
       return { ok: false, error: (err as Error).message }

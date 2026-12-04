@@ -272,22 +272,9 @@
           </div>
 
           <div v-show="!basicsCollapsed" class="pc-collapse-body">
-          <!-- 汇总仪表卡：环形进度（conic-gradient，占比按全核/配额归一）+ 关键数值 -->
+          <!-- 汇总仪表卡：分段占比环（整环 = 全部服务占用合计，每段一个服务）+ 关键数值 + 环绕式占比标注（左右两列夹环） -->
           <div v-if="composeServices.length" class="pc-sum">
-            <div class="pc-sum-card">
-              <div
-                class="pc-ring"
-                :class="totalLevel(cpuBarValue)"
-                :style="cpuRingStyle"
-                title="环形占比 = 容器 CPU 合计 / 全部核心"
-              >
-                <div class="pc-ring-core">
-                  <span class="pc-ring-val mono-text" :class="{ waiting: !statsLoaded }">
-                    <template v-if="statsLoaded">{{ statsTotal.cpu.toFixed(1) }}%</template>
-                    <template v-else>—</template>
-                  </span>
-                </div>
-              </div>
+            <div class="pc-sum-card col cpu">
               <div class="pc-sum-side">
                 <span class="pc-sum-label">
                   <span class="pc-sum-ico cpu">
@@ -298,26 +285,54 @@
                   总 CPU
                 </span>
                 <span class="pc-sum-note">
-                  <template v-if="statsLoaded">{{ hostCpuCount }} 核 · 全核归一 {{ cpuBarValue.toFixed(0) }}%</template>
+                  <template v-if="statsLoaded">
+                    全部服务合计 {{ fmtCores(cpuCoresUsed) }} 核 / {{ hostCpuCount }} 核 · 占 {{ cpuBarValue.toFixed(0) }}%
+                  </template>
                   <template v-else>{{ hostCpuCount }} 核 · 采集占位</template>
                 </span>
               </div>
-            </div>
-
-            <div class="pc-sum-card">
-              <div
-                class="pc-ring"
-                :class="totalLevel(memBarValue)"
-                :style="memRingStyle"
-                title="环形占比 = 已用内存 / 分母（配额合计或物理内存）"
-              >
-                <div class="pc-ring-core">
-                  <span class="pc-ring-val mono-text" :class="{ waiting: !statsLoaded }">
-                    <template v-if="statsLoaded">{{ fmtBytes(statsTotal.memUsed).replace(' ', '') }}</template>
-                    <template v-else>—</template>
+              <div class="pc-share-chart">
+                <div class="pc-ring" title="中心 = 全部服务 CPU 合计（核）；环上每段 = 单个服务占合计的比例，悬浮查看">
+                  <svg class="pc-ring-svg" viewBox="0 0 42 42">
+                    <circle class="pc-ring-track" cx="21" cy="21" r="18.55" pathLength="100" />
+                    <circle
+                      v-for="seg in cpuShareSegs"
+                      :key="seg.key"
+                      class="pc-ring-arc"
+                      cx="21"
+                      cy="21"
+                      r="18.55"
+                      pathLength="100"
+                      :stroke="seg.color"
+                      :stroke-dasharray="`${seg.len} ${100 - seg.len}`"
+                      :stroke-dashoffset="seg.offset"
+                      transform="rotate(-90 21 21)"
+                    >
+                      <title>{{ seg.label }} · 占合计 {{ seg.pct.toFixed(1) }}% · {{ seg.tip }}</title>
+                    </circle>
+                  </svg>
+                  <div class="pc-ring-core">
+                    <span class="pc-ring-val mono-text" :class="{ waiting: !statsLoaded }">
+                      <template v-if="statsLoaded">{{ fmtCores(cpuCoresUsed) }}<em>核</em></template>
+                      <template v-else>—</template>
+                    </span>
+                    <span class="pc-ring-cap">{{ statsLoaded ? `${cpuShareSegs.length} 个服务` : '采集中' }}</span>
+                  </div>
+                </div>
+                <div v-if="statsLoaded && cpuShareSegs.length" class="pc-share-list">
+                  <span
+                    v-for="seg in cpuShareSegs"
+                    :key="seg.key"
+                    class="pc-share-item"
+                    :title="`${seg.label} · 占合计 ${seg.pct.toFixed(1)}% · ${seg.tip}`"
+                  >
+                    <i :style="{ background: seg.color }"></i><em>{{ seg.label }}</em><b class="mono-text">{{ seg.pct.toFixed(1) }}%</b>
                   </span>
                 </div>
               </div>
+            </div>
+
+            <div class="pc-sum-card col mem">
               <div class="pc-sum-side">
                 <span class="pc-sum-label">
                   <span class="pc-sum-ico mem">
@@ -331,44 +346,50 @@
                 </span>
                 <span class="pc-sum-note">
                   <template v-if="statsLoaded">
-                    {{ fmtBytes(statsTotal.memUsed) }}<em v-if="memTotalDenom > 0"> / {{ fmtBytes(memTotalDenom) }}</em>
+                    全部服务合计 {{ fmtBytes(statsTotal.memUsed) }}<em v-if="memTotalDenom > 0"> / {{ fmtBytes(memTotalDenom) }}</em>
                     · {{ memUnlimited ? '未设上限' : '配额合计' }}
                   </template>
                   <template v-else>采集占位</template>
                 </span>
               </div>
-            </div>
-
-            <div class="pc-sum-card">
-              <div class="pc-sum-card-main">
-                <div class="pc-ring run" :style="svcRingStyle" :title="`运行比例 ${runningServiceCount}/${composeServices.length}`">
+              <div class="pc-share-chart">
+                <div class="pc-ring" title="中心 = 全部服务已用内存合计；环上每段 = 单个服务占合计的比例，悬浮查看">
+                  <svg class="pc-ring-svg" viewBox="0 0 42 42">
+                    <circle class="pc-ring-track" cx="21" cy="21" r="18.55" pathLength="100" />
+                    <circle
+                      v-for="seg in memShareSegs"
+                      :key="seg.key"
+                      class="pc-ring-arc"
+                      cx="21"
+                      cy="21"
+                      r="18.55"
+                      pathLength="100"
+                      :stroke="seg.color"
+                      :stroke-dasharray="`${seg.len} ${100 - seg.len}`"
+                      :stroke-dashoffset="seg.offset"
+                      transform="rotate(-90 21 21)"
+                    >
+                      <title>{{ seg.label }} · 占合计 {{ seg.pct.toFixed(1) }}% · {{ seg.tip }}</title>
+                    </circle>
+                  </svg>
                   <div class="pc-ring-core">
-                    <span class="pc-ring-val mono-text">{{ runningServiceCount }}<em>/{{ composeServices.length }}</em></span>
-                    <span class="pc-ring-cap">运行中</span>
+                    <span class="pc-ring-val mono-text" :class="{ waiting: !statsLoaded }">
+                      <template v-if="statsLoaded">{{ memUsedCenter.v }}<em>{{ memUsedCenter.u }}</em></template>
+                      <template v-else>—</template>
+                    </span>
+                    <span class="pc-ring-cap">{{ statsLoaded ? `${memShareSegs.length} 个服务` : '采集中' }}</span>
                   </div>
                 </div>
-                <div class="pc-sum-side">
-                  <span class="pc-sum-label">
-                    <span class="pc-sum-ico run">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
-                      </svg>
-                    </span>
-                    服务状态
-                  </span>
-                  <span class="pc-sum-live" :class="{ pending: !statsLoaded }">
-                    <i></i>{{ statsLoaded ? '实时 · 3s 轮询' : '采集…' }}
+                <div v-if="statsLoaded && memShareSegs.length" class="pc-share-list">
+                  <span
+                    v-for="seg in memShareSegs"
+                    :key="seg.key"
+                    class="pc-share-item"
+                    :title="`${seg.label} · 占合计 ${seg.pct.toFixed(1)}% · ${seg.tip}`"
+                  >
+                    <i :style="{ background: seg.color }"></i><em>{{ seg.label }}</em><b class="mono-text">{{ seg.pct.toFixed(1) }}%</b>
                   </span>
                 </div>
-              </div>
-              <div class="pc-sum-segs">
-                <span
-                  v-for="s in composeServices"
-                  :key="s"
-                  class="pc-sum-seg"
-                  :class="{ on: isRunning(s) }"
-                  :title="`${svcName(s)} · ${stateText(s)}`"
-                ></span>
               </div>
             </div>
           </div>
@@ -650,22 +671,9 @@
             </button>
           </div>
 
-          <!-- 汇总仪表卡：当前 Tab 变体的 总CPU / 总内存 / 服务状态（与基础服务同款环形仪表） -->
+          <!-- 汇总仪表卡：当前 Tab 变体的 总CPU / 总内存 / 服务状态（与基础服务同款分段占比环） -->
           <div v-if="activeAppSvcServices.length" class="pc-sum">
-            <div class="pc-sum-card">
-              <div
-                class="pc-ring"
-                :class="totalLevel(appSvcCpuBarValue)"
-                :style="appSvcCpuRingStyle"
-                title="环形占比 = 容器 CPU 合计 / 全部核心"
-              >
-                <div class="pc-ring-core">
-                  <span class="pc-ring-val mono-text" :class="{ waiting: !appStatsLoaded }">
-                    <template v-if="appStatsLoaded">{{ appSvcTotal.cpu.toFixed(1) }}%</template>
-                    <template v-else>—</template>
-                  </span>
-                </div>
-              </div>
+            <div class="pc-sum-card col cpu">
               <div class="pc-sum-side">
                 <span class="pc-sum-label">
                   <span class="pc-sum-ico cpu">
@@ -676,26 +684,54 @@
                   总 CPU
                 </span>
                 <span class="pc-sum-note">
-                  <template v-if="appStatsLoaded">{{ hostCpuCount }} 核 · 全核归一 {{ appSvcCpuBarValue.toFixed(0) }}%</template>
+                  <template v-if="appStatsLoaded">
+                    全部服务合计 {{ fmtCores(appSvcCoresUsed) }} 核 / {{ hostCpuCount }} 核 · 占 {{ appSvcCpuBarValue.toFixed(0) }}%
+                  </template>
                   <template v-else>{{ hostCpuCount }} 核 · 采集占位</template>
                 </span>
               </div>
-            </div>
-
-            <div class="pc-sum-card">
-              <div
-                class="pc-ring"
-                :class="totalLevel(appSvcMemBarValue)"
-                :style="appSvcMemRingStyle"
-                title="环形占比 = 已用内存 / 分母（配额合计或物理内存）"
-              >
-                <div class="pc-ring-core">
-                  <span class="pc-ring-val mono-text" :class="{ waiting: !appStatsLoaded }">
-                    <template v-if="appStatsLoaded">{{ fmtBytes(appSvcTotal.memUsed).replace(' ', '') }}</template>
-                    <template v-else>—</template>
+              <div class="pc-share-chart">
+                <div class="pc-ring" title="中心 = 全部服务 CPU 合计（核）；环上每段 = 单个服务占合计的比例，悬浮查看">
+                  <svg class="pc-ring-svg" viewBox="0 0 42 42">
+                    <circle class="pc-ring-track" cx="21" cy="21" r="18.55" pathLength="100" />
+                    <circle
+                      v-for="seg in appSvcCpuShareSegs"
+                      :key="seg.key"
+                      class="pc-ring-arc"
+                      cx="21"
+                      cy="21"
+                      r="18.55"
+                      pathLength="100"
+                      :stroke="seg.color"
+                      :stroke-dasharray="`${seg.len} ${100 - seg.len}`"
+                      :stroke-dashoffset="seg.offset"
+                      transform="rotate(-90 21 21)"
+                    >
+                      <title>{{ seg.label }} · 占合计 {{ seg.pct.toFixed(1) }}% · {{ seg.tip }}</title>
+                    </circle>
+                  </svg>
+                  <div class="pc-ring-core">
+                    <span class="pc-ring-val mono-text" :class="{ waiting: !appStatsLoaded }">
+                      <template v-if="appStatsLoaded">{{ fmtCores(appSvcCoresUsed) }}<em>核</em></template>
+                      <template v-else>—</template>
+                    </span>
+                    <span class="pc-ring-cap">{{ appStatsLoaded ? `${appSvcCpuShareSegs.length} 个服务` : '采集中' }}</span>
+                  </div>
+                </div>
+                <div v-if="appStatsLoaded && appSvcCpuShareSegs.length" class="pc-share-list">
+                  <span
+                    v-for="seg in appSvcCpuShareSegs"
+                    :key="seg.key"
+                    class="pc-share-item"
+                    :title="`${seg.label} · 占合计 ${seg.pct.toFixed(1)}% · ${seg.tip}`"
+                  >
+                    <i :style="{ background: seg.color }"></i><em>{{ seg.label }}</em><b class="mono-text">{{ seg.pct.toFixed(1) }}%</b>
                   </span>
                 </div>
               </div>
+            </div>
+
+            <div class="pc-sum-card col mem">
               <div class="pc-sum-side">
                 <span class="pc-sum-label">
                   <span class="pc-sum-ico mem">
@@ -709,47 +745,49 @@
                 </span>
                 <span class="pc-sum-note">
                   <template v-if="appStatsLoaded">
-                    {{ fmtBytes(appSvcTotal.memUsed) }}<em v-if="appSvcMemDenom > 0"> / {{ fmtBytes(appSvcMemDenom) }}</em>
+                    全部服务合计 {{ fmtBytes(appSvcTotal.memUsed) }}<em v-if="appSvcMemDenom > 0"> / {{ fmtBytes(appSvcMemDenom) }}</em>
                   </template>
                   <template v-else>采集占位</template>
                 </span>
               </div>
-            </div>
-
-            <div class="pc-sum-card">
-              <div class="pc-sum-card-main">
-                <div
-                  class="pc-ring run"
-                  :style="appSvcRingStyle"
-                  :title="`运行比例 ${appSvcRunningCount(appSvcTab)}/${activeAppSvcServices.length}`"
-                >
+              <div class="pc-share-chart">
+                <div class="pc-ring" title="中心 = 全部服务已用内存合计；环上每段 = 单个服务占合计的比例，悬浮查看">
+                  <svg class="pc-ring-svg" viewBox="0 0 42 42">
+                    <circle class="pc-ring-track" cx="21" cy="21" r="18.55" pathLength="100" />
+                    <circle
+                      v-for="seg in appSvcMemShareSegs"
+                      :key="seg.key"
+                      class="pc-ring-arc"
+                      cx="21"
+                      cy="21"
+                      r="18.55"
+                      pathLength="100"
+                      :stroke="seg.color"
+                      :stroke-dasharray="`${seg.len} ${100 - seg.len}`"
+                      :stroke-dashoffset="seg.offset"
+                      transform="rotate(-90 21 21)"
+                    >
+                      <title>{{ seg.label }} · 占合计 {{ seg.pct.toFixed(1) }}% · {{ seg.tip }}</title>
+                    </circle>
+                  </svg>
                   <div class="pc-ring-core">
-                    <span class="pc-ring-val mono-text">
-                      {{ appSvcRunningCount(appSvcTab) }}<em>/{{ activeAppSvcServices.length }}</em>
+                    <span class="pc-ring-val mono-text" :class="{ waiting: !appStatsLoaded }">
+                      <template v-if="appStatsLoaded">{{ appSvcMemUsedCenter.v }}<em>{{ appSvcMemUsedCenter.u }}</em></template>
+                      <template v-else>—</template>
                     </span>
-                    <span class="pc-ring-cap">运行中</span>
+                    <span class="pc-ring-cap">{{ appStatsLoaded ? `${appSvcMemShareSegs.length} 个服务` : '采集中' }}</span>
                   </div>
                 </div>
-                <div class="pc-sum-side">
-                  <span class="pc-sum-label">
-                    <span class="pc-sum-ico run">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
-                      </svg>
-                    </span>
-                    服务状态
+                <div v-if="appStatsLoaded && appSvcMemShareSegs.length" class="pc-share-list">
+                  <span
+                    v-for="seg in appSvcMemShareSegs"
+                    :key="seg.key"
+                    class="pc-share-item"
+                    :title="`${seg.label} · 占合计 ${seg.pct.toFixed(1)}% · ${seg.tip}`"
+                  >
+                    <i :style="{ background: seg.color }"></i><em>{{ seg.label }}</em><b class="mono-text">{{ seg.pct.toFixed(1) }}%</b>
                   </span>
-                  <span class="pc-sum-live"><i></i>{{ APP_SVC_LABELS[appSvcTab] }} · 实时</span>
                 </div>
-              </div>
-              <div class="pc-sum-segs">
-                <span
-                  v-for="x in activeAppSvcServices"
-                  :key="x.name"
-                  class="pc-sum-seg"
-                  :class="{ on: isAppSvcRunning(appSvcTab, x.name) }"
-                  :title="`${appSvcName(x.base ?? x.name)} · ${isAppSvcRunning(appSvcTab, x.name) ? '运行中' : '已停止'}`"
-                ></span>
               </div>
             </div>
           </div>
@@ -5958,6 +5996,9 @@ const appSvcCpuBarValue = computed(() => {
   return Math.min((appSvcTotal.value.cpu / cap) * 100, 100)
 })
 
+/** 当前 Tab 变体 CPU 合计折算占用核数 */
+const appSvcCoresUsed = computed(() => appSvcTotal.value.cpu / 100)
+
 /** 内存百分比分母：全部服务都设置了内存配额时取配额合计，否则取主机物理内存 */
 const appSvcMemDenom = computed(() => {
   const entries = Object.values(appSvcStats.value[appSvcTab.value] ?? {})
@@ -5965,19 +6006,28 @@ const appSvcMemDenom = computed(() => {
   return allLimited ? appSvcTotal.value.memLimit : hostMemTotal.value
 })
 
-const appSvcMemBarValue = computed(() =>
-  appSvcMemDenom.value > 0 ? Math.min((appSvcTotal.value.memUsed / appSvcMemDenom.value) * 100, 100) : 0
-)
-
-/** 汇总环形图样式：CPU / 内存 / 运行比例 */
-const appSvcCpuRingStyle = computed(() => ringStyle(appSvcCpuBarValue.value, RING_COLORS[totalLevel(appSvcCpuBarValue.value)]))
-const appSvcMemRingStyle = computed(() => ringStyle(appSvcMemBarValue.value, RING_COLORS_MEM[totalLevel(appSvcMemBarValue.value)]))
-const appSvcRingStyle = computed(() =>
-  ringStyle(
-    activeAppSvcServices.value.length ? (appSvcRunningCount(appSvcTab.value) / activeAppSvcServices.value.length) * 100 : 0,
-    ['#34d399', '#059669']
+/** 应用服务 CPU 分段环（与基础服务同款：整环 = 全部服务 CPU 合计） */
+const appSvcCpuShareSegs = computed<RingShareSeg[]>(() =>
+  buildRingSegs(
+    activeAppSvcServices.value.map((x) => {
+      const st = appStat(appSvcTab.value, x.name)
+      return { key: x.name, label: appSvcName(x.base ?? x.name), color: svcBrandColor(x.name), value: st?.cpuPercent ?? 0, tip: `CPU ${(st?.cpuPercent ?? 0).toFixed(2)}%` }
+    })
   )
 )
+
+/** 应用服务内存分段环（与基础服务同款：整环 = 全部服务已用内存合计） */
+const appSvcMemShareSegs = computed<RingShareSeg[]>(() =>
+  buildRingSegs(
+    activeAppSvcServices.value.map((x) => {
+      const st = appStat(appSvcTab.value, x.name)
+      return { key: x.name, label: appSvcName(x.base ?? x.name), color: svcBrandColor(x.name), value: st?.memUsed ?? 0, tip: `内存 ${fmtMem(st?.memUsed ?? 0)}` }
+    })
+  )
+)
+
+/** 应用服务内存合计的中心排版（数值 + 单位拆分） */
+const appSvcMemUsedCenter = computed(() => splitBytes(appSvcTotal.value.memUsed))
 
 /** ===== 互斥切换确认弹窗：左（将被关闭）→ 右（即将启动）的可视化确认 ===== */
 interface MutexPayload {
@@ -6494,11 +6544,104 @@ const statsTotal = computed(() => {
 
 const runningServiceCount = computed(() => composeServices.value.filter((s) => isRunning(s)).length)
 
+/** CPU 合计折算占用核数（docker stats 为单核语义百分比，求和后 /100 = 核） */
+const cpuCoresUsed = computed(() => statsTotal.value.cpu / 100)
+
 /** CPU 条按全部核心归一化（docker 百分比为单核语义，总和可超 100） */
 const cpuBarValue = computed(() => {
   const cap = Math.max(hostCpuCount.value, 1) * 100
   return Math.min((statsTotal.value.cpu / cap) * 100, 100)
 })
+
+/** ===== 服务占比分段环（CPU / 内存共用）：整环 = 全部服务占用合计，每段一个服务 ===== */
+/** 分段环数据：弧长与起点均按 pathLength=100 归一 */
+interface RingShareSeg {
+  /** 服务原始名（作 key） */
+  key: string
+  /** 展示名 */
+  label: string
+  /** 品牌主色（与服务卡片头像同色系） */
+  color: string
+  /** 占合计百分比（0-100） */
+  pct: number
+  /** 弧长（归一 100） */
+  len: number
+  /** 起点偏移（归一 100，正值） */
+  offset: number
+  /** 悬浮提示：该服务的具体占用 */
+  tip: string
+}
+
+/** 服务品牌主色：取品牌渐变首个色值，未匹配到色值时用默认灰 */
+function svcBrandColor(s: string): string {
+  return svcVisual(s).grad.match(/#[0-9a-f]{6}/i)?.[0] ?? '#94a3b8'
+}
+
+/** 段间缝隙（pathLength=100 归一）：段与段之间留缝更显精致；过小的段保留原值避免被缝吃光 */
+const RING_SEG_GAP = 0.8
+
+/** 品牌色撞色时的补位色板：同一环内颜色保持可区分（如 rocketmq 两个组件同为粉色） */
+const RING_FALLBACK_COLORS = [
+  '#2563eb', '#dc2626', '#059669', '#d97706', '#7c3aed', '#0891b2', '#be185d', '#4d7c0f', '#b45309', '#4338ca',
+  '#0f766e', '#c2410c', '#9d174d', '#166534', '#1d4ed8', '#a16207', '#6d28d9', '#155e75', '#86198f', '#3f6212'
+]
+
+/** 构造分段环：仅保留占用 > 0 的服务，按占比降序自 12 点方向顺时针排布；品牌色撞色时从色板补位；合计 ≤ 0 返回空 */
+function buildRingSegs(items: Array<{ key: string; label: string; color: string; value: number; tip: string }>): RingShareSeg[] {
+  const total = items.reduce((acc, it) => acc + it.value, 0)
+  if (total <= 0) return []
+  let start = 0
+  let poolIdx = 0
+  const used = new Set<string>()
+  return items
+    .filter((it) => it.value > 0)
+    .sort((a, b) => b.value - a.value)
+    .map((it) => {
+      const pct = (it.value / total) * 100
+      const len = pct > RING_SEG_GAP * 2 ? pct - RING_SEG_GAP : Math.max(pct, 0.3)
+      let color = it.color
+      if (used.has(color)) {
+        while (poolIdx < RING_FALLBACK_COLORS.length && used.has(RING_FALLBACK_COLORS[poolIdx])) poolIdx++
+        if (poolIdx < RING_FALLBACK_COLORS.length) color = RING_FALLBACK_COLORS[poolIdx]
+        // 色板耗尽时保留原色（服务极多的极端场景）
+      }
+      used.add(color)
+      const seg: RingShareSeg = { key: it.key, label: it.label, color, tip: it.tip, pct, len, offset: 100 - start }
+      start += pct
+      return seg
+    })
+}
+
+/** 核数显示：≥10 核保留 1 位小数，否则 2 位 */
+function fmtCores(c: number): string {
+  return c >= 10 ? c.toFixed(1) : c.toFixed(2)
+}
+
+/** 基础服务 CPU 分段环（值取单核语义百分比，占比按合计归一） */
+const cpuShareSegs = computed<RingShareSeg[]>(() =>
+  buildRingSegs(
+    composeServices.value.map((s) => {
+      const st = composeStats.value[s]
+      return { key: s, label: svcName(s), color: svcBrandColor(s), value: st?.cpuPercent ?? 0, tip: `CPU ${(st?.cpuPercent ?? 0).toFixed(2)}%` }
+    })
+  )
+)
+
+/** 基础服务内存分段环（值取已用字节，占比按合计归一） */
+const memShareSegs = computed<RingShareSeg[]>(() =>
+  buildRingSegs(
+    composeServices.value.map((s) => ({
+      key: s,
+      label: svcName(s),
+      color: svcBrandColor(s),
+      value: composeStats.value[s]?.memUsed ?? 0,
+      tip: `内存 ${fmtMem(composeStats.value[s]?.memUsed ?? 0)}`
+    }))
+  )
+)
+
+/** 基础服务内存合计的中心排版（数值 + 单位拆分） */
+const memUsedCenter = computed(() => splitBytes(statsTotal.value.memUsed))
 
 /** 内存分母：全部运行容器都设了配额才按配额合计；有任一未设（含混合场景）用宿主机物理内存 */
 const memAllLimited = computed(() => {
@@ -6507,36 +6650,6 @@ const memAllLimited = computed(() => {
 })
 
 const memTotalDenom = computed(() => (memAllLimited.value ? statsTotal.value.memLimit : hostMemTotal.value))
-
-const memBarValue = computed(() =>
-  memTotalDenom.value > 0 ? Math.min((statsTotal.value.memUsed / memTotalDenom.value) * 100, 100) : 0
-)
-
-/** ===== 环形仪表（conic-gradient）：--p 为弧长百分比，颜色随负载等级切换 ===== */
-const RING_COLORS: Record<string, [string, string]> = {
-  '': ['#60a5fa', '#2563eb'],
-  warn: ['#fbbf24', '#f59e0b'],
-  high: ['#f87171', '#dc2626']
-}
-/** 内存环配色（常态为紫色） */
-const RING_COLORS_MEM: Record<string, [string, string]> = {
-  '': ['#a78bfa', '#7c3aed'],
-  warn: ['#fbbf24', '#f59e0b'],
-  high: ['#f87171', '#dc2626']
-}
-
-/** 生成环形仪表样式变量；首次统计返回前弧长为 0 */
-function ringStyle(p: number, colors: [string, string]): Record<string, string> {
-  const v = Math.min(Math.max(Number.isFinite(p) ? p : 0, 0), 100)
-  return { '--p': statsLoaded.value ? v.toFixed(2) : '0', '--c1': colors[0], '--c2': colors[1] }
-}
-
-/** 基础服务环形图样式：CPU / 内存 / 运行比例 */
-const cpuRingStyle = computed(() => ringStyle(cpuBarValue.value, RING_COLORS[totalLevel(cpuBarValue.value)]))
-const memRingStyle = computed(() => ringStyle(memBarValue.value, RING_COLORS_MEM[totalLevel(memBarValue.value)]))
-const svcRingStyle = computed(() =>
-  ringStyle(composeServices.value.length ? (runningServiceCount.value / composeServices.value.length) * 100 : 0, ['#34d399', '#059669'])
-)
 
 /** 服务卡片顶部品牌栏：品牌色柔和斜向渐变（配合点阵纹理层） */
 function svcBandStyle(s: string): Record<string, string> {
@@ -6570,12 +6683,6 @@ const svcNoneText = computed(() => {
 
 /** 是否存在未设内存配额的运行容器（展示「未设上限」标注） */
 const memUnlimited = computed(() => !memAllLimited.value)
-
-/** 负载等级：正常 → 偏高(琥珀) → 过载(红)，用于进度条与走势柱变色 */
-function totalLevel(v: number): string {
-  if (v >= 85) return 'high'
-  return v >= 60 ? 'warn' : ''
-}
 
 /** CPU 占比（相对 CPU 配额）；未设配额返回 0，不显示比例条 */
 function svcCpuPct(st: ComposeServiceStats): number {
@@ -6632,6 +6739,12 @@ function fmtMem(n: number): string {
   const mib = n / 1024 ** 2
   if (mib < 1) return fmtBytes(n)
   return `${mib >= 100 ? mib.toFixed(0) : mib.toFixed(1)} MiB`
+}
+
+/** 字节数拆成数值 + 单位（环形中心大数字排版用：数值加粗、单位小号灰） */
+function splitBytes(n: number): { v: string; u: string } {
+  const m = fmtBytes(n).match(/^([\d.]+)\s*(.+)$/)
+  return m ? { v: m[1], u: m[2] } : { v: fmtBytes(n), u: '' }
 }
 
 /**
@@ -9156,8 +9269,7 @@ onMounted(loadState)
 /* ===== 汇总仪表卡：环形进度（conic-gradient）+ 关键数值 ===== */
 .pc-sum {
   display: grid;
-  /* 第三张卡（服务状态）内容最宽：环 + 标题 + 实时标记 + 分段条，多分一些列宽防挤压 */
-  grid-template-columns: 1fr 1fr minmax(0, 1.3fr);
+  grid-template-columns: 1fr 1fr;
   gap: 14px;
 }
 
@@ -9179,10 +9291,6 @@ onMounted(loadState)
   animation-delay: 0.07s;
 }
 
-.pc-sum-card:nth-child(3) {
-  animation-delay: 0.14s;
-}
-
 @keyframes pc-sum-in {
   from {
     opacity: 0;
@@ -9200,70 +9308,69 @@ onMounted(loadState)
   box-shadow: 0 10px 24px rgba(37, 99, 235, 0.08);
 }
 
-/* 第三张卡：上排（环 + 文案），下排分段条 */
-.pc-sum-card-main {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-/* 环形仪表：--p 驱动弧长（@property 注册于全局样式，transition 生效） */
+/* 分段占比环容器：SVG 色段层 + 白芯数字层 */
 .pc-ring {
-  --p: 0;
-  --c1: #60a5fa;
-  --c2: #2563eb;
   position: relative;
-  width: 74px;
-  height: 74px;
+  width: 120px;
+  height: 120px;
   flex-shrink: 0;
   border-radius: 50%;
-  background: conic-gradient(
-    from -90deg,
-    var(--c1) 0%,
-    var(--c2) calc(var(--p) * 1%),
-    #edf1f7 calc(var(--p) * 1%) 100%
-  );
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 6px 16px -6px var(--c2);
-  transition: --p 0.9s cubic-bezier(0.25, 0.8, 0.35, 1);
 }
 
+/* 环外柔光：主题色径向光晕垫底，衬出立体感 */
+.pc-ring::before {
+  content: '';
+  position: absolute;
+  inset: -18px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(96, 165, 250, 0.34) 0%, rgba(96, 165, 250, 0) 70%);
+  pointer-events: none;
+}
+
+.pc-sum-card.mem .pc-ring::before {
+  background: radial-gradient(circle, rgba(167, 139, 250, 0.34) 0%, rgba(167, 139, 250, 0) 70%);
+}
+
+/* 白芯：内高光 + 外柔影，悬浮感 */
 .pc-ring-core {
-  width: 56px;
-  height: 56px;
+  position: relative;
+  width: 92px;
+  height: 92px;
   border-radius: 50%;
   background: #fff;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  box-shadow: inset 0 1px 2px rgba(16, 24, 40, 0.05);
+  box-shadow: inset 0 1px 3px rgba(16, 24, 40, 0.06), 0 12px 26px -12px rgba(16, 24, 40, 0.22);
 }
 
 .pc-ring-val {
-  font-size: 12.5px;
+  font-size: 17px;
   font-weight: 800;
   color: #0f1e30;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.5px;
   white-space: nowrap;
 }
 
 .pc-ring-val em {
   font-style: normal;
-  font-size: 9.5px;
+  font-size: 10px;
   font-weight: 600;
   color: #8a94a6;
+  margin-left: 3px;
 }
 
+/* 中心小标注（服务数 / 采集态） */
 .pc-ring-cap {
-  margin-top: 1px;
-  font-size: 8.5px;
-  letter-spacing: 1.5px;
-  color: #8a94a6;
+  margin-top: 3px;
+  font-size: 9px;
+  letter-spacing: 1.2px;
+  color: #94a3b8;
+  white-space: nowrap;
 }
 
 .pc-ring-val.waiting {
@@ -9278,6 +9385,153 @@ onMounted(loadState)
   50% {
     opacity: 0.8;
   }
+}
+
+/* ===== 分段占比环（CPU / 内存卡）：整环 = 全部服务占用合计，每段一个服务（SVG stroke 按占比切弧） ===== */
+
+.pc-ring-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.pc-ring-track,
+.pc-ring-arc {
+  fill: none;
+  /* 120px 环 ↔ 42 viewBox：约 14px 环带折算 4.9，内缘正好贴 92px 白芯 */
+  stroke-width: 4.9;
+}
+
+.pc-ring-track {
+  stroke: #edf1f7;
+}
+
+/* 底环随卡主题轻微着色 */
+.pc-sum-card.cpu .pc-ring-track {
+  stroke: #e6eefb;
+}
+
+.pc-sum-card.mem .pc-ring-track {
+  stroke: #ece6fa;
+}
+
+.pc-ring-arc {
+  transition: stroke-dasharray 0.9s cubic-bezier(0.25, 0.8, 0.35, 1), stroke-dashoffset 0.9s cubic-bezier(0.25, 0.8, 0.35, 1),
+    stroke-width 0.25s ease, filter 0.25s ease;
+}
+
+/* 悬浮色段加粗提亮：快速定位该段对应的服务 */
+.pc-ring-arc:hover {
+  stroke-width: 5.9;
+  filter: brightness(1.06) saturate(1.12);
+}
+
+/* 占比卡：上排（标题 + 合计说明），下方环绕式占比区（左右两列标注夹住分段环） */
+.pc-sum-card.col {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+/* 卡片主题：CPU 蓝 / 内存 紫，柔和渐变底与同色悬浮光晕 */
+.pc-sum-card.col.cpu {
+  background: linear-gradient(165deg, #f3f8ff 0%, #ffffff 46%, #eaf2ff 100%);
+  border-color: #dce8f8;
+}
+
+.pc-sum-card.col.mem {
+  background: linear-gradient(165deg, #f9f6ff 0%, #ffffff 46%, #f2ecff 100%);
+  border-color: #e6def7;
+}
+
+.pc-sum-card.col.cpu:hover {
+  border-color: #c6d9f6;
+  box-shadow: 0 14px 34px rgba(37, 99, 235, 0.13);
+}
+
+.pc-sum-card.col.mem:hover {
+  border-color: #d8caf6;
+  box-shadow: 0 14px 34px rgba(124, 58, 237, 0.13);
+}
+
+/* 占比区：分段环居左，右侧为服务占比列表 */
+.pc-share-chart {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin-top: 16px;
+}
+
+/* 服务占比列表：磨砂浅底面板 + 双列网格，服务多时内部滚动（细滚动条） */
+.pc-share-list {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 10px;
+  row-gap: 2px;
+  align-content: center;
+  max-height: 178px;
+  overflow-y: auto;
+  padding: 7px 9px;
+  background: rgba(255, 255, 255, 0.55);
+  border-radius: 12px;
+  box-shadow: inset 0 1px 2px rgba(16, 24, 40, 0.04);
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+.pc-share-list::-webkit-scrollbar {
+  width: 4px;
+}
+
+.pc-share-list::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 99px;
+}
+
+.pc-share-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* 列表项：品牌色点 + 服务名（超长省略）+ 占合计百分比（右对齐成列） */
+.pc-share-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+  color: #475569;
+  white-space: nowrap;
+  padding: 2.5px 6px;
+  border-radius: 6px;
+  transition: background 0.2s ease;
+}
+
+.pc-share-item:hover {
+  background: rgba(15, 23, 42, 0.05);
+}
+
+.pc-share-item > i {
+  width: 8px;
+  height: 8px;
+  border-radius: 3px;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 2.5px rgba(15, 23, 42, 0.045);
+}
+
+.pc-share-item > em {
+  font-style: normal;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pc-share-item > b {
+  font-weight: 700;
+  color: #0f1e30;
+  flex-shrink: 0;
+  text-align: right;
 }
 
 /* 卡片右侧信息列 */
@@ -9315,19 +9569,17 @@ onMounted(loadState)
   height: 12px;
 }
 
+/* 图标芯片：主题渐变 + 同色柔影 */
 .pc-sum-ico.cpu {
-  background: #eff6ff;
-  color: #2563eb;
+  background: linear-gradient(135deg, #60a5fa, #2563eb);
+  color: #fff;
+  box-shadow: 0 4px 10px rgba(37, 99, 235, 0.3);
 }
 
 .pc-sum-ico.mem {
-  background: #f5f3ff;
-  color: #7c3aed;
-}
-
-.pc-sum-ico.run {
-  background: #ecfdf5;
-  color: #059669;
+  background: linear-gradient(135deg, #a78bfa, #7c3aed);
+  color: #fff;
+  box-shadow: 0 4px 10px rgba(124, 58, 237, 0.3);
 }
 
 .pc-sum-note {
@@ -9341,53 +9593,6 @@ onMounted(loadState)
   font-style: normal;
   font-weight: 600;
   color: #475569;
-}
-
-/* 实时标记 */
-.pc-sum-live {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 10px;
-  font-weight: 500;
-  color: #059669;
-  /* 「实时 · 3s 轮询」等标记保持单行 */
-  white-space: nowrap;
-}
-
-.pc-sum-live.pending {
-  color: #d97706;
-}
-
-.pc-sum-live i {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: currentColor;
-  animation: pc-live-pulse 1.8s ease infinite;
-}
-
-/* 服务状态分段条：每格一个服务，绿色 = 运行 */
-.pc-sum-segs {
-  height: 6px;
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  margin-top: 14px;
-}
-
-.pc-sum-seg {
-  flex: 1;
-  height: 100%;
-  min-width: 3px;
-  border-radius: 99px;
-  background: #e8eef6;
-  transition: background 0.3s ease, box-shadow 0.3s ease;
-}
-
-.pc-sum-seg.on {
-  background: linear-gradient(90deg, #34d399, #059669);
-  box-shadow: 0 0 6px rgba(5, 150, 105, 0.35);
 }
 
 /* ===== 服务列表工具栏：标题 + 筛选分段控件 ===== */

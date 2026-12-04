@@ -9469,11 +9469,11 @@ onMounted(loadState)
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   column-gap: 10px;
-  row-gap: 2px;
+  row-gap: 7px;
   align-content: center;
-  max-height: 178px;
+  max-height: 212px;
   overflow-y: auto;
-  padding: 7px 9px;
+  padding: 8px 9px;
   background: rgba(255, 255, 255, 0.55);
   border-radius: 12px;
   box-shadow: inset 0 1px 2px rgba(16, 24, 40, 0.04);
@@ -9502,7 +9502,7 @@ onMounted(loadState)
   font-size: 10.5px;
   color: #475569;
   white-space: nowrap;
-  padding: 2.5px 6px;
+  padding: 4px 6px;
   border-radius: 6px;
   transition: background 0.2s ease;
 }

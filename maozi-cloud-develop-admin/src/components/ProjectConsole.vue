@@ -3083,7 +3083,7 @@
     <!-- ===== 全链路日志查询弹窗：输入链路 ID，跨服务检索日志 ===== -->
     <el-dialog
       v-model="traceVisible"
-      width="860px"
+      width="960px"
       draggable
       append-to-body
       modal-class="pc-dlg ptq-dlg"
@@ -5728,26 +5728,28 @@ const traceCollapsed = ref<Record<number, boolean>>({})
 /** 结果日志框：查询完成后滚动到底部（最新日志在最下面） */
 const traceLogBox = ref<HTMLElement>()
 
-/** 滚动结果框到真实底端：屏外条目走 content-visibility 估算高度（34px），真实首行折行后更高，
- *  一次 scrollTo 只能到估算底端；须逐帧重滚 —— 每帧渲染出一批真实高度、底端下移，直到缺口不再出现 */
-function scrollTraceBottom(): void {
+/** 滚动令牌：重复查询时递增，使上一次查询遗留的滚动循环立即失效 */
+let traceScrollSeq = 0
+
+/** 滚动结果框到真实底端。两类时序陷阱都要兜住：
+ *  1. 屏外条目走 content-visibility 估算高度（34px），真实首行折行后更高 —— 每帧渲染出一批真实高度、
+ *     底端不断下移，须逐帧重滚追赶；
+ *  2. 循环启动时弹窗布局可能尚未完成、内容还没撑出溢出（gap 恒 0），溢出稍后才出现 ——
+ *     故须连续多帧 gap≤2 才算稳定，且查询后再延迟兜底重滚一次，避免停在顶部 */
+function scrollTraceBottom(seq: number): void {
   let frames = 0
+  let settled = 0
   const step = (): void => {
+    if (seq !== traceScrollSeq) return
     const el = traceLogBox.value
-    // TODO 临时诊断：定位「查询后未滚到底」在真实环境的成因，确认后移除
-    if (!el || !el.isConnected) {
-      console.warn(`[trace-scroll] 中止：box=${el ? '已断开' : '未绑定'}`)
-      return
-    }
+    if (!el || !el.isConnected) return
     // 先量上一帧滚动后重新裂开的缺口（内容增长发生在两帧之间，赋值后立即量恒为 0）
     const gap = el.scrollHeight - el.scrollTop - el.clientHeight
     el.scrollTop = el.scrollHeight
-    if (frames === 0 || frames % 10 === 0) {
-      console.log(`[trace-scroll] 帧${frames} gap=${Math.round(gap)} top=${Math.round(el.scrollTop)}/${el.scrollHeight}`)
-    }
-    // 缺口仍大于 2px 且未超帧数上限（约 1.5s）则下一帧继续
-    if (gap > 2 && ++frames < 90) requestAnimationFrame(step)
-    else console.log(`[trace-scroll] 完成：帧${frames} top=${Math.round(el.scrollTop)} 底=${el.scrollHeight - el.clientHeight}`)
+    // 连续 5 帧 gap≤2 视为稳定；上限 120 帧（约 2s）防御性退出
+    if (gap > 2) settled = 0
+    else settled++
+    if (settled < 5 && ++frames < 120) requestAnimationFrame(step)
   }
   requestAnimationFrame(step)
 }
@@ -5838,10 +5840,11 @@ async function runTraceQuery(): Promise<void> {
       const collapsed: Record<number, boolean> = {}
       r.data.entries.forEach((_, i) => (collapsed[i] = true))
       traceCollapsed.value = collapsed
-      // 渲染完成后滚动到底部，直接定位到最新的日志
-      // TODO 临时诊断：确认真实环境滚动成因后移除
-      console.log(`[trace-scroll] 查询完成：${r.data.entries.length} 条，准备滚动`)
-      void nextTick(scrollTraceBottom)
+      // 渲染完成后滚动到底部，直接定位到最新的日志；再延迟 400ms 兜底重滚一次，
+      // 覆盖弹窗布局/字体加载晚于逐帧循环完成、内容随后才撑出溢出的情况
+      const seq = ++traceScrollSeq
+      void nextTick(() => scrollTraceBottom(seq))
+      setTimeout(() => scrollTraceBottom(seq), 400)
     } else {
       traceError.value = r.error ?? '查询失败'
     }
@@ -12217,8 +12220,27 @@ onMounted(loadState)
 }
 
 /* ===== 全链路日志查询弹窗（ptq-）===== */
-.ptq-dlg .el-dialog {
-  width: min(860px, 94vw) !important;
+/* 与服务日志弹窗（plg-dlg）同宽：覆盖 pc-dlg 的 640px 通用上限；
+ * 另覆盖 styles.css 全局弹窗 84vh 上限与 8vh 边距（对方带 !important，这里须更高优先级才能生效） */
+.ptq-dlg .el-dialog:not(.is-fullscreen) {
+  width: min(960px, 94vw) !important;
+  max-height: 92vh;
+  margin-top: 4vh !important;
+  margin-bottom: 16px !important;
+}
+
+/* 关键：覆盖 styles.css「弹窗体内部滚动」（overflow-y:auto 即外层滚动条来源）。
+ * 本弹窗弹窗体禁滚，改为 flex 纵向布局，把剩余高度全部分给日志区 —— 全弹窗只有日志区一个滚动条 */
+.ptq-dlg .el-dialog:not(.is-fullscreen) .el-dialog__body {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* 遮罩滚动容器禁滚：外层滚动条彻底不出现，只有日志区可滚 */
+.ptq-dlg .el-overlay-dialog {
+  overflow: hidden;
 }
 
 /* 头部：青色渐变（区别于其他弹窗） */
@@ -12258,10 +12280,28 @@ onMounted(loadState)
   margin-bottom: 10px;
 }
 
-/* 结果区：每条日志 = 首行 + 异常堆栈；带堆栈时放宽高度，同时给弹窗其余部分留出视口空间 */
+/* 弹窗体 flex 纵向布局：搜索栏/汇总自然高度，日志区占据并受限于剩余空间 */
+.ptq-dlg .pcd-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+/* 日志结果区：自然高度（条数少时不高撑），空间不足时收缩，由内部 .ptq-lines 滚动 */
+.ptq-dlg .pcd-log-box {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 auto;
+  min-height: 0;
+}
+
+/* 结果区：每条日志 = 首行 + 异常堆栈；与服务日志控制台（.pc-log-view）同为 460px 高，
+ * flex 允许在矮视口下收缩 —— 弹窗体禁滚，仅此日志区内部滚动 */
 .ptq-lines {
-  height: auto;
-  max-height: clamp(240px, calc(100vh - 430px), 62vh);
+  height: 460px;
+  flex: 0 1 auto;
+  min-height: 0;
   padding-top: 8px;
   /* 与日志弹窗同款深色控制台 */
   background: #0b1220;
@@ -12639,9 +12679,50 @@ onMounted(loadState)
 }
 
 /* ===== 服务日志弹窗（plg-）：品牌头部 + 等级着色控制台 ===== */
-/* 日志弹窗加宽（覆盖 pc-dlg 的 640px 通用上限；控制条单行所需） */
-.plg-dlg .el-dialog {
+/* 日志弹窗加宽（覆盖 pc-dlg 的 640px 通用上限；控制条单行所需）；
+ * 另覆盖 styles.css 全局弹窗 84vh 上限与 8vh 边距（对方带 !important，这里须更高优先级才能生效），
+ * 与全链路日志弹窗（ptq-dlg）同规格 */
+.plg-dlg .el-dialog:not(.is-fullscreen) {
   width: min(960px, 94vw) !important;
+  max-height: 92vh;
+  margin-top: 4vh !important;
+  margin-bottom: 16px !important;
+}
+
+/* 关键：覆盖 styles.css「弹窗体内部滚动」（overflow-y:auto 即外层滚动条来源）。
+ * 本弹窗弹窗体禁滚，改为 flex 纵向布局 —— 全弹窗只有日志控制台一个滚动条 */
+.plg-dlg .el-dialog:not(.is-fullscreen) .el-dialog__body {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* 遮罩滚动容器禁滚：外层滚动条彻底不出现 */
+.plg-dlg .el-overlay-dialog {
+  overflow: hidden;
+}
+
+/* 弹窗体 flex 纵向布局：控制条自然高度，日志结果区占据并受限于剩余空间 */
+.plg-dlg .pcd-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.plg-dlg .pcd-log-box {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 auto;
+  min-height: 0;
+}
+
+/* 日志控制台：固定 460px，矮视口下随弹窗收缩，仅自身内部滚动 */
+.plg-dlg .pc-log-view {
+  height: 460px;
+  flex: 0 1 auto;
+  min-height: 0;
 }
 
 /* 服务下拉：选中项前的品牌色圆点（el-select prefix） */

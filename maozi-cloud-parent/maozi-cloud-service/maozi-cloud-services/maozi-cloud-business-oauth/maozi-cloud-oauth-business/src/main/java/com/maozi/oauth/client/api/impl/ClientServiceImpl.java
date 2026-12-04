@@ -83,7 +83,11 @@ public class ClientServiceImpl extends BaseServiceImpl<ClientMapper, ClientDO> i
 
     }
 
-    /** 获取资源名称 */
+    /**
+     * 获取资源名称
+     *
+     * @return 资源名称（客户端）
+     */
     @Override
     public String getResourceName() {
         return RESOURCE_NAME;

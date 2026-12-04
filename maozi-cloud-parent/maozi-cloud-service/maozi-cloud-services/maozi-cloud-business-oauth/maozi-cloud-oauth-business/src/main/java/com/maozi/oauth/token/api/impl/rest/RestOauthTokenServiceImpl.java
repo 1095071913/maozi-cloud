@@ -25,6 +25,9 @@ public class RestOauthTokenServiceImpl extends BaseServiceResultImpl<OauthTokenS
 
     /**
      * REST 令牌内省，返回统一结果封装
+     *
+     * @param token 访问令牌
+     * @return 内省声明集合的统一响应结果
      */
     @Override
     public AbstractBaseResult<Map<String, Object>> introspectResult(String token) {

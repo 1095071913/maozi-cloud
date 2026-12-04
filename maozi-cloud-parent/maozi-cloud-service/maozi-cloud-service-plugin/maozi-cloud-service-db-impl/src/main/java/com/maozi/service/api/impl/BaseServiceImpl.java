@@ -502,7 +502,8 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
     /**
      * 根据 ID 查询可用实体（字符串列名方式）
      * <p>
-     * 自动追加 status 字段到查询列中，验证实体存在且状态为启用。
+     * 自动追加 status 字段到查询列中（调用方已传入时先去重，避免 SELECT 列重复），
+     * 验证实体存在且状态为启用。
      * </p>
      *
      * @param id 实体 ID
@@ -521,10 +522,17 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
 
         // 指定了查询字段时追加 status 列后按指定列查询；未指定时查询全部列，避免只查出 status 一列导致其余字段为 null
         if (columns.length > 0) {
-            String[] newColumns = new String[columns.length + 1];
-            System.arraycopy(columns, 0, newColumns, 0, columns.length);
-            newColumns[columns.length] = getColumn(AbstractBaseDomain::getStatus);
-            wrapper.select(newColumns);
+
+            // 缓存 status 列名，调用方可能已传入，追加前需过滤去重
+            String statusColumn = getColumn(AbstractBaseDomain::getStatus);
+
+            List<String> columnList = Arrays.stream(columns)
+                    .filter(column -> !statusColumn.equals(column)).collect(Collectors.toList());
+
+            columnList.add(statusColumn);
+
+            wrapper.select(columnList.toArray(String[]::new));
+
         }
 
         wrapper.eq(getColumn(AbstractBaseDomain::getId), id);

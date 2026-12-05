@@ -12,10 +12,8 @@ import java.util.Properties;
  * <p>
  * 通过 SPI 机制被 {@code BaseApplication} 加载，将 Sentinel 共享配置文件
  * {@code cloud-sentinel.yml} 前插到 {@code spring.config.import} 导入列表，
- * 设置心跳上报接口路径，并屏蔽 Sentinel 初始化日志输出。
- * Sentinel 初始化时通过标准输出直写形如 {@code INFO: Sentinel log ...} 的提示信息，
- * 无官方关闭开关，本初始化器将该特征注册到 {@code BaseApplication} 的统一
- * 过滤列表，由其启动时安装的标准输出包装器丢弃对应输出。
+ * 设置心跳上报接口路径，并屏蔽无官方关闭开关的 Sentinel 初始化日志
+ * （特征注册到 {@code BaseApplication} 统一过滤列表，丢弃对应标准输出）。
  * </p>
  *
  * @author maozi

@@ -26,9 +26,7 @@ public class RegionServiceImpl extends BaseServiceImpl<RegionMapper, RegionDO> i
     /** 资源名称，用于日志和异常信息中标识当前操作的资源类型 */
     private static final String RESOURCE_NAME = "地区";
 
-    /**
-     * 获取资源名称
-     */
+    /** 获取资源名称 */
     @Override
     public String getResourceName() {
         return RESOURCE_NAME;

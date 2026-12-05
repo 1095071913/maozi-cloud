@@ -21,11 +21,10 @@ import java.util.List;
 /**
  * 应用用户上下文拦截器
  * <p>
- * 在 HTTP 请求处理前从 Spring Security 上下文中提取当前认证用户
- * ID、clientId、用户名与权限列表，
- * 封装为 {@link CurrentUserInfoDTO} 后存入 {@link CurrentUserInfoContext} 线程本地变量；
- * 上下文的清理由 config-web 模块的 {@code ApplicationContextFilter} 统一完成，
- * 防止线程复用导致数据泄漏。
+ * 在 HTTP 请求处理前从 Spring Security 上下文中提取当前认证用户 ID、clientId、
+ * 用户名与权限列表，封装为 {@link CurrentUserInfoDTO} 后存入
+ * {@link CurrentUserInfoContext} 线程本地变量；上下文的清理由 config-web 模块的
+ * {@code ApplicationContextFilter} 统一完成，防止线程复用导致数据泄漏。
  * </p>
  *
  * @author maozi

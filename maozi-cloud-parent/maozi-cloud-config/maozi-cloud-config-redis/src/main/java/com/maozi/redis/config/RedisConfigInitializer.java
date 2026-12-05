@@ -10,7 +10,7 @@ import java.util.Properties;
  * 缓存运行时配置初始化器
  * <p>
  * 通过 SPI 机制被 {@code BaseApplication} 加载，将 Redis 相关
- * Nacos 共享配置文件追加到系统属性 {@code spring.config.import} 导入列表。
+ * Nacos 共享配置文件前插到系统属性 {@code spring.config.import} 导入列表。
  * </p>
  *
  * @author maozi
@@ -22,7 +22,7 @@ public class RedisConfigInitializer implements ConfigInitializer {
     private static final String NACOS_IMPORTS = "optional:nacos:boot-redis.yml";
 
     /**
-     * 追加 Redis 共享配置文件到 Nacos 配置导入列表。
+     * 将 Redis 共享配置文件前插到 Nacos 配置导入列表。
      * <p>
      * 若 {@code spring.config.import} 已有值，则以逗号分隔前插合并，
      * 保留其他模块已注册的共享配置文件，并保证应用自身配置文件优先级最高。

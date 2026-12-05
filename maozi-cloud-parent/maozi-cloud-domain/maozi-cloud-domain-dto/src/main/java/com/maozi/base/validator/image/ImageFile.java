@@ -14,7 +14,7 @@ import java.lang.annotation.Target;
  * <p>
  * 标注在 {@link org.springframework.web.multipart.MultipartFile} 类型的字段上，
  * 或集合元素的类型位置（如 {@code List<@ImageFile MultipartFile>}），
- * 校验上传文件是否为图片格式（Content-Type 以 "image" 开头）。
+ * 校验上传文件是否为图片格式（扩展名在白名单内且 Content-Type 以 "image" 开头）。
  * </p>
  *
  * @author maozi

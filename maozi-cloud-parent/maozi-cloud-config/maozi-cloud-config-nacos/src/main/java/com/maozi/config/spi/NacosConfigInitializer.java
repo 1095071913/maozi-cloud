@@ -68,9 +68,8 @@ public class NacosConfigInitializer implements ConfigInitializer {
      * <p>
      * 通过 {@code spring.config.import} 导入应用自身的配置文件
      * {@code {spring.application.name}.yml}（Spring Cloud Alibaba 2023.0.3.x 起
-     * 旧 bootstrap 模式与 {@code shared-dataids} 已被移除，统一走 config data 机制）；
-     * 若项目属性中已存在 {@code nacos.server}，
-     * 则地址以占位符方式引用对应的项目属性值，否则直接写入默认占位符。
+     * 统一走 config data 机制）；若已存在项目属性 {@code nacos.server}，
+     * 地址以占位符引用该值，否则写入默认占位符。
      * </p>
      *
      * @param properties 系统属性容器

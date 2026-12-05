@@ -25,12 +25,9 @@ import java.util.stream.Collectors;
 /**
  * 不透明令牌内省器
  * <p>
- * 内省逻辑委托给注入的 {@link OauthTokenService}：
- * 授权服务器进程为本地实现（进程内调用），
- * 资源服务器进程为 {@code RemoteOauthTokenServiceImpl}，
- * 按配置选择 Dubbo RPC（默认）或 HTTP 远程调用。
- * 内省完成后从返回的 claims 中提取 authorities 构建 {@link GrantedAuthority} 权限集合，
- * 用于访问控制决策。
+ * 内省逻辑委托给注入的 {@link OauthTokenService}（授权服务器进程为本地实现，
+ * 资源服务器进程为远程实现，按配置选择 Dubbo RPC（默认）或 HTTP 调用），
+ * 并从返回的 claims 中提取 authorities 构建权限集合，用于访问控制决策。
  * </p>
  *
  * @author maozi

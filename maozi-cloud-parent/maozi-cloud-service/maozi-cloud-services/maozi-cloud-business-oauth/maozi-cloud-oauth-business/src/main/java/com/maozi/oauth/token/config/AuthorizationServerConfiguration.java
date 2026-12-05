@@ -145,9 +145,9 @@ public class AuthorizationServerConfiguration {
     }
 
     /**
-     * 将AuthenticationManager注入ioc中，其它需要使用地方可以直接从ioc中获取
+     * 将认证管理器注册到 Spring 容器，供其它需要使用的地方直接注入
      *
-     * @param authenticationConfiguration 导出认证配置
+     * @param authenticationConfiguration 认证配置
      * @return AuthenticationManager 认证管理器
      */
     @Bean
@@ -157,11 +157,11 @@ public class AuthorizationServerConfiguration {
     }
 
     /**
-     * 配置基于db的授权确认管理服务
+     * 配置基于数据库的授权确认管理服务
      *
-     * @param jdbcTemplate               db数据源信息
-     * @param registeredClientRepository 客户端repository
-     * @return JdbcOAuth2AuthorizationConsentService
+     * @param jdbcTemplate               数据库操作对象
+     * @param registeredClientRepository 已注册客户端仓库
+     * @return 基于数据库的授权确认管理服务
      */
     @Bean
     public OAuth2AuthorizationConsentService authorizationConsentService(JdbcTemplate jdbcTemplate,

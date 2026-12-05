@@ -9,17 +9,9 @@ import org.apache.dubbo.rpc.cluster.Router;
 /**
  * 灰度路由工厂
  * <p>
- * 继承 Dubbo 的 {@link CacheableRouterFactory}，在消费者端（CONSUMER）自动激活，
- * 用于创建 {@link GrayRouter} 灰度路由器实例。
- * </p>
- * <p>
- * 通过 Dubbo SPI（Service Provider Interface）机制自动加载，
- * 需在 {@code resources/META-INF/dubbo/org.apache.dubbo.rpc.cluster.RouterFactory} 文件中配置。
- * 继承 {@link CacheableRouterFactory} 使得创建的路由器实例会被缓存，避免重复创建。
- * </p>
- * <p>
- * {@code @Activate(group = CommonConstants.CONSUMER)} 注解确保该工厂仅在消费者端激活，
- * 不影响服务提供者端的路由逻辑。
+ * 继承 {@link CacheableRouterFactory}（创建的路由器实例会被缓存），经 Dubbo SPI
+ * 加载（需在 {@code resources/META-INF/dubbo} 下配置），通过
+ * {@code @Activate(group = CONSUMER)} 仅在消费者端激活，创建 {@link GrayRouter} 实例。
  * </p>
  *
  * @author maozi

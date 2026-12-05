@@ -47,18 +47,13 @@ public abstract class AbstractRequestEntranceLogAop {
     /**
      * 环绕通知：记录请求日志、执行业务逻辑并记录响应日志。
      * <p>
-     * 执行流程：
-     * <ol>
-     *   <li>记录请求基本信息</li>
-     *   <li>执行业务方法</li>
-     *   <li>捕获异常并转换为统一错误结果（容器中注册的透传异常原样上抛，Error 记录后原样上抛）</li>
-     *   <li>在 finally 块中记录 SQL 日志（记录后清理线程变量）并按结果分类输出日志</li>
-     * </ol>
+     * 业务异常与系统异常捕获后转换为统一错误结果返回；容器中注册的透传异常与
+     * Error 记录日志后原样上抛；finally 块中记录并清理 SQL 日志后按结果分类输出。
      * </p>
      *
      * @param proceedingJoinPoint AOP 连接点
      * @return 业务方法执行结果
-     * @throws Throwable 目标方法抛出的异常原样上抛，其中透传异常交由对应框架处理
+     * @throws Throwable 仅透传异常与 Error 原样上抛，交由对应框架处理
      */
     protected Object doAround(ProceedingJoinPoint proceedingJoinPoint) throws Throwable {
 

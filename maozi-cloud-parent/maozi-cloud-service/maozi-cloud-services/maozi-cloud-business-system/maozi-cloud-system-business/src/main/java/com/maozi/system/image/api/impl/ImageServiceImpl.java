@@ -22,10 +22,8 @@ import java.util.Objects;
 /**
  * 图片服务实现类
  * <p>
- * 实现图片上传的业务逻辑，初始化时收集容器内全部
- * {@link ImageStorageHandler} 实现并按存储类型索引，
- * 上传时根据配置项 oss.store-type
- * 匹配存储类型并路由到对应的处理器处理，
+ * 实现图片上传的业务逻辑，初始化时收集容器内全部 {@link ImageStorageHandler} 实现并按存储类型索引，
+ * 上传时根据配置项 oss.store-type 匹配存储类型并路由到对应的处理器，
  * 逐个文件调用处理器完成上传。
  * </p>
  *

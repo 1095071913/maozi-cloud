@@ -36,9 +36,7 @@ public class ConfigServiceImpl extends BaseServiceImpl<ConfigMapper, ConfigDO> i
     /** 资源名称后缀：类型，用于异常提示信息 */
     private static final String RESOURCE_SUFFIX_TYPE = "类型";
 
-    /**
-     * 获取资源名称
-     */
+    /** 获取资源名称 */
     @Override
     public String getResourceName() {
         return RESOURCE_NAME;

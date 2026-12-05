@@ -9,13 +9,9 @@ import java.util.Properties;
 /**
  * Swagger/OpenAPI 配置初始化器
  * <p>
- * 根据当前运行环境动态设置 {@code springdoc.api-docs.enabled} 属性：
- * 生产环境（prod）关闭 API 文档暴露，非生产环境开启，避免生产环境泄露接口元数据。
- * </p>
- * <p>
- * 同时通过 {@code springdoc.paths-to-exclude} 过滤掉以 {@code /remote} 开头的接口路径，
- * 这些通常是服务间内部调用接口（如 Feign 适配的 REST 接口），无需对外暴露文档。
- * 此处通过 SPI 初始化器设置，确保在任何环境下都能稳定生效。
+ * 根据运行环境设置 {@code springdoc.api-docs.enabled}：生产环境（prod）关闭
+ * API 文档暴露，避免泄露接口元数据；同时通过 {@code springdoc.paths-to-exclude}
+ * 过滤 {@code /remote} 前缀的服务间内部调用接口，均通过 SPI 设置稳定生效。
  * </p>
  *
  * @author maozi

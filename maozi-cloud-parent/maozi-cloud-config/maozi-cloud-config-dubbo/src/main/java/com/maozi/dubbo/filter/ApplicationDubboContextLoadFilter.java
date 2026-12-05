@@ -16,17 +16,10 @@ import org.apache.dubbo.rpc.RpcException;
 /**
  * Dubbo 服务端链路上下文设置过滤器
  * <p>
- * 在 Dubbo 服务提供者端接收请求时，从 RPC 附件（Attachment）中提取消费者传递的
- * 版本号、测试流量标记、当前登录用户信息和链路追踪 ID，分别设置到当前线程的
- * {@link VersionContext}、{@link TestFlowContext}、{@link CurrentUserInfoContext}、
- * {@link TraceIdContext} 中，供后续业务逻辑获取调用方的上下文信息。
- * </p>
- * <p>
- * 请求处理完成后，在 finally 块中自动清理线程上下文，
- * 防止 Dubbo 线程池复用时上下文数据泄漏到其他请求。
- * </p>
- * <p>
- * 该过滤器通过 Dubbo SPI 机制加载，需在 resources/META-INF/dubbo 目录下配置。
+ * 在 Dubbo 服务提供者端接收请求时，从 RPC 附件中提取消费者传递的版本号、
+ * 测试流量标记、当前登录用户信息和链路追踪 ID，设置到当前线程的对应上下文；
+ * 请求处理完成后在 finally 块中清理线程上下文，防止线程池复用时数据泄漏。
+ * 通过 Dubbo SPI 机制加载，需在 resources/META-INF/dubbo 目录下配置。
  * </p>
  *
  * @author maozi

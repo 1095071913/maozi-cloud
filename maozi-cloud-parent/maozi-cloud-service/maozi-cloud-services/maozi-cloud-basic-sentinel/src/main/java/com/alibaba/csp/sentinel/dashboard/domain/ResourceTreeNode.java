@@ -43,7 +43,7 @@ public class ResourceTreeNode extends BaseResourceMetricsVO {
     private List<ResourceTreeNode> children = new ArrayList<>();
 
     /**
-     * 根据节点 VO 列表构建资源树：每个节点挂载到列表中先出现的父节点上，
+     * 根据节点 VO 列表构建资源树：仅当父节点先于子节点出现在列表中时才挂载，
      * 无父节点 id 的节点视为根节点。
      *
      * @param nodeVos 客户端上报的节点列表

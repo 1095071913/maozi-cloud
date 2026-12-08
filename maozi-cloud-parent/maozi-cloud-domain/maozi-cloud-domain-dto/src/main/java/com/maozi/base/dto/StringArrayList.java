@@ -16,7 +16,7 @@ import java.util.ArrayList;
 @EqualsAndHashCode(callSuper = true)
 public class StringArrayList extends ArrayList<String> {
 
-    /** 序列化版本号，父类结构变更时保持本类反序列化兼容 */
+    /** 序列化版本号，固定取值以保持本类结构变更后的反序列化兼容 */
     @Serial
     private static final long serialVersionUID = 1L;
 }

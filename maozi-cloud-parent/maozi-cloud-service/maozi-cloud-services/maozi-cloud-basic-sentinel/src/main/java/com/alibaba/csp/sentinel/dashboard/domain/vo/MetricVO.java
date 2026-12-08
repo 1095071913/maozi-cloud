@@ -33,7 +33,7 @@ public class MetricVO implements Comparable<MetricVO> {
     /** 预编译的指标行分隔符正则。 */
     private static final Pattern METRIC_LINE_PATTERN = Pattern.compile("\\|");
 
-    /** 指标行按分隔符切分后应包含的字段数量。 */
+    /** 指标行按分隔符切分后至少应包含的字段数量。 */
     private static final int METRIC_LINE_FIELD_COUNT = 7;
 
     /** 监控指标记录 id。 */
@@ -86,7 +86,7 @@ public class MetricVO implements Comparable<MetricVO> {
     /**
      * 仅转换资源名与指定标识完全相等的实体。
      *
-     * @param entities 按资源哈希查找到的监控实体集合
+     * @param entities 按资源查询到的监控实体集合
      * @param identity 需精确匹配的资源名
      * @return 匹配实体对应的 VO 列表
      */
@@ -103,7 +103,7 @@ public class MetricVO implements Comparable<MetricVO> {
     }
 
     /**
-     * 将指定实体转换为 VO：VO 的 rt 为实体 rt 除以成功 QPS，成功 QPS 为 0 时取 0。
+     * 将指定实体转换为 VO：VO 的 rt 为实体 rt 除以成功 QPS，成功 QPS 为 null 或 0 时取 0。
      */
     public static MetricVO fromMetricEntity(MetricEntity entity) {
         MetricVO vo = new MetricVO();

@@ -76,7 +76,7 @@ public class Oauth2AuthTypeHandler extends JacksonTypeHandler {
     @Override
     public String toJson(Object obj) {
 
-        // 1. 类型判断 + 泛型安全强转
+        // 类型判断 + 泛型安全强转
         if (!(obj instanceof Set<?> authTypes)) {
             return null;
         }

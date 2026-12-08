@@ -38,7 +38,7 @@ public class PermissionDO extends AbstractBaseNameDomain {
     /** 权限图标 */
     private String icon;
 
-    /** 权限标识，用于权限匹配的唯一编码 */
+    /** 权限标识，用于权限匹配的编码 */
     private String mark;
 
     /** 权限深度（层级），表示在树形结构中的层级 */

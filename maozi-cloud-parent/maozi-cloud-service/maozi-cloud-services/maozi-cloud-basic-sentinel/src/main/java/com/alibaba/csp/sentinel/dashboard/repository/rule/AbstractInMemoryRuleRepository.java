@@ -101,7 +101,7 @@ public abstract class AbstractInMemoryRuleRepository<T extends RuleEntity> imple
             if (appRuleMap != null) {
                 appRuleMap.remove(id);
             }
-            // 与应用索引一致，机器索引在规则整体替换（clearAll）并发时可能不存在，需判空防止 NPE
+            // 与应用索引一致，机器索引在整体替换或清空（saveAll/clearAll）并发时可能不存在，需判空防止 NPE
             Map<Long, T> machineRuleMap = machineRules.get(MachineInfo.of(app, entity.getIp(), entity.getPort()));
             if (machineRuleMap != null) {
                 machineRuleMap.remove(id);

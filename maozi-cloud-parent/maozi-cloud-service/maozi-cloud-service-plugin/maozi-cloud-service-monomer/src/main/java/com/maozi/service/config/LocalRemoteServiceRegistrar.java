@@ -23,9 +23,10 @@ import org.springframework.stereotype.Component;
  * 本注册器在 Bean 定义阶段扫描 {@link RemoteService} 类并注册为本地 Bean，
  * 使 {@code @RemoteResource} 字段可按接口类型从本地容器获取实例。
  * 注册时设 {@code autowireCandidate = false}，与分布式模块的
- * {@code RemoteServiceBeanPostProcessor} 行为保持一致：
- * 避免 RPC 实现类与其父类 {@code @Service} Bean 在共享接口上产生装配歧义
- * （如 {@code RpcUserServiceImpl extends UserServiceImpl}，二者都实现 {@code UserService}）。
+ * {@code RemoteServiceBeanPostProcessor} 行为保持一致：RPC 实现类仅供
+ * {@code @RemoteResource} 按字段类型获取，不参与按类型自动装配，避免与同容器
+ * 并存的业务 {@code @Service} Bean（如 {@code RpcUserServiceImpl} 复用的
+ * {@code UserServiceImpl}）形成多余装配候选。
  * </p>
  *
  * @author maozi
@@ -42,7 +43,7 @@ public class LocalRemoteServiceRegistrar implements BeanDefinitionRegistryPostPr
      * <p>
      * 使用 {@link ClassPathScanningCandidateComponentProvider} 按注解过滤，
      * 关闭默认的 {@code @Component} 过滤器以精确匹配 {@link RemoteService}。
-     * 每个候选设 {@code autowireCandidate = false} 后注册，避免共享接口歧义。
+     * 每个候选设 {@code autowireCandidate = false} 后注册，不参与按类型自动装配。
      * </p>
      *
      * @param registry Bean 定义注册表

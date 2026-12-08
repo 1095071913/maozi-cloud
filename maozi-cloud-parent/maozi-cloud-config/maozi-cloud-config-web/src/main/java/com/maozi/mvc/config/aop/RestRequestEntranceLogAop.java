@@ -46,9 +46,9 @@ public class RestRequestEntranceLogAop extends AbstractRequestEntranceLogAop {
      * 环绕通知，绑定 REST 切点并委托给基类的统一日志逻辑
      *
      * @param proceedingJoinPoint AOP 连接点
-     * @return 业务方法执行结果；业务异常或系统异常时为基类封装的统一错误结果
-     * @throws Throwable 仅权限拒绝异常（Spring Security 的 {@code AccessDeniedException}）经基类原样上抛，
-     * 交由 Spring Security 处理
+     * @return 业务方法执行结果；HTTP 请求下业务异常或系统异常时为基类封装的统一错误结果
+     * @throws Throwable 权限拒绝异常（Spring Security 的 {@code AccessDeniedException}）等
+     * 透传异常与 Error 经基类原样上抛，交由对应框架处理
      */
     @Around(POINT)
     @Override

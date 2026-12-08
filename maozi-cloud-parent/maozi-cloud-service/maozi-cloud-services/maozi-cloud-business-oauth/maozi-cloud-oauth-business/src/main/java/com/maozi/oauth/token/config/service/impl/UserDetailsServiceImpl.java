@@ -43,8 +43,8 @@ public class UserDetailsServiceImpl implements UserDetailsService {
      *
      * @param username 用户名
      * @return 包含用户名、密码和权限的UserDetails对象
-     * @throws BusinessResultException 业务错误（如用户不存在）抛出USER_AUTH_ERROR，
-     *         其余异常统一抛出SYSTEM_ERROR
+     * @throws BusinessResultException 业务错误（如用户不存在）转为USER_AUTH_ERROR，
+     *         系统级业务异常保留原错误码，其余异常统一转为SYSTEM_ERROR
      */
     @Override
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
@@ -75,7 +75,7 @@ public class UserDetailsServiceImpl implements UserDetailsService {
         } catch (Exception e) {
 
             // 业务错误（如用户不存在）转为用户认证失败，
-            // 其余统一转为系统错误（均保留原始异常链）
+            // 系统级错误保留原错误码，其余异常转为系统错误（均保留原始异常链）
             if (e instanceof BusinessResultException businessResultException) {
                 ErrorResult<?> errorResult = businessResultException.getErrorResult();
                 if (errorResult.isBusinessError()) {

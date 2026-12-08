@@ -66,7 +66,7 @@ public class BannerFilterPrintStream extends PrintStream {
      * 判断输出内容是否命中任一 banner 过滤特征
      *
      * @param x 待输出字符串
-     * @return 命中返回 true（含 null 安全处理，null 不视为 banner）
+     * @return 命中返回 true；null 或空串不视为 banner
      */
     private boolean isBanner(String x) {
         if (x == null || x.isEmpty()) {

@@ -98,7 +98,7 @@ public class ClientServiceImpl extends BaseServiceImpl<ClientMapper, ClientDO> i
      * <p>
      * 新增时自动生成clientId并填充默认令牌有效期与客户端设置，
      * 更新时清空clientId防止被修改；
-     * 密钥非空时加密存储，两种令牌有效期均已提供时构建令牌设置，否则不重建。
+     * 密钥非空时加密存储，两种令牌有效期均非空时构建令牌设置，否则不重建。
      * </p>
      *
      * @param id    客户端主键ID，新增时为null

@@ -80,7 +80,7 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, UserDO> impleme
     @SuppressWarnings("java:S2068")
     private static final String PASSWORD_NOT_PAIRED_MESSAGE = "旧密码与新密码需同时传入";
 
-    /** 资源名称后缀：状态，用于异常提示信息 */
+    /** 状态参数的资源名称，用于异常提示信息 */
     private static final String RESOURCE_SUFFIX_STATUS = "状态";
 
     /** 密码编码器（DelegatingPasswordEncoder，默认 {bcrypt} 算法），用于密码加密与比对校验 */

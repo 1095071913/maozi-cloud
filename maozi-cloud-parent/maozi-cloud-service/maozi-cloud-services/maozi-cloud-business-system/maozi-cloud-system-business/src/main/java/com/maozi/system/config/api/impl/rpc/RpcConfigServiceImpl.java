@@ -24,7 +24,7 @@ public class RpcConfigServiceImpl extends BaseDbServiceResultImpl<ConfigServiceI
     /**
      * 根据配置键名远程获取配置值
      * <p>
-     * 配置键名即配置名称，全局唯一；为空时抛出业务异常。
+     * 配置键名即配置名称，业务上全局唯一；为空时抛出业务异常。
      * </p>
      *
      * @param key 配置键名，即配置名称

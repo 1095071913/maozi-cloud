@@ -113,7 +113,7 @@ public class RestUserServiceImpl extends BaseDbServiceResultImpl<UserServiceImpl
 
     /**
      * 获取当前登录用户的个人信息
-     * <p>从链路上下文获取当前用户ID，关联查询姓名、头像及权限标识列表。</p>
+     * <p>从当前用户信息上下文获取用户ID，关联查询姓名、头像及权限标识列表。</p>
      *
      * @return 当前登录用户的个人信息
      */

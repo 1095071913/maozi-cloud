@@ -78,7 +78,7 @@ public class GatewayCrossConfig {
      * - 设置 Access-Control-Allow-Origin 为请求来源；
      * - 允许携带凭证（Cookies）；
      * - 暴露所有响应头给前端；
-     * - 设置预检请求缓存时间（Access-Control-Max-Age，取 MAX_AGE 常量值）；
+     * - 设置预检请求缓存时间（Access-Control-Max-Age）；
      * - 对 OPTIONS 预检请求直接返回 200。
      * </p>
      *

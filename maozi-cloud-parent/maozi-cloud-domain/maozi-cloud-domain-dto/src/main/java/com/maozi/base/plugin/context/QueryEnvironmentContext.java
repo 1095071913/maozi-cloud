@@ -14,7 +14,8 @@ import org.springframework.stereotype.Component;
  * 无需重启服务即可更新排序相关参数。
  * </p>
  * <p>
- * 配置项从 {@code application.yml} 中的 {@code mybatis-plus-join.table-alias} 读取，
+ * 配置项 {@code mybatis-plus-join.table-alias} 定义于 {@code boot-db.yml}
+ * （由 {@code application.yml} 经 {@code spring.config.import} 导入），
  * 该值作为排序字段的前缀（默认表别名）在 SQL 构建时使用。
  * </p>
  *

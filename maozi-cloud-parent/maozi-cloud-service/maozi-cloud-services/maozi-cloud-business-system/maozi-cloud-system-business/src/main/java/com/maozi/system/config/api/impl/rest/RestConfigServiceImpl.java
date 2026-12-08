@@ -69,7 +69,7 @@ public class RestConfigServiceImpl extends BaseDbServiceResultImpl<ConfigService
     /**
      * 根据配置名称获取配置
      * <p>
-     * 配置名称为全局唯一键，为空时抛出业务异常。
+     * 配置名称业务上全局唯一，为空时抛出业务异常。
      * </p>
      *
      * @param name 配置名称

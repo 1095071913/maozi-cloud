@@ -85,7 +85,7 @@ public class BaseApplication {
     /** 项目名统一前缀 */
     private static final String PROJECT_PREFIX = "maozi-cloud";
 
-    /** 项目简称截取时去除的尾部模块后缀长度 */
+    /** 项目简称截取时去除的尾部字符数（服务名去掉统一前缀后截掉末尾该长度字符） */
     private static final int PROJECT_NAME_SUFFIX_LENGTH = 9;
 
     /** 属性键：项目简称 */

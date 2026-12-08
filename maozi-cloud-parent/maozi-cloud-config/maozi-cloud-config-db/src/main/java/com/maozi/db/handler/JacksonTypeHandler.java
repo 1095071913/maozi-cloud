@@ -30,7 +30,7 @@ import java.lang.reflect.Field;
 public class JacksonTypeHandler extends com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler {
 
     /**
-     * 仅类型构造（MyBatis-Plus autoResultMap 使用）
+     * 仅类型构造（MyBatis 原生实例化路径；MyBatis-Plus autoResultMap 缺少 Field 信息时回退使用）
      *
      * @param type 字段类型
      */
@@ -39,7 +39,7 @@ public class JacksonTypeHandler extends com.baomidou.mybatisplus.extension.handl
     }
 
     /**
-     * 类型 + Field 构造（MyBatis-Plus 通过此构造获取完整泛型信息）
+     * 类型 + Field 构造（MyBatis-Plus autoResultMap 优先使用此构造，以获取完整泛型信息）
      *
      * @param type  字段类型
      * @param field 字段反射对象（用于解析泛型类型）

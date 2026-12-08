@@ -30,7 +30,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * 阶段一（{@link BeanDefinitionRegistryPostProcessor}）：扫描 {@link RemoteService} 标注的类并注册为
  * Spring Bean，标记 {@code autowireCandidate = false}——能被创建且依赖照常注入，
  * 但不参与按类型注入，
- * 避免与父类 {@code @Service} bean 在共同接口上产生自动装配歧义。
+ * 避免与同容器并存的业务 {@code @Service} Bean 形成多余装配候选。
  * 阶段二（{@link SmartInitializingSingleton}）：在所有非懒加载单例（含 AOP 代理）创建完毕后，
  * 将标注 {@link RemoteService} 的 bean 统一暴露为 Dubbo 远程服务，
  * 保证暴露引用为代理对象、切面生效。
@@ -67,8 +67,7 @@ public class RemoteServiceBeanPostProcessor
         ClassPathScanningCandidateComponentProvider scanner = new ClassPathScanningCandidateComponentProvider(false);
         scanner.addIncludeFilter(new AnnotationTypeFilter(RemoteService.class));
         for (BeanDefinition candidate : scanner.findCandidateComponents(ApplicationEnvironmentContext.PACKAGE_PREFIX)) {
-            // 不参与按类型自动装配，
-            // 避免与父类 @Service（如 ClientServiceImpl）在共同接口上产生歧义
+            // 不参与按类型自动装配，避免与业务层 @Service（如 ClientServiceImpl）形成多余装配候选
             candidate.setAutowireCandidate(false);
             BeanDefinitionReaderUtils.registerWithGeneratedName((AbstractBeanDefinition) candidate, registry);
         }

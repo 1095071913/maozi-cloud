@@ -318,7 +318,7 @@ public class MetricFetcher {
         }
         final String msg = "fetch";
 
-        // 映射：app_resource_timeSecond -> metric
+        // 映射：app__resource__timeSecond -> metric
         final Map<String, MetricEntity> metricMap = new ConcurrentHashMap<>(METRIC_MAP_INITIAL_CAPACITY);
         final CountDownLatch latch = new CountDownLatch(machineCount);
         for (final MachineInfo machine : machines) {

@@ -74,8 +74,8 @@ public class AuthController {
         String expectedUsername = StringUtils.isNotBlank(configAuthUsername) ? configAuthUsername : authUsername;
         String expectedPassword = StringUtils.isNotBlank(configAuthPassword) ? configAuthPassword : authPassword;
 
-        // 若 auth.username 或 auth.password 为空（在 application.properties 或 VM 参数中设置），
-        // 则校验直接通过：前端已保证输入非空，此时用户可用任意非空的用户名和密码登录。
+        // auth.username 或 auth.password 为空（在 application.properties 或 VM 参数中设置）时
+        // 对应字段免比对（前端已保证输入非空），另一非空字段仍需精确匹配。
         boolean usernameMismatch = StringUtils.isNotBlank(expectedUsername) && !expectedUsername.equals(username);
         boolean passwordMismatch = StringUtils.isNotBlank(expectedPassword) && !expectedPassword.equals(password);
         if (usernameMismatch || passwordMismatch) {

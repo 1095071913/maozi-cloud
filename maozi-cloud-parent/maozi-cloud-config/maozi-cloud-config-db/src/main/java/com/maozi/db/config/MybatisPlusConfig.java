@@ -51,7 +51,8 @@ public class MybatisPlusConfig {
             /**
              * 获取租户 ID
              *
-             * @return 租户 ID 值（当前实现返回空字符串占位，尚未接入真实租户上下文）
+             * @return 租户 ID 值（尚未接入真实租户上下文：当前以空字符串构造 LongValue，
+             *         一旦被调用即抛出 IllegalArgumentException；默认未配置租户表时不会被调用）
              */
             @Override
             public LongValue getTenantId() {

@@ -22,7 +22,7 @@ import java.util.Set;
  * <p>
  * 将数据库中以逗号分隔的字符串（如 "a,b,c"）与 {@link Set}{@code <String>}
  * 或 {@link List}{@code <String>} 互转，
- * 按字段声明类型返回对应集合实现：声明为 Set 返回 {@link LinkedHashSet}，
+ * 按字段声明类型返回对应集合实现：声明为 Set 返回 Set（非空输入为 {@link LinkedHashSet}），
  * 声明为 List 返回 {@link ArrayList}。
  * 读取时去除元素首尾空格并过滤空元素。
  * </p>

@@ -53,7 +53,7 @@ public final class LogTag {
     /** 错误用户 */
     public static final String ERROR_USER = "ErrorUser";
 
-    /** 响应耗时单位后缀 */
+    /** 耗时单位后缀（毫秒） */
     public static final String RT_UNIT = "ms";
 
 }

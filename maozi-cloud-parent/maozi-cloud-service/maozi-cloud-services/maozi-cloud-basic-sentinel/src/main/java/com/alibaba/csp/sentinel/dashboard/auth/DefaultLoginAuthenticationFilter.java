@@ -37,8 +37,9 @@ import java.util.stream.Collectors;
  * <p>注意：部分 URL 无需认证，直接放行，包括：</p>
  * <ul>
  * <li>首页地址：{@code /}</li>
- * <li>认证请求地址：{@code /login}、{@code /logout}</li>
+ * <li>认证请求地址：{@code /auth/login}、{@code /auth/logout}</li>
  * <li>机器注册地址：{@code /registry/machine}</li>
+ * <li>版本查询地址：{@code /version}</li>
  * <li>静态资源</li>
  * </ul>
  * <p>

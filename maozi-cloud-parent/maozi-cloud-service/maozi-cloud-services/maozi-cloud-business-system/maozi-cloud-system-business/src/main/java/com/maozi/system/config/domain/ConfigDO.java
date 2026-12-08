@@ -15,7 +15,7 @@ import java.io.Serial;
  * 全局配置实体类
  * <p>
  * 对应数据库表 system_config，存储系统全局配置信息。
- * 继承自 AbstractBaseNameDomain，配置名称（name）作为全局唯一键。
+ * 继承自 AbstractBaseNameDomain，配置名称（name）业务上全局唯一，由保存时的应用层校验保证。
  * </p>
  *
  * @author maozi

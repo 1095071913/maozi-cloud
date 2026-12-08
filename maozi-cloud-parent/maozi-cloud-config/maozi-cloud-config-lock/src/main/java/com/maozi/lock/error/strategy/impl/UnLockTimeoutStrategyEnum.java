@@ -21,18 +21,20 @@ import com.maozi.lock.error.strategy.UnLockTimeoutHandler;
 public enum UnLockTimeoutStrategyEnum implements UnLockTimeoutHandler {
 
     /** 不做任何处理 */
-    NO_OPERATION() {
+    NO_OPERATION {
 
         /**
          * 解锁超时时不执行任何操作（空实现，既不记录日志也不抛异常）
          */
         @Override
-        public void handle() {}
+        public void handle() {
+            // NO_OPERATION 策略：解锁超时不做任何处理
+        }
 
     },
 
     /** 快速失败策略 */
-    FAIL_FAST() {
+    FAIL_FAST {
 
         /**
          * 抛出限流异常

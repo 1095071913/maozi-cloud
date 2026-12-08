@@ -1,5 +1,6 @@
 package com.maozi.system.config.domain;
 
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.maozi.db.domain.AbstractBaseNameDomain;
 import lombok.AllArgsConstructor;
@@ -37,8 +38,9 @@ public class RegionDO extends AbstractBaseNameDomain {
     /** 父级ID */
     private Long parentId;
 
-    /** 简称 */
-    private String sname;
+    /** 简称（映射数据库列 sname） */
+    @TableField("sname")
+    private String shortName;
 
     /** 级别 */
     private Integer level;
@@ -49,8 +51,9 @@ public class RegionDO extends AbstractBaseNameDomain {
     /** 邮政编码 */
     private String mailCode;
 
-    /** 组合名称 */
-    private String mername;
+    /** 组合名称（映射数据库列 mername） */
+    @TableField("mername")
+    private String mergerName;
 
     /** 经度 */
     private BigDecimal lng;

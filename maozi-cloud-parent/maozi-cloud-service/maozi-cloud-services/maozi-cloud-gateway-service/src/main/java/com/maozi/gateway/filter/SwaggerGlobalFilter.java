@@ -190,13 +190,14 @@ public class SwaggerGlobalFilter implements GlobalFilter, Ordered {
         // 设置网关的 host 地址
         jsonObject.put(HOST_KEY, host + SymbolConstant.COLON + port);
 
-        // 设置 basePath 为微服务路由前缀
-        jsonObject.put(BASE_PATH_KEY, SymbolConstant.SLASH + basePath);
-
-        // 微服务路径前缀固定不变，循环外拼接一次
+        // 微服务路径前缀固定不变，提前拼接一次复用
         String pathPrefix = SymbolConstant.SLASH + basePath;
-        JSONObject pathJsonObject = new JSONObject();
+
+        // 设置 basePath 为微服务路由前缀
+        jsonObject.put(BASE_PATH_KEY, pathPrefix);
+
         Set<Entry<String, Object>> entries = paths.entrySet();
+        JSONObject pathJsonObject = new JSONObject((int) (entries.size() / 0.75F + 1.0F));
 
         // 为每个 API 路径添加微服务前缀
         for (Entry<String, Object> entry : entries) {

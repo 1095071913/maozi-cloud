@@ -6,11 +6,12 @@ import com.maozi.common.result.error.code.BaseErrorCode;
 import com.maozi.common.result.error.code.ErrorCode;
 import com.maozi.common.result.error.code.SystemErrorCode;
 import jakarta.annotation.PostConstruct;
-import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.aop.support.AopUtils;
 import org.springframework.stereotype.Component;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.util.Collections;
 import java.util.Map;
 import java.util.Objects;
@@ -27,7 +28,6 @@ import java.util.concurrent.ConcurrentHashMap;
  * @author maozi
  * @date 2026/11/08
  */
-@Data
 @Slf4j
 @Component
 public class CodeConfig {
@@ -66,7 +66,7 @@ public class CodeConfig {
     /**
      * 注册单个错误码 Bean 中的 ErrorCode 字段
      * <p>
-     * 通过反射遍历指定 Bean 的所有声明字段，提取 {@link ErrorCode} 类型的字段值，
+     * 通过反射遍历指定 Bean 目标类的所有声明字段，提取 {@link ErrorCode} 类型的字段值，
      * 以错误码值为键注册到全局映射表；单个 Bean 反射失败仅记录日志，
      * 不影响其余 Bean 注册。
      * </p>
@@ -77,14 +77,26 @@ public class CodeConfig {
 
         try {
 
-            // 通过反射遍历 Bean 的所有声明字段
-            for (Field field : errorCodeBean.getClass().getDeclaredFields()) {
+            // Bean 可能被 AOP 代理（如 CGLIB 子类），代理类自身不声明错误码字段，
+            // 统一换算到目标类再反射，避免代理场景下错误码字段遗漏
+            Class<?> targetClass = AopUtils.getTargetClass(errorCodeBean);
+
+            // 通过反射遍历目标类的所有声明字段
+            for (Field field : targetClass.getDeclaredFields()) {
+
+                // 仅处理 ErrorCode 类型的字段，避免对其余字段执行 setAccessible
+                if (!ErrorCode.class.isAssignableFrom(field.getType())) {
+                    continue;
+                }
 
                 // 设置可访问私有字段
                 field.setAccessible(true);
 
+                // 静态字段无需依赖实例即可读取，实例字段通过 Bean 读取
+                Object target = Modifier.isStatic(field.getModifiers()) ? null : errorCodeBean;
+
                 // 仅提取 ErrorCode 类型且错误码值非空的字段（ConcurrentHashMap 不允许 null 键）
-                if (field.get(errorCodeBean) instanceof ErrorCode errorCode) {
+                if (field.get(target) instanceof ErrorCode errorCode) {
                     // 缓存错误码值，避免判空与写入映射表时重复调用 getter
                     Integer code = errorCode.getCode();
                     if (Objects.nonNull(code)) {

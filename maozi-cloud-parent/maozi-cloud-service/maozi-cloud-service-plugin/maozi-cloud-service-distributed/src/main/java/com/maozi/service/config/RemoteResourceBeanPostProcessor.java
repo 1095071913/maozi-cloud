@@ -1,9 +1,9 @@
 package com.maozi.service.config;
 
 import com.maozi.service.api.annotation.RemoteResource;
+import jakarta.annotation.Nonnull;
 import org.apache.dubbo.config.ReferenceConfig;
 import org.apache.dubbo.config.bootstrap.DubboBootstrap;
-import org.jetbrains.annotations.NotNull;
 import org.springframework.aop.framework.autoproxy.AbstractAutoProxyCreator;
 import org.springframework.beans.BeansException;
 import org.springframework.beans.PropertyValues;
@@ -39,8 +39,12 @@ import java.util.concurrent.ConcurrentMap;
 @Component
 public class RemoteResourceBeanPostProcessor implements InstantiationAwareBeanPostProcessor, BeanFactoryAware {
 
+    /** 远程引用代理缓存初始容量 */
+    private static final int REFERENCE_CACHE_INITIAL_CAPACITY = 16;
+
     /** 按接口类型缓存的远程引用代理 */
-    private final ConcurrentMap<Class<?>, Object> referenceCache = new ConcurrentHashMap<>();
+    private final ConcurrentMap<Class<?>, Object> referenceCache =
+            new ConcurrentHashMap<>(REFERENCE_CACHE_INITIAL_CAPACITY);
 
     /** 已注册的单例名称，避免重复注册 */
     private final Set<String> registeredNames = ConcurrentHashMap.newKeySet();
@@ -54,8 +58,12 @@ public class RemoteResourceBeanPostProcessor implements InstantiationAwareBeanPo
      * @param beanFactory Spring Bean 工厂
      */
     @Override
-    public void setBeanFactory(@NotNull BeanFactory beanFactory) {
-        this.beanFactory = (ConfigurableListableBeanFactory) beanFactory;
+    public void setBeanFactory(@Nonnull BeanFactory beanFactory) {
+        if (!(beanFactory instanceof ConfigurableListableBeanFactory configurableBeanFactory)) {
+            throw new IllegalStateException(
+                    "BeanFactory is not ConfigurableListableBeanFactory: " + beanFactory.getClass().getName());
+        }
+        this.beanFactory = configurableBeanFactory;
     }
 
     /**
@@ -71,8 +79,8 @@ public class RemoteResourceBeanPostProcessor implements InstantiationAwareBeanPo
      * @return 原始属性值（不修改常规属性注入流程）
      */
     @Override
-    public PropertyValues postProcessProperties(@NotNull PropertyValues pvs, Object bean,
-            @NotNull String beanName) throws BeansException {
+    public PropertyValues postProcessProperties(@Nonnull PropertyValues pvs, @Nonnull Object bean,
+            @Nonnull String beanName) throws BeansException {
         ReflectionUtils.doWithFields(bean.getClass(), field -> {
             if (field.isAnnotationPresent(RemoteResource.class) && !Modifier.isStatic(field.getModifiers())) {
                 Object reference = referenceCache.computeIfAbsent(field.getType(), this::createReference);
@@ -140,7 +148,14 @@ public class RemoteResourceBeanPostProcessor implements InstantiationAwareBeanPo
      * @return Spring AOP 包装后的代理；无切面匹配时为原始代理
      */
     private Object applySpringAop(Class<?> interfaceClass, Object dubboReference) {
-        AbstractAutoProxyCreator autoProxyCreator = beanFactory.getBean(AbstractAutoProxyCreator.class);
+        if (beanFactory == null) {
+            return dubboReference;
+        }
+        AbstractAutoProxyCreator autoProxyCreator =
+                beanFactory.getBeanProvider(AbstractAutoProxyCreator.class).getIfAvailable();
+        if (autoProxyCreator == null) {
+            return dubboReference;
+        }
         return autoProxyCreator.postProcessAfterInitialization(dubboReference, interfaceClass.getName());
     }
 

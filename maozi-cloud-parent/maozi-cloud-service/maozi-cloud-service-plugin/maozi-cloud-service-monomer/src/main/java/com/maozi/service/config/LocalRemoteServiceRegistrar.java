@@ -71,5 +71,7 @@ public class LocalRemoteServiceRegistrar implements BeanDefinitionRegistryPostPr
      */
     @Override
     public void postProcessBeanFactory(@Nonnull ConfigurableListableBeanFactory beanFactory) {
+        // 仅需在 BeanDefinition 注册阶段扫描并注册，BeanFactory 阶段无需处理
     }
+
 }

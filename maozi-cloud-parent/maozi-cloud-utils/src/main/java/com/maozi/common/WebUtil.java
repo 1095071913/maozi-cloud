@@ -26,9 +26,6 @@ import java.util.Objects;
 @Slf4j
 public final class WebUtil {
 
-    /** 私有构造器，防止工具类被实例化 */
-    private WebUtil() {}
-
     /** 本地 IP 地址 */
     public static final String LOCAL_IP = "127.0.0.1";
 
@@ -38,12 +35,15 @@ public final class WebUtil {
     /** 代理头中无法识别客户端 IP 时的占位值 */
     public static final String UNKNOWN = "unknown";
 
+    /** 私有构造器，防止工具类被实例化 */
+    private WebUtil() {}
+
     /**
      * 判断当前线程是否处于 HTTP 请求上下文
      *
      * @return 在 Web 请求线程中返回 true，否则返回 false
      */
-    public static Boolean isHttpRequest() {
+    public static boolean isHttpRequest() {
         return ObjectUtil.isNotNull(getRequest());
     }
 
@@ -52,7 +52,7 @@ public final class WebUtil {
      *
      * @return 不在 Web 请求线程中返回 true，否则返回 false
      */
-    public static Boolean notHttpRequest() {
+    public static boolean notHttpRequest() {
         return !isHttpRequest();
     }
 

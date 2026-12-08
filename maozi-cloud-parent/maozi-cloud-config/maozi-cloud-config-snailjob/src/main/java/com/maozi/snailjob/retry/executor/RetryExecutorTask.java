@@ -4,7 +4,6 @@ import cn.hutool.extra.spring.SpringUtil;
 import com.aizuda.snailjob.client.core.RetryCondition;
 import com.aizuda.snailjob.client.core.annotation.ExecutorMethodRegister;
 import com.aizuda.snailjob.client.core.strategy.ExecutorMethod;
-import com.maozi.common.CollectionUtil;
 import com.maozi.common.EnvironmentUtil;
 import com.maozi.common.LogUtil;
 import com.maozi.common.ObjectUtil;
@@ -23,13 +22,13 @@ import com.maozi.common.result.error.code.SystemErrorCode;
 import com.maozi.common.result.error.exception.BusinessResultException;
 import com.maozi.snailjob.retry.context.RetryContextHolder;
 import com.maozi.snailjob.retry.param.RetryTaskParam;
-import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 
@@ -65,6 +64,9 @@ public class RetryExecutorTask implements ExecutorMethod {
     /** 远程重试失败提示语 */
     private static final String RETRY_FAILED_MESSAGE = "远程重试失败";
 
+    /** 入口日志 Map 的初始容量 */
+    private static final int LOG_MAP_INITIAL_CAPACITY = 16;
+
     /**
      * 构建带版本号前缀的业务场景值（{@code ApplicationEnvironmentContext.version + "_" + 场景值}）
      * <p>
@@ -91,7 +93,6 @@ public class RetryExecutorTask implements ExecutorMethod {
      * @param params 回调参数数组，第一个元素为 {@link RetryTaskParam}
      * @return 固定返回 true（执行失败时直接抛出异常）
      */
-    @SneakyThrows
     @Override
     public Object doExecute(Object params) {
 
@@ -101,8 +102,8 @@ public class RetryExecutorTask implements ExecutorMethod {
             throw new IllegalArgumentException(INVALID_PARAMS_MESSAGE);
         }
 
-        // 日志信息集合（在 try 外声明，供 finally 记录使用）
-        Map<String, String> logs = CollectionUtil.newHashMap();
+        // 日志信息集合（使用定容 LinkedHashMap 保持字段输出有序，与其余入口切面一致）
+        Map<String, String> logs = new LinkedHashMap<>(LOG_MAP_INITIAL_CAPACITY);
 
         Throwable ex = null;
         try {
@@ -146,14 +147,14 @@ public class RetryExecutorTask implements ExecutorMethod {
             ex = cause;
             logs.put(LogTag.PARAM, Arrays.toString(retryParam.getData()));
 
-            // Error 与运行时异常原样上抛；受检异常仅可能来自反射调用，经 @SneakyThrows 原样上抛
+            // Error 与运行时异常原样上抛；受检异常显式包装为运行时异常抛出，避免使用 @SneakyThrows 破坏异常契约
             if (cause instanceof Error error) {
                 throw error;
             }
             if (cause instanceof RuntimeException runtimeException) {
                 throw runtimeException;
             }
-            throw (Exception) cause;
+            throw new IllegalStateException("远程重试方法执行失败: " + cause.getMessage(), cause);
 
         } finally {
 
@@ -169,6 +170,9 @@ public class RetryExecutorTask implements ExecutorMethod {
                 // 存在异常描述时以 error 级别输出日志，否则以 info 级别输出日志
                 LogUtil.log(log, ObjectUtil.isNotNull(ex), logs, ex);
 
+            } catch (Exception logEx) {
+                // 日志输出异常不得覆盖原始业务异常，仅降级记录
+                log.warn("Output retry executor log failed", logEx);
             } finally {
                 // 清理重试流量标记与链路上下文
                 RetryContextHolder.clear();
@@ -192,9 +196,9 @@ public class RetryExecutorTask implements ExecutorMethod {
      *
      * @param task 重试任务参数
      * @return true 表示重试方法执行成功 false 表示结果集仍需重试
-     * @throws Exception 反射调用或获取判断器失败时抛出
+     * @throws ReflectiveOperationException 反射查找或调用目标方法及加载判断器类失败时抛出
      */
-    private boolean executeTask(RetryTaskParam task) throws Exception {
+    private boolean executeTask(RetryTaskParam task) throws ReflectiveOperationException {
 
         Object bean = SpringUtil.getBean(task.getBeanName());
 
@@ -207,8 +211,13 @@ public class RetryExecutorTask implements ExecutorMethod {
         if (StringUtils.isNotBlank(retryIfResultClassName)
                 && !RetryCondition.NoRetry.class.getName().equals(retryIfResultClassName)) {
 
-            RetryCondition retryCondition =
-                    (RetryCondition) SpringUtil.getBean(Class.forName(retryIfResultClassName));
+            // 不触发静态初始化加载类并校验为 RetryCondition 子类后再从容器获取 Bean，避免任意类初始化与强转风险
+            Class<?> conditionClass = Class.forName(retryIfResultClassName, false,
+                    Thread.currentThread().getContextClassLoader());
+            if (!RetryCondition.class.isAssignableFrom(conditionClass)) {
+                throw new IllegalArgumentException("Invalid RetryCondition class: " + retryIfResultClassName);
+            }
+            RetryCondition retryCondition = SpringUtil.getBean(conditionClass.asSubclass(RetryCondition.class));
 
             return !retryCondition.shouldRetry(result);
 

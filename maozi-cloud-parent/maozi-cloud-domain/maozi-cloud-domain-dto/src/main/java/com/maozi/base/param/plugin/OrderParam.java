@@ -8,6 +8,7 @@ import com.maozi.common.constant.SymbolConstant;
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.apache.commons.lang3.StringUtils;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -97,10 +98,10 @@ public interface OrderParam {
 
         Map<String, List<String>> orderDescFieldsMap = CollectionUtil.newHashMap(orderMainFieldsMapSize);
 
-        // 前端传入的排序规则（无状态取值），循环外获取一次即可；未传入时使用空 Map，避免空指针
+        // 前端传入的排序规则（无状态取值），循环外获取一次即可；未传入时使用不可变空 Map 避免空指针与冗余分配
         Map<String, Boolean> orderFieldMap = getOrderFieldMap();
         if (CollectionUtil.isEmpty(orderFieldMap)) {
-            orderFieldMap = CollectionUtil.newHashMap();
+            orderFieldMap = Collections.emptyMap();
         }
 
         for (Map.Entry<String, Map<String, Boolean>> orderMainEntry : orderMainFieldsMap.entrySet()) {

@@ -51,9 +51,6 @@ import java.util.stream.Collectors;
 public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
         extends BaseServiceResultImpl<S> implements BaseDbServiceResult<D> {
 
-    /** 数据传输对象（DTO）Class 对象（懒加载缓存，volatile 保证多线程可见性） */
-    private volatile Class<D> resultClass;
-
     /** 资源名称后缀：列表 */
     private static final String RESOURCE_SUFFIX_LIST = "列表";
 
@@ -65,6 +62,9 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
 
     /** 结果 DTO 类型在泛型实参数组中的下标（第一个为服务类型，第二个为结果 DTO 类型） */
     private static final int RESULT_CLASS_ARGUMENT_INDEX = 1;
+
+    /** 数据传输对象（DTO）Class 对象（懒加载缓存，volatile 保证多线程可见性） */
+    private volatile Class<D> resultClass;
 
     /**
      * 获取结果 DTO 的 Class 对象
@@ -169,7 +169,7 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
      * @return 包含 DTO 的统一响应结果；记录不存在时数据为 null
      */
     @Override
-    public AbstractBaseResult<D> getByIdResult(Long id, String ... columns) {
+    public AbstractBaseResult<D> getByIdResult(Long id, String... columns) {
         AbstractBaseDomain domain = service.getById(id, columns);
 
         // 记录不存在时数据返回 null：拷贝的源对象不能为 null，否则会直接抛异常
@@ -185,14 +185,14 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
      * @return 包含 Map&lt;Long, D&gt; 的统一响应结果
      */
     @Override
-    public AbstractBaseResult<Map<Long, D>> listByIdsResult(Collection<Long> ids, String ... columns) {
+    public AbstractBaseResult<Map<Long, D>> listByIdsResult(Collection<Long> ids, String... columns) {
 
         List<AbstractBaseDomain> domains = service.listByIds(ids, columns);
 
         // 缓存结果类型：copyList 对每条记录都会调用一次 Supplier，避免在循环内重复解析泛型
-        Class<D> resultClass = getResultClass();
+        Class<D> dtoClass = getResultClass();
 
-        List<D> responseItems = CglibUtil.copyList(domains, () -> ReflectUtil.newInstance(resultClass));
+        List<D> responseItems = CglibUtil.copyList(domains, () -> ReflectUtil.newInstance(dtoClass));
 
         // 以主键 ID 为键汇总，主键重复时保留先出现的元素
         Map<Long, D> idToItem = responseItems.stream()
@@ -212,7 +212,7 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
      * @return 包含 List&lt;D&gt; 的统一响应结果
      */
     @Override
-    public AbstractBaseResult<List<D>> listByRelationIdResult(Long id, String relationField, String ... columns) {
+    public AbstractBaseResult<List<D>> listByRelationIdResult(Long id, String relationField, String... columns) {
 
         String resourceName = service.getResourceName();
 
@@ -228,10 +228,10 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
         wrapper.eq(toUnderlineColumn(relationField), id);
 
         // 缓存结果类型：copyList 对每条记录都会调用一次 Supplier，避免在循环内重复解析泛型
-        Class<D> resultClass = getResultClass();
+        Class<D> dtoClass = getResultClass();
 
         return ResultUtil.success(CglibUtil.copyList(service.list(wrapper),
-                () -> ReflectUtil.newInstance(resultClass)));
+                () -> ReflectUtil.newInstance(dtoClass)));
 
     }
 
@@ -245,7 +245,7 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
      */
     @Override
     public AbstractBaseResult<Map<Long, List<D>>> listByRelationIdsResult(
-            Collection<Long> ids, String relationField, String ... columns) {
+            Collection<Long> ids, String relationField, String... columns) {
 
         String resourceName = service.getResourceName();
 
@@ -266,9 +266,9 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
         }
 
         // 缓存结果类型：copyList 对每条记录都会调用一次 Supplier，避免在循环内重复解析泛型
-        Class<D> resultClass = getResultClass();
+        Class<D> dtoClass = getResultClass();
 
-        List<D> responseItems = CglibUtil.copyList(domains, () -> ReflectUtil.newInstance(resultClass));
+        List<D> responseItems = CglibUtil.copyList(domains, () -> ReflectUtil.newInstance(dtoClass));
 
         // 按关联字段值分组；提前取出关联字段值复用，避免先判空再分组导致同一元素重复反射取值（跳过 null 键）
         Map<Long, List<D>> relationIdToItems = CollectionUtil.newHashMap(ids.size());
@@ -356,6 +356,7 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
      * @throws BusinessResultException 参数或目标状态为空时抛出
      */
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public AbstractBaseResult<Void> updateStatusResult(Long id, RequestParam<StatusEnum> param) {
 
         // 参数与目标 ID 不能为空，否则会执行无更新范围或无状态值的更新
@@ -444,7 +445,7 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
      * @return 包含 DTO 的统一响应结果
      */
     @Override
-    public AbstractBaseResult<D> getAvailableByIdResult(Long id, String ... columns) {
+    public AbstractBaseResult<D> getAvailableByIdResult(Long id, String... columns) {
 
         AbstractBaseDomain domain = service.getAvailableById(id, columns);
 

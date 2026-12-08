@@ -17,7 +17,9 @@ import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -82,6 +84,27 @@ public class PermissionServiceImpl extends BaseServiceImpl<PermissionMapper, Per
     }
 
     /**
+     * 批量查询存在的权限ID集合
+     *
+     * @param ids 待校验的权限ID集合，为空时返回空集合
+     * @return 数据库中实际存在的权限ID集合
+     */
+    @Override
+    public Set<Long> listExistingIds(Collection<Long> ids) {
+
+        if (CollectionUtil.isEmpty(ids)) {
+            return Collections.emptySet();
+        }
+
+        LambdaQueryWrapper<PermissionDO> wrapper = Wrappers.<PermissionDO>lambdaQuery()
+                .select(PermissionDO::getId)
+                .in(PermissionDO::getId, ids);
+
+        return super.list(wrapper).stream().map(PermissionDO::getId).collect(Collectors.toSet());
+
+    }
+
+    /**
      * 根据权限ID集合获取权限标识列表
      *
      * @param ids 权限ID集合，为空时返回空列表
@@ -90,9 +113,11 @@ public class PermissionServiceImpl extends BaseServiceImpl<PermissionMapper, Per
     @Override
     public List<String> listMarkByIds(Collection<Long> ids) {
 
-        // ID 集合为空时不拼接 IN 条件，否则会生成非法 SQL
+        // ID 集合为空时不拼接 IN 条件，否则会生成非法 SQL；
+        // 返回 Collections.emptyList() / ArrayList，
+        // 避免 List.of / Stream.toList 的 ImmutableCollections 在 JDK 17 下导致 Dubbo Hessian2 序列化失败
         if (CollectionUtil.isEmpty(ids)) {
-            return List.of();
+            return Collections.emptyList();
         }
 
         LambdaQueryWrapper<PermissionDO> wrapper = Wrappers.lambdaQuery();

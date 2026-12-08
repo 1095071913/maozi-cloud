@@ -30,7 +30,12 @@ public class NacosInstanceStartupUpInitializer {
     /** 本实例的注册信息（IP / 端口 / 服务名） */
     private final Registration registration;
 
-    /** 构造注入注册中心操作入口与本实例注册信息 */
+    /**
+     * 构造注入注册中心操作入口与本实例注册信息
+     *
+     * @param serviceRegistry 注册中心操作入口
+     * @param registration 本实例注册信息
+     */
     public NacosInstanceStartupUpInitializer(ServiceRegistry<Registration> serviceRegistry, Registration registration) {
         this.serviceRegistry = serviceRegistry;
         this.registration = registration;

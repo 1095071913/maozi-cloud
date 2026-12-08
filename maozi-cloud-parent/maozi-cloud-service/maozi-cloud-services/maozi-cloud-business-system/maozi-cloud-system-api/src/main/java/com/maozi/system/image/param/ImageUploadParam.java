@@ -8,8 +8,6 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.io.Serial;
-import java.io.Serializable;
 import java.util.List;
 
 /**
@@ -19,6 +17,7 @@ import java.util.List;
  * （表单字段名 files，重复该字段即可上传多张图片），
  * 通过 {@link ImageFile} 注解校验每个上传文件必须为图片格式，
  * 保存路径必填，作为对象存储的目录前缀。
+ * （仅用于 HTTP 表单参数接收，不做 Java 序列化，不实现 Serializable）
  * </p>
  *
  * @author maozi
@@ -27,10 +26,7 @@ import java.util.List;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-public class ImageUploadParam implements Serializable {
-    /** 序列化标识 */
-    @Serial
-    private static final long serialVersionUID = 1L;
+public class ImageUploadParam {
 
     /** 上传的图片文件列表 */
     @Schema(description = "上传的图片文件列表")

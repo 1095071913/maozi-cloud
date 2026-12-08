@@ -48,6 +48,7 @@ public class DubboRequestEntranceLogAop extends AbstractRequestEntranceLogAop {
      *
      * @param proceedingJoinPoint AOP 连接点
      * @return 业务方法执行结果
+     * @throws Throwable 目标方法抛出的异常
      */
     @Around(POINT)
     @Override

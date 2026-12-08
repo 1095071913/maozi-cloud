@@ -170,9 +170,9 @@ public abstract class BaseResourceMetricsVO {
         this.oneMinuteTotal = oneMinuteTotal;
     }
 
-    /** 节点是否可见，未设置时视为可见。 */
-    public boolean isVisible() {
-        return !Boolean.FALSE.equals(visible);
+    /** 获取节点是否可见，未设置时视为可见。 */
+    public Boolean getVisible() {
+        return Boolean.FALSE.equals(visible) ? Boolean.FALSE : Boolean.TRUE;
     }
 
     /** 设置节点是否可见。 */

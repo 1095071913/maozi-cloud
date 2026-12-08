@@ -22,6 +22,7 @@ import com.alibaba.csp.sentinel.util.StringUtil;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -31,6 +32,9 @@ import java.util.Map;
  * @date 2026/11/22
  */
 public class ResourceTreeNode extends BaseResourceMetricsVO {
+    /** 子节点列表的默认初始容量。 */
+    private static final int DEFAULT_CHILDREN_CAPACITY = 4;
+
     /** 节点 id。 */
     private String id;
     /** 父节点 id，根节点为 null 或空。 */
@@ -39,8 +43,8 @@ public class ResourceTreeNode extends BaseResourceMetricsVO {
     /** 成功请求的 QPS。 */
     private Long successQps;
 
-    /** 子节点列表。 */
-    private List<ResourceTreeNode> children = new ArrayList<>();
+    /** 子节点列表（按需延迟初始化，避免叶子节点多余分配）。 */
+    private List<ResourceTreeNode> children;
 
     /**
      * 根据节点 VO 列表构建资源树：仅当父节点先于子节点出现在列表中时才挂载，
@@ -54,7 +58,7 @@ public class ResourceTreeNode extends BaseResourceMetricsVO {
             return null;
         }
         ResourceTreeNode root = null;
-        Map<String, ResourceTreeNode> map = new HashMap<>(nodeVos.size());
+        Map<String, ResourceTreeNode> map = new HashMap<>((int) (nodeVos.size() / 0.75F + 1.0F));
         for (NodeVo vo : nodeVos) {
             ResourceTreeNode node = fromNodeVo(vo);
             map.put(node.id, node);
@@ -65,6 +69,9 @@ public class ResourceTreeNode extends BaseResourceMetricsVO {
                 ResourceTreeNode parent = map.get(node.parentId);
                 // 父节点尚未出现在列表中时不挂载，保持上游行为
                 if (parent != null) {
+                    if (parent.children == null) {
+                        parent.children = new ArrayList<>(DEFAULT_CHILDREN_CAPACITY);
+                    }
                     parent.children.add(node);
                 }
             }
@@ -99,23 +106,28 @@ public class ResourceTreeNode extends BaseResourceMetricsVO {
      * @param searchKey 搜索关键字
      */
     public void searchIgnoreCase(String searchKey) {
-        search(this, searchKey == null ? null : searchKey.toLowerCase());
+        search(this, searchKey == null ? null : searchKey.toLowerCase(Locale.ROOT));
     }
 
     /**
      * 递归计算节点可见性：搜索关键字命中节点资源名或任一子节点可见时，该节点可见。
      */
     private boolean search(ResourceTreeNode node, String lowerSearchKey) {
-        // 空关键字匹配全部资源
-        node.visible = StringUtil.isEmpty(lowerSearchKey)
-                || node.resource.toLowerCase().contains(lowerSearchKey);
+        // 空关键字匹配全部资源；客户端上报的 resource 可能为空，需判空避免 NPE
+        boolean selfVisible = StringUtil.isEmpty(lowerSearchKey)
+                || (node.resource != null && node.resource.toLowerCase(Locale.ROOT).contains(lowerSearchKey));
 
         boolean childVisible = false;
-        for (ResourceTreeNode child : node.children) {
-            childVisible |= search(child, lowerSearchKey);
+        if (node.children != null) {
+            for (ResourceTreeNode child : node.children) {
+                if (child != null) {
+                    childVisible |= search(child, lowerSearchKey);
+                }
+            }
         }
-        node.visible |= childVisible;
-        return node.visible;
+        boolean nodeVisible = selfVisible || childVisible;
+        node.visible = nodeVisible;
+        return nodeVisible;
     }
 
     /** 获取节点 id。 */

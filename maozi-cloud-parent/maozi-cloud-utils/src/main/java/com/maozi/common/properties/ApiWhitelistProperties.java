@@ -52,15 +52,15 @@ public class ApiWhitelistProperties {
     public List<String> getAllWhitelist() {
 
         // 合并项目自定义白名单（可能未配置）：未配置时按空列表处理
-        List<String> configWhitelist = getConfigWhitelist();
-        if (CollectionUtil.isEmpty(configWhitelist)) {
+        List<String> customWhitelist = getConfigWhitelist();
+        if (CollectionUtil.isEmpty(customWhitelist)) {
             return CollectionUtil.newArrayList(DEFAULT_WHITE_LIST);
         }
 
         // 按两段总长度预留容量
-        List<String> whitelist = CollectionUtil.newArrayList(DEFAULT_WHITE_LIST.size() + configWhitelist.size());
+        List<String> whitelist = CollectionUtil.newArrayList(DEFAULT_WHITE_LIST.size() + customWhitelist.size());
         whitelist.addAll(DEFAULT_WHITE_LIST);
-        whitelist.addAll(configWhitelist);
+        whitelist.addAll(customWhitelist);
 
         return whitelist;
 

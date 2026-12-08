@@ -33,16 +33,6 @@ public class SuccessResult<D> extends AbstractBaseResult<D> implements Serializa
     /** 结果集成功默认码 */
     public static final Integer RESULT_SUCCESS_DEFAULT_CODE = 200;
 
-    /**
-     * 获取业务内码
-     *
-     * @return 固定返回 200
-     */
-    @Override
-    public Integer getCode() {
-        return RESULT_SUCCESS_DEFAULT_CODE;
-    }
-
     /** 响应数据 */
     @Getter
     private D data;
@@ -54,6 +44,16 @@ public class SuccessResult<D> extends AbstractBaseResult<D> implements Serializa
      */
     public SuccessResult(D data) {
         this.data = data;
+    }
+
+    /**
+     * 获取业务内码
+     *
+     * @return 固定返回 200
+     */
+    @Override
+    public Integer getCode() {
+        return RESULT_SUCCESS_DEFAULT_CODE;
     }
 
 }

@@ -62,7 +62,7 @@ public abstract class AbstractBaseResult<D> implements Serializable {
      * @return 成功返回 true
      */
     @JsonIgnore
-    public Boolean isSuccess() {
+    public boolean isSuccess() {
         return Objects.equals(SuccessResult.RESULT_SUCCESS_DEFAULT_CODE, getCode());
     }
 
@@ -72,7 +72,7 @@ public abstract class AbstractBaseResult<D> implements Serializable {
      * @return 失败返回 true
      */
     @JsonIgnore
-    public Boolean isError() {
+    public boolean isError() {
         return !isSuccess();
     }
 

@@ -17,6 +17,7 @@ import io.swagger.v3.oas.models.Operation;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.info.License;
 import io.swagger.v3.oas.models.media.Schema;
+import io.swagger.v3.oas.models.media.StringSchema;
 import io.swagger.v3.oas.models.parameters.HeaderParameter;
 import io.swagger.v3.oas.models.parameters.Parameter;
 import jakarta.annotation.Resource;
@@ -28,7 +29,6 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.method.HandlerMethod;
 
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -44,7 +44,6 @@ import java.util.Set;
  * @author maozi
  * @date 2026/11/08
  */
-@SuppressWarnings({"rawtypes", "unchecked"})
 @Configuration
 @ConditionalOnProperty(
         name = "springdoc.api-docs.enabled",
@@ -105,20 +104,20 @@ public class SwaggerConfig {
     @Bean
     public OperationCustomizer globalHeaderOperation() {
 
-        // 白名单 = 系统默认白名单 + 配置文件自定义白名单（合并逻辑统一由配置属性类提供）
-        List<String> whitelist = apiWhitelistProperties.getAllWhitelist();
+        // 白名单转为 Set 实现 O(1) 查找（系统默认白名单 + 配置文件自定义白名单）
+        Set<String> whitelist = Set.copyOf(apiWhitelistProperties.getAllWhitelist());
 
         return (Operation operation, HandlerMethod handlerMethod) -> {
 
             // 取方法 @RequestMapping 声明的第一个路径（优先 path 属性，未配置时回退 value），
             // 未声明路径或白名单内的接口不注入认证头
             RequestMapping requestMapping = handlerMethod.getMethodAnnotation(RequestMapping.class);
-            String[] paths = new String[0];
-            if (Objects.nonNull(requestMapping)) {
-                // 缓存 path 属性值，避免同一方法内重复调用
-                String[] pathAttrs = requestMapping.path();
-                paths = pathAttrs.length > 0 ? pathAttrs : requestMapping.value();
+            if (Objects.isNull(requestMapping)) {
+                return operation;
             }
+            // 缓存 path 属性值，避免同一方法内重复调用
+            String[] pathAttrs = requestMapping.path();
+            String[] paths = pathAttrs.length > 0 ? pathAttrs : requestMapping.value();
             if (paths.length == 0 || whitelist.contains(paths[0])) {
                 return operation;
             }
@@ -129,7 +128,7 @@ public class SwaggerConfig {
                     .example(AUTHORIZATION_VALUE)
                     .description("用户授权令牌")
                     .required(true)
-                    .schema(new io.swagger.v3.oas.models.media.StringSchema());
+                    .schema(new StringSchema());
             operation.addParametersItem(tokenHeader);
 
             return operation;
@@ -147,6 +146,7 @@ public class SwaggerConfig {
      *
      * @return OpenAPI 定制器
      */
+    @SuppressWarnings({"rawtypes", "unchecked"})
     @Bean
     public OpenApiCustomizer longToStringResult() {
 
@@ -159,7 +159,7 @@ public class SwaggerConfig {
 
             // 缓存 schemas，避免同一方法内重复调用
             Map<String, Schema> schemas = components.getSchemas();
-            if (schemas == null || CollectionUtil.isEmpty(schemas)) {
+            if (CollectionUtil.isEmpty(schemas)) {
                 return;
             }
 

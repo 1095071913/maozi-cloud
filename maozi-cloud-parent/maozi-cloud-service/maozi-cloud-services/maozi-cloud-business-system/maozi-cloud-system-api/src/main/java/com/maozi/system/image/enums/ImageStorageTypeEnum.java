@@ -24,6 +24,18 @@ public enum ImageStorageTypeEnum implements BaseEnum {
 
     ;
 
+    /** 存储类型的数值编码 */
+    @Getter
+    private final Integer value;
+
+    /** 存储类型的字符串编码，与配置文件中的 store-type 值对应 */
+    @Getter
+    private final String code;
+
+    /** 存储类型的中文描述 */
+    @Getter
+    private final String desc;
+
     /**
      * 构造方法
      *
@@ -40,18 +52,6 @@ public enum ImageStorageTypeEnum implements BaseEnum {
         this.desc = desc;
 
     }
-
-    /** 存储类型的数值编码 */
-    @Getter
-    private final Integer value;
-
-    /** 存储类型的字符串编码，与配置文件中的 store-type 值对应 */
-    @Getter
-    private final String code;
-
-    /** 存储类型的中文描述 */
-    @Getter
-    private final String desc;
 
     /**
      * 根据字符串编码获取存储类型枚举

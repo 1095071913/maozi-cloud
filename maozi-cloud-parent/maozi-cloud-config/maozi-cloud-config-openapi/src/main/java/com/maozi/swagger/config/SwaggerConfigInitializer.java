@@ -1,6 +1,7 @@
 package com.maozi.swagger.config;
 
 import com.maozi.common.constant.RemoteConstant;
+import com.maozi.common.constant.SpringPropertyConstant;
 import com.maozi.common.enums.EnvironmentTypeEnum;
 import com.maozi.common.spi.ConfigInitializer;
 
@@ -22,9 +23,6 @@ public class SwaggerConfigInitializer implements ConfigInitializer {
     /** 排除的接口路径前缀（Ant 风格），用于屏蔽内部 /remote 接口文档 */
     private static final String EXCLUDE_REMOTE_PATHS = RemoteConstant.REMOTE_PREFIX_PATH + "/**";
 
-    /** 运行环境属性键 */
-    private static final String ENVIRONMENT_KEY = "environment";
-
     /** API 文档开关属性键 */
     private static final String SPRINGDOC_API_DOCS_ENABLED_KEY = "springdoc.api-docs.enabled";
 
@@ -43,9 +41,10 @@ public class SwaggerConfigInitializer implements ConfigInitializer {
      */
     @Override
     public void initialize(Properties properties) {
-        String environment = (String) properties.get(ENVIRONMENT_KEY);
-        properties.put(SPRINGDOC_API_DOCS_ENABLED_KEY, !EnvironmentTypeEnum.PROD.getDesc().equals(environment));
-        properties.put(SPRINGDOC_PATHS_TO_EXCLUDE_KEY, EXCLUDE_REMOTE_PATHS);
+        String environment = properties.getProperty(SpringPropertyConstant.APPLICATION_ENVIRONMENT);
+        boolean apiDocsEnabled = !EnvironmentTypeEnum.PROD.getDesc().equals(environment);
+        properties.setProperty(SPRINGDOC_API_DOCS_ENABLED_KEY, Boolean.toString(apiDocsEnabled));
+        properties.setProperty(SPRINGDOC_PATHS_TO_EXCLUDE_KEY, EXCLUDE_REMOTE_PATHS);
     }
 
 }

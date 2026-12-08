@@ -5,10 +5,10 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.yulichang.wrapper.MPJLambdaWrapper;
 import com.maozi.base.param.PageParam;
 import com.maozi.base.result.PageResult;
+import com.maozi.common.CollectionUtil;
 import com.maozi.common.ObjectUtil;
 import com.maozi.common.result.error.exception.BusinessResultException;
 import com.maozi.oauth.client.api.ClientService;
@@ -22,9 +22,6 @@ import com.maozi.service.api.impl.BaseServiceImpl;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.jackson2.SecurityJackson2Modules;
-import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
-import org.springframework.security.oauth2.server.authorization.jackson2.OAuth2AuthorizationServerJackson2Module;
 import org.springframework.security.oauth2.server.authorization.settings.ClientSettings;
 import org.springframework.security.oauth2.server.authorization.settings.OAuth2TokenFormat;
 import org.springframework.security.oauth2.server.authorization.settings.TokenSettings;
@@ -33,6 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
@@ -65,23 +63,8 @@ public class ClientServiceImpl extends BaseServiceImpl<ClientMapper, ClientDO> i
     /** 刷新令牌（Refresh Token）默认有效期：7天 */
     private static final long DEFAULT_REFRESH_TOKEN_VALIDITY_SECONDS = 60 * 60 * 24 * 7L;
 
-    /** OAuth2专用的JSON序列化/反序列化对象，注册了Spring Security OAuth2的Jackson模块 */
-    public static final ObjectMapper OAUTH_OBJECT_MAPPER;
-
     /** 密码编码器，用于对客户端密钥进行加密存储 */
-    private static final PasswordEncoder PASSWORD_ENCODER;
-
-    // 初始化OAuth2专用ObjectMapper与委托式密码编码器
-    static {
-
-        OAUTH_OBJECT_MAPPER = new ObjectMapper();
-        OAUTH_OBJECT_MAPPER.registerModule(new OAuth2AuthorizationServerJackson2Module());
-        OAUTH_OBJECT_MAPPER.registerModules(
-                SecurityJackson2Modules.getModules(RegisteredClientRepository.class.getClassLoader()));
-
-        PASSWORD_ENCODER = PasswordEncoderFactories.createDelegatingPasswordEncoder();
-
-    }
+    private static final PasswordEncoder PASSWORD_ENCODER = PasswordEncoderFactories.createDelegatingPasswordEncoder();
 
     /**
      * 获取资源名称
@@ -98,7 +81,8 @@ public class ClientServiceImpl extends BaseServiceImpl<ClientMapper, ClientDO> i
      * <p>
      * 新增时自动生成clientId并填充默认令牌有效期与客户端设置，
      * 更新时清空clientId防止被修改；
-     * 密钥非空时加密存储，两种令牌有效期均非空时构建令牌设置，否则不重建。
+     * 密钥非空时加密存储，两种令牌有效期均非空时构建令牌设置，
+     * 否则不重建。
      * </p>
      *
      * @param id    客户端主键ID，新增时为null
@@ -247,6 +231,11 @@ public class ClientServiceImpl extends BaseServiceImpl<ClientMapper, ClientDO> i
      */
     @Override
     public Map<Long, String> getClientIdsMap(Collection<Long> ids) {
+
+        // ID 集合为空时不拼接 IN 条件（会生成非法 SQL），直接返回空 Map
+        if (CollectionUtil.isEmpty(ids)) {
+            return Collections.emptyMap();
+        }
 
         LambdaQueryWrapper<ClientDO> wrapper = Wrappers.lambdaQuery();
 

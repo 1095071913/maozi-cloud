@@ -12,8 +12,6 @@ import com.maozi.common.ResultUtil;
 import com.maozi.common.result.AbstractBaseResult;
 import com.maozi.service.api.annotation.RestService;
 import com.maozi.service.api.impl.rest.BaseServiceResultImpl;
-import lombok.RequiredArgsConstructor;
-import lombok.SneakyThrows;
 import reactor.core.publisher.Flux;
 
 import java.util.List;
@@ -29,13 +27,11 @@ import java.util.List;
  * @date 2026/11/08
  */
 @RestService
-@RequiredArgsConstructor
 public class RestChatMessageServiceImpl extends BaseServiceResultImpl<ChatServiceImpl>
         implements RestChatMessageService {
 
     /** AI文生图 */
     @Override
-    @SneakyThrows
     public AbstractBaseResult<ChatGenerateImageResult> generateImageResult(ChatGenerateImageParam param) {
         return ResultUtil.success(service.adminGenerateImage(param));
     }

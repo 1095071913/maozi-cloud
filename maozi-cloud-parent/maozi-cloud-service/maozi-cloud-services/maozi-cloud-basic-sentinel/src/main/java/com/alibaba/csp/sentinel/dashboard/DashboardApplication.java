@@ -34,8 +34,14 @@ import java.util.concurrent.TimeUnit;
 @SpringBootApplication
 public class DashboardApplication {
 
+    /** Sentinel 初始化线程池的核心与最大线程数。 */
+    private static final int INIT_THREAD_POOL_SIZE = 1;
+
     /** Sentinel 初始化任务队列容量：仅提交一个初始化任务，按需指定容量避免使用无界队列。 */
     private static final int INIT_TASK_QUEUE_CAPACITY = 1;
+
+    /** Sentinel 初始化线程名称前缀。 */
+    private static final String INIT_THREAD_NAME_PREFIX = "sentinel-dashboard-init";
 
     /**
      * 程序入口：异步触发 Sentinel 初始化后启动 Spring 应用。
@@ -51,9 +57,9 @@ public class DashboardApplication {
      * 在独立线程池中执行 Sentinel {@link InitExecutor} 初始化函数，避免阻塞应用启动。
      */
     private static void triggerSentinelInit() {
-        ExecutorService initExecutor = new ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS,
-                new LinkedBlockingQueue<>(INIT_TASK_QUEUE_CAPACITY),
-                new NamedThreadFactory("sentinel-dashboard-init", true));
+        ExecutorService initExecutor = new ThreadPoolExecutor(INIT_THREAD_POOL_SIZE, INIT_THREAD_POOL_SIZE, 0L,
+                TimeUnit.MILLISECONDS, new LinkedBlockingQueue<>(INIT_TASK_QUEUE_CAPACITY),
+                new NamedThreadFactory(INIT_THREAD_NAME_PREFIX, true));
         initExecutor.execute(InitExecutor::doInit);
         initExecutor.shutdown();
     }

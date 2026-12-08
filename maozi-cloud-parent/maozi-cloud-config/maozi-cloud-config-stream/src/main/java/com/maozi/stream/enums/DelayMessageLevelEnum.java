@@ -72,6 +72,14 @@ public enum DelayMessageLevelEnum implements BaseEnum {
 
     ;
 
+    /** 枚举值 */
+    @Getter
+    private final Integer value;
+
+    /** 枚举描述 */
+    @Getter
+    private final String desc;
+
     /**
      * 构造方法
      *
@@ -86,14 +94,6 @@ public enum DelayMessageLevelEnum implements BaseEnum {
         this.desc = desc;
 
     }
-
-    /** 枚举值 */
-    @Getter
-    private final Integer value;
-
-    /** 枚举描述 */
-    @Getter
-    private final String desc;
 
     /**
      * 输出枚举的字符串表示

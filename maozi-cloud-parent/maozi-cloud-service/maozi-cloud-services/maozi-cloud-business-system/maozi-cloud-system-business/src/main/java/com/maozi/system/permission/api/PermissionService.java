@@ -2,6 +2,7 @@ package com.maozi.system.permission.api;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 
 /**
  * 权限服务接口
@@ -19,6 +20,14 @@ public interface PermissionService {
      * @return 如果权限存在返回true，否则返回false
      */
     boolean has(Long id);
+
+    /**
+     * 批量查询存在的权限ID集合
+     *
+     * @param ids 待校验的权限ID集合
+     * @return 数据库中实际存在的权限ID集合
+     */
+    Set<Long> listExistingIds(Collection<Long> ids);
 
     /**
      * 根据权限ID集合获取权限标识列表

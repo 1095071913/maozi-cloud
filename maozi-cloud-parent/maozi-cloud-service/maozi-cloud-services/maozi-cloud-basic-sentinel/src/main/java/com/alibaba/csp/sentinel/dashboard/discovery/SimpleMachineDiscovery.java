@@ -34,8 +34,14 @@ import java.util.concurrent.ConcurrentMap;
 @Component
 public class SimpleMachineDiscovery implements MachineDiscovery {
 
+    /** 应用注册表的默认初始容量。 */
+    private static final int INITIAL_CAPACITY = 16;
+
+    /** 应用名为空白时的参数校验提示。 */
+    private static final String APP_NAME_BLANK_MSG = "app name cannot be blank";
+
     /** 已发现的应用，key 为应用名。 */
-    private final ConcurrentMap<String, AppInfo> apps = new ConcurrentHashMap<>();
+    private final ConcurrentMap<String, AppInfo> apps = new ConcurrentHashMap<>(INITIAL_CAPACITY);
 
     /**
      * 将机器加入其所属应用，应用不存在时先创建，固定返回 1。
@@ -45,6 +51,7 @@ public class SimpleMachineDiscovery implements MachineDiscovery {
         AssertUtil.notNull(machineInfo, "machineInfo cannot be null");
         // 缓存应用名与应用类型，避免同一方法内重复获取
         String appName = machineInfo.getApp();
+        AssertUtil.assertNotBlank(appName, APP_NAME_BLANK_MSG);
         Integer appType = machineInfo.getAppType();
         AppInfo appInfo = apps.computeIfAbsent(appName, key -> new AppInfo(appName, appType));
         appInfo.addMachine(machineInfo);
@@ -56,7 +63,7 @@ public class SimpleMachineDiscovery implements MachineDiscovery {
      */
     @Override
     public boolean removeMachine(String app, String ip, int port) {
-        AssertUtil.assertNotBlank(app, "app name cannot be blank");
+        AssertUtil.assertNotBlank(app, APP_NAME_BLANK_MSG);
         AppInfo appInfo = apps.get(app);
         if (appInfo != null) {
             return appInfo.removeMachine(ip, port);
@@ -73,7 +80,7 @@ public class SimpleMachineDiscovery implements MachineDiscovery {
     /** 获取指定名称的应用信息，应用不存在时返回 null。 */
     @Override
     public AppInfo getDetailApp(String app) {
-        AssertUtil.assertNotBlank(app, "app name cannot be blank");
+        AssertUtil.assertNotBlank(app, APP_NAME_BLANK_MSG);
         return apps.get(app);
     }
 
@@ -86,7 +93,7 @@ public class SimpleMachineDiscovery implements MachineDiscovery {
     /** 移除指定名称的应用。 */
     @Override
     public void removeApp(String app) {
-        AssertUtil.assertNotBlank(app, "app name cannot be blank");
+        AssertUtil.assertNotBlank(app, APP_NAME_BLANK_MSG);
         apps.remove(app);
     }
 }

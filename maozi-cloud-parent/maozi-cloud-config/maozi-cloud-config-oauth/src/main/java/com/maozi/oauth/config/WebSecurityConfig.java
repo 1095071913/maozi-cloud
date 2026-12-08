@@ -2,6 +2,7 @@ package com.maozi.oauth.config;
 
 import jakarta.annotation.Resource;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.Ordered;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
@@ -11,7 +12,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
  * 向 Spring MVC 注册 {@link ApplicationUserContextFilter}，
  * 用于在请求进入时将当前用户信息写入 {@code CurrentUserInfoContext}
  * （版本号、traceId 由 config-web 模块的 ApplicationContextFilter 负责），
- * 拦截所有路径并将优先级设为最高（{@code Integer.MIN_VALUE}）。
+ * 拦截所有路径并将优先级设为最高（{@link Ordered#HIGHEST_PRECEDENCE}）。
  * </p>
  *
  * @author pengjinlong
@@ -38,7 +39,7 @@ public class WebSecurityConfig implements WebMvcConfigurer {
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(applicationUserContextFilter).addPathPatterns(ALL_PATH_PATTERN)
-                .order(Integer.MIN_VALUE);
+                .order(Ordered.HIGHEST_PRECEDENCE);
     }
 
 }

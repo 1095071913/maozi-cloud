@@ -31,8 +31,12 @@ import java.util.concurrent.ConcurrentHashMap;
 @Slf4j
 public class InterfaceMethodRequestMappingHandlerMapping extends RequestMappingHandlerMapping {
 
+    /** 接口方法映射缓存初始容量 */
+    private static final int INTERFACE_METHOD_CACHE_INITIAL_CAPACITY = 64;
+
     /** 继承自父类的方法到接口声明方法的映射缓存，供注册阶段构建 HandlerMethod 时换用 */
-    private final Map<Method, Method> interfaceMethodCache = new ConcurrentHashMap<>();
+    private final Map<Method, Method> interfaceMethodCache =
+            new ConcurrentHashMap<>(INTERFACE_METHOD_CACHE_INITIAL_CAPACITY);
 
     /**
      * 获取方法对应的请求映射信息
@@ -94,9 +98,13 @@ public class InterfaceMethodRequestMappingHandlerMapping extends RequestMappingH
      */
     private Method findMappedInterfaceMethod(Method method, Class<?> handlerType) {
 
+        // 提前缓存方法名与参数类型数组，避免在遍历所有接口时重复调用 getParameterTypes() 触发数组拷贝
+        String methodName = method.getName();
+        Class<?>[] parameterTypes = method.getParameterTypes();
+
         Set<Class<?>> interfaces = ClassUtils.getAllInterfacesForClassAsSet(handlerType);
         return interfaces.stream()
-                .map(interfaceClass -> getDeclaredMethodOrNull(interfaceClass, method))
+                .map(interfaceClass -> getDeclaredMethodOrNull(interfaceClass, methodName, parameterTypes))
                 .filter(Objects::nonNull)
                 .filter(candidate -> AnnotatedElementUtils.hasAnnotation(candidate, RequestMapping.class))
                 .findFirst()
@@ -108,16 +116,14 @@ public class InterfaceMethodRequestMappingHandlerMapping extends RequestMappingH
      * 获取接口上与指定方法同签名的方法声明
      *
      * @param interfaceClass 接口类型
-     * @param method 处理器方法
+     * @param methodName 方法名
+     * @param parameterTypes 方法参数类型数组
      * @return 接口上同签名的方法；接口未声明时返回 {@code null}
      */
-    private Method getDeclaredMethodOrNull(Class<?> interfaceClass, Method method) {
-
-        // 缓存方法名，方法查找与日志留痕共用，避免同一方法内重复调用
-        String methodName = method.getName();
+    private Method getDeclaredMethodOrNull(Class<?> interfaceClass, String methodName, Class<?>[] parameterTypes) {
 
         try {
-            return interfaceClass.getDeclaredMethod(methodName, method.getParameterTypes());
+            return interfaceClass.getDeclaredMethod(methodName, parameterTypes);
         } catch (NoSuchMethodException e) {
             // 当前接口未声明同签名方法（debug 级别留痕，避免异常被静默吞掉）；
             // 先做日志级别开关判断，未开启 debug 时不执行参数中的方法调用

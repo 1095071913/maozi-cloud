@@ -24,6 +24,7 @@ import com.alibaba.nacos.api.exception.NacosException;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Nacos 规则持久化工具类。
@@ -81,7 +82,10 @@ public final class NacosConfigUtil {
      * （前端保存后会立刻刷新规则列表，曾导致修改"看似未生效"需手动刷新）。
      * 发布成功后的这段短时间内改读刚发布内容的快照。
      */
-    private static final long SNAPSHOT_TTL_MS = 5000;
+    private static final long SNAPSHOT_TTL_MS = 5000L;
+
+    /** 发布快照的存活时间（纳秒，配合单调时钟 {@link System#nanoTime()} 使用）。 */
+    private static final long SNAPSHOT_TTL_NANOS = TimeUnit.MILLISECONDS.toNanos(SNAPSHOT_TTL_MS);
 
     /**
      * 最近发布的配置内容，key 为 {@code dataId@group}，
@@ -99,13 +103,13 @@ public final class NacosConfigUtil {
     private static final class PublishSnapshot {
         /** 发布的配置内容。 */
         private final String content;
-        /** 发布时刻的毫秒时间戳。 */
-        private final long publishTime;
+        /** 发布时刻的单调时钟纳秒数。 */
+        private final long publishTimeNanos;
 
-        /** 记录发布内容与发布时间戳。 */
-        private PublishSnapshot(String content, long publishTime) {
+        /** 记录发布内容与发布时刻（单调时钟纳秒数）。 */
+        private PublishSnapshot(String content, long publishTimeNanos) {
             this.content = content;
-            this.publishTime = publishTime;
+            this.publishTimeNanos = publishTimeNanos;
         }
     }
 
@@ -125,7 +129,7 @@ public final class NacosConfigUtil {
             throw new NacosException(NacosException.SERVER_ERROR, "Publish nacos config failed: " + dataId);
         }
 
-        PUBLISH_SNAPSHOTS.put(snapshotKey(dataId, group), new PublishSnapshot(content, System.currentTimeMillis()));
+        PUBLISH_SNAPSHOTS.put(snapshotKey(dataId, group), new PublishSnapshot(content, System.nanoTime()));
     }
 
     /**
@@ -134,12 +138,14 @@ public final class NacosConfigUtil {
      */
     public static String readFreshConfig(ConfigService configService, String appName,
             String dataIdPostfix, String group, long timeoutMs) throws NacosException {
+        AssertUtil.notNull(configService, "configService cannot be null");
+        AssertUtil.notEmpty(appName, "app name cannot be empty");
         String dataId = appName + dataIdPostfix;
-        long now = System.currentTimeMillis();
+        long now = System.nanoTime();
         String snapshotKey = snapshotKey(dataId, group);
         PublishSnapshot snapshot = PUBLISH_SNAPSHOTS.get(snapshotKey);
         if (snapshot != null) {
-            if (now - snapshot.publishTime < SNAPSHOT_TTL_MS) {
+            if (now - snapshot.publishTimeNanos < SNAPSHOT_TTL_NANOS) {
                 return snapshot.content;
             }
             // 快照已过期，移除避免长期运行后堆积

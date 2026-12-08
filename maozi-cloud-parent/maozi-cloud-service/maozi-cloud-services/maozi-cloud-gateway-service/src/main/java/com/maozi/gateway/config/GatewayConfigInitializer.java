@@ -39,8 +39,9 @@ public class GatewayConfigInitializer implements ConfigInitializer {
     @Override
     public void initialize(Properties properties) {
 
-        properties.put(SpringPropertyConstant.ALLOW_BEAN_DEFINITION_OVERRIDING, true);
-        properties.put(SentinelConfig.APP_TYPE_PROP_KEY, ConfigConstants.APP_TYPE_SCG_GATEWAY);
+        properties.setProperty(SpringPropertyConstant.ALLOW_BEAN_DEFINITION_OVERRIDING, Boolean.TRUE.toString());
+        properties.setProperty(SentinelConfig.APP_TYPE_PROP_KEY,
+                String.valueOf(ConfigConstants.APP_TYPE_SCG_GATEWAY));
 
         properties.merge(
                 SpringPropertyConstant.SPRING_CONFIG_IMPORT,

@@ -44,7 +44,7 @@ public class RestChatConversationImpl extends BaseDbServiceResultImpl<ChatConver
 
     /** 删除会话，同时清空该会话的对话记忆 */
     @Override
-    public AbstractBaseResult<Void> removeResult(String conversationId) {
+    public AbstractBaseResult<Void> removeResult(Long conversationId) {
         service.adminRemove(conversationId);
         return ResultUtil.success();
     }

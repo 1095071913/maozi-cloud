@@ -30,6 +30,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseBody;
 
+import javax.annotation.PreDestroy;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.concurrent.ExecutorService;
@@ -49,7 +50,16 @@ import java.util.concurrent.TimeUnit;
 public class DemoController {
 
     /** 日志记录器。 */
-    private static final Logger logger = LoggerFactory.getLogger(DemoController.class);
+    private static final Logger LOGGER = LoggerFactory.getLogger(DemoController.class);
+
+    /** 首页视图名称。 */
+    private static final String INDEX_VIEW_NAME = "index";
+
+    /** 演示流量线程池名称前缀。 */
+    private static final String DEMO_THREAD_PREFIX = "demo-traffic";
+
+    /** link 接口创建的四级嵌套调用链资源名序列。 */
+    private static final String[] LINK_RESOURCE_NAMES = {"head1", "head2", "head3", "head4"};
 
     /** 每秒毫秒数，用于将演示时长换算为流逝时间判断。 */
     private static final long MILLIS_PER_SECOND = 1000L;
@@ -69,35 +79,57 @@ public class DemoController {
     /** 演示流量循环每轮之间随机暂停时长的上限（毫秒）。 */
     private static final int LOOP_PAUSE_MAX_MILLIS = 200;
 
-    /** link 接口创建的嵌套调用链层级数。 */
-    private static final int LINK_CALL_DEPTH = 4;
-
     /** loop/slow 接口允许的最大演示时长（秒），防止线程池被长时间占用。 */
     private static final int MAX_LOOP_SECONDS = 600;
 
-    /** 演示流量线程池，使用带业务含义名称的 ThreadPoolExecutor。 */
-    private static final ExecutorService DEMO_EXECUTOR = new ThreadPoolExecutor(LOOP_THREAD_COUNT, LOOP_THREAD_COUNT,
-            DEMO_KEEP_ALIVE_SECONDS, TimeUnit.SECONDS, new LinkedBlockingQueue<>(DEMO_QUEUE_CAPACITY),
-            new NamedThreadFactory("demo-traffic", true), new ThreadPoolExecutor.CallerRunsPolicy());
+    /** 演示流量线程池，允许核心线程空闲超时回收，避免常驻闲置线程。 */
+    private static final ExecutorService DEMO_EXECUTOR = createDemoExecutor();
 
-    /** 返回 "index" 视图名。 */
-    @GetMapping("/greeting")
-    public String greeting() {
-        return "index";
+    /**
+     * 创建并配置演示流量线程池，开启核心线程空闲回收以使存活时间生效。
+     *
+     * @return 配置完成的线程池实例
+     */
+    private static ExecutorService createDemoExecutor() {
+        ThreadPoolExecutor executor = new ThreadPoolExecutor(LOOP_THREAD_COUNT, LOOP_THREAD_COUNT,
+                DEMO_KEEP_ALIVE_SECONDS, TimeUnit.SECONDS, new LinkedBlockingQueue<>(DEMO_QUEUE_CAPACITY),
+                new NamedThreadFactory(DEMO_THREAD_PREFIX, true), new ThreadPoolExecutor.CallerRunsPolicy());
+        executor.allowCoreThreadTimeOut(true);
+        return executor;
     }
 
-    /** 创建四级嵌套调用链（head1 -> head2 -> head3 -> head4），每级均有 Sentinel entry。 */
+    /** 容器销毁时立即关闭演示流量线程池，避免后台线程泄漏。 */
+    @PreDestroy
+    public void destroy() {
+        DEMO_EXECUTOR.shutdownNow();
+    }
+
+    /**
+     * 返回 "index" 视图名。
+     *
+     * @return 视图名称
+     */
+    @GetMapping("/greeting")
+    public String greeting() {
+        return INDEX_VIEW_NAME;
+    }
+
+    /**
+     * 创建四级嵌套调用链（head1 -> head2 -> head3 -> head4），每级均有 Sentinel entry。
+     *
+     * @return 创建调用链的结果提示
+     * @throws BlockException 任一级资源被 Sentinel 限流或降级时抛出
+     */
     @GetMapping("/link")
     @ResponseBody
     public String link() throws BlockException {
 
         // 记录已成功进入的 entry：后续任一 entry 被限流抛出异常时，在 finally 中按进入的逆序退出，避免 entry 泄漏
-        Deque<Entry> enteredEntries = new ArrayDeque<>(LINK_CALL_DEPTH);
+        Deque<Entry> enteredEntries = new ArrayDeque<>(LINK_RESOURCE_NAMES.length);
         try {
-            enteredEntries.push(SphU.entry("head1", EntryType.IN));
-            enteredEntries.push(SphU.entry("head2", EntryType.IN));
-            enteredEntries.push(SphU.entry("head3", EntryType.IN));
-            enteredEntries.push(SphU.entry("head4", EntryType.IN));
+            for (String resourceName : LINK_RESOURCE_NAMES) {
+                enteredEntries.push(SphU.entry(resourceName, EntryType.IN));
+            }
         } finally {
             // push 为头插，出栈顺序即进入的逆序
             while (!enteredEntries.isEmpty()) {
@@ -108,34 +140,48 @@ public class DemoController {
         return "successfully create a call link";
     }
 
-    /** 启动 10 个线程，在指定秒数内持续进入指定资源。 */
+    /**
+     * 启动 10 个线程，在指定秒数内持续进入指定资源。
+     *
+     * @param name Sentinel 资源名称
+     * @param time 演示持续时长（秒）
+     * @return 启动结果提示
+     */
     @GetMapping("/loop")
     @ResponseBody
-    public String loop(String name, int time) throws BlockException {
-
-        // 资源名为空或演示时长非法时不启动演示流量，避免无意义占用线程池
-        if (StringUtil.isBlank(name) || time <= 0 || time > MAX_LOOP_SECONDS) {
-            return "invalid param: name can't be empty, time should be in (0, " + MAX_LOOP_SECONDS + "]";
-        }
-
-        for (int i = 0; i < LOOP_THREAD_COUNT; i++) {
-            DEMO_EXECUTOR.execute(new RunTask(name, time, false));
-        }
-        return "successfully create a loop thread";
+    public String loop(String name, int time) {
+        return startDemoTraffic(name, time, false);
     }
 
-    /** 启动 10 个线程，在指定秒数内持续进入指定资源，每次 entry 后休眠 3 秒模拟慢调用。 */
+    /**
+     * 启动 10 个线程，在指定秒数内持续进入指定资源，每次 entry 后休眠 3 秒模拟慢调用。
+     *
+     * @param name Sentinel 资源名称
+     * @param time 演示持续时长（秒）
+     * @return 启动结果提示
+     */
     @GetMapping("/slow")
     @ResponseBody
-    public String slow(String name, int time) throws BlockException {
+    public String slow(String name, int time) {
+        return startDemoTraffic(name, time, true);
+    }
 
+    /**
+     * 校验参数并向演示线程池提交并发流量任务。
+     *
+     * @param name Sentinel 资源名称
+     * @param time 演示持续时长（秒）
+     * @param slow 是否模拟慢调用
+     * @return 提交结果或参数错误提示
+     */
+    private String startDemoTraffic(String name, int time, boolean slow) {
         // 资源名为空或演示时长非法时不启动演示流量，避免无意义占用线程池
         if (StringUtil.isBlank(name) || time <= 0 || time > MAX_LOOP_SECONDS) {
             return "invalid param: name can't be empty, time should be in (0, " + MAX_LOOP_SECONDS + "]";
         }
 
         for (int i = 0; i < LOOP_THREAD_COUNT; i++) {
-            DEMO_EXECUTOR.execute(new RunTask(name, time, true));
+            DEMO_EXECUTOR.execute(new RunTask(name, time, slow));
         }
         return "successfully create a loop thread";
     }
@@ -154,7 +200,13 @@ public class DemoController {
         /** 是否在每次 entry 后休眠 3 秒以模拟慢调用。 */
         private final boolean slow;
 
-        /** 构造在指定秒数内进入指定资源的任务，慢调用模式下每次 entry 休眠 3 秒。 */
+        /**
+         * 构造在指定秒数内进入指定资源的任务，慢调用模式下每次 entry 休眠 3 秒。
+         *
+         * @param name 待进入的 Sentinel 资源名
+         * @param time 任务持续运行秒数
+         * @param slow 是否模拟慢调用
+         */
         private RunTask(String name, int time, boolean slow) {
             super();
             this.time = time;
@@ -181,7 +233,7 @@ public class DemoController {
                 while (!stop) {
                     long now = System.currentTimeMillis();
                     if (now - startTime > time * MILLIS_PER_SECOND) {
-                        stop = true;
+                        break;
                     }
                     Entry entry = null;
                     try {
@@ -195,18 +247,21 @@ public class DemoController {
                         stop = true;
                     } catch (Exception e) {
                         // 进入演示资源被限流或系统异常：保留堆栈便于观察
-                        logger.warn("Demo task entry error, resource: {}", name, e);
+                        LOGGER.warn("Demo task entry error, resource: {}", name, e);
                     } finally {
                         if (entry != null) {
                             entry.exit();
                         }
+                    }
+                    if (stop) {
+                        break;
                     }
                     try {
                         TimeUnit.MILLISECONDS.sleep(random.nextInt(LOOP_PAUSE_MAX_MILLIS));
                     } catch (InterruptedException e) {
                         currentThread.interrupt();
                         stop = true;
-                        logger.warn("Demo loop task interrupted", e);
+                        LOGGER.warn("Demo loop task interrupted", e);
                     }
                 }
             } finally {

@@ -20,6 +20,7 @@ import com.maozi.common.ObjectUtil;
 import com.maozi.common.ResultUtil;
 import com.maozi.common.constant.SymbolConstant;
 import com.maozi.common.result.AbstractBaseResult;
+import com.maozi.common.result.error.code.ErrorCode;
 import com.maozi.common.result.error.code.SystemErrorCode;
 import com.maozi.common.result.error.exception.BusinessResultException;
 import com.maozi.redis.utils.RedisUtil;
@@ -27,7 +28,7 @@ import com.maozi.service.api.annotation.RemoteResource;
 import com.maozi.system.config.api.rpc.RpcConfigService;
 import jakarta.annotation.Resource;
 import lombok.RequiredArgsConstructor;
-import lombok.SneakyThrows;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.memory.ChatMemory;
@@ -54,9 +55,12 @@ import org.springframework.util.MimeTypeUtils;
 import reactor.core.publisher.Flux;
 
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -73,6 +77,7 @@ import java.util.stream.Collectors;
  * @author maozi
  * @date 2026/11/14
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ChatServiceImpl implements ChatService {
@@ -80,8 +85,14 @@ public class ChatServiceImpl implements ChatService {
     /** 文生图默认生成图片数量，同时也是单次生成数量的下限 */
     private static final int DEFAULT_IMAGE_COUNT = 1;
 
-    /** 文生图单次生成图片数量上限（阿里云百炼文生图单次最多生成 4 张，更换供应商时按其上限调整） */
+    /**
+     * 文生图单次生成图片数量上限
+     * （阿里云百炼文生图单次最多生成 4 张，更换供应商时按其上限调整）
+     */
     private static final int MAX_IMAGE_COUNT = 4;
+
+    /** 新建助手消息元数据的初始容量（预留 ID 与写入时间等键） */
+    private static final int ASSISTANT_METADATA_INITIAL_CAPACITY = 4;
 
     /** 入参校验失败提示语：生成数量非法 */
     private static final String IMAGE_COUNT_INVALID_MESSAGE =
@@ -164,7 +175,6 @@ public class ChatServiceImpl implements ChatService {
      * @return AI 回复的分片流（SSE），最后追加一条对话完成（FINISH）消息
      * @throws BusinessResultException 会话不存在、图片类型不受支持或提示词配置获取失败时抛出
      */
-    @SneakyThrows
     public Flux<AbstractBaseResult<ChatResult>> chatResult(Long conversationId, ChatParam param) {
 
         // 校验会话是否存在且归属于当前登录用户
@@ -218,7 +228,8 @@ public class ChatServiceImpl implements ChatService {
                     Generation result = chatResponse.getResult();
                     AssistantMessage output = ObjectUtil.isNull(result) ? null : result.getOutput();
 
-                    // 模型仅返回工具调用等场景下文本为 null，按空串处理，避免把字面量 "null" 写入回复
+                    // 模型仅返回工具调用等场景下文本为 null，按空串处理，
+                    // 避免把字面量 "null" 写入回复
                     String outputText = ObjectUtil.isNull(output) ? null : output.getText();
                     String aiChat = StringUtils.isEmpty(outputText) ? SymbolConstant.EMPTY : outputText;
 
@@ -242,9 +253,8 @@ public class ChatServiceImpl implements ChatService {
      *
      * @param param 对话参数
      * @return 用户消息
-     * @throws BusinessResultException 图片类型不受支持时抛出
+     * @throws BusinessResultException 图片类型不受支持或图片地址非法时抛出
      */
-    @SneakyThrows
     private UserMessage buildUserMessage(ChatParam param) {
         UserMessage.Builder userMessageBuilder = UserMessage.builder().text(param.getMessage());
 
@@ -261,12 +271,27 @@ public class ChatServiceImpl implements ChatService {
                         .map(Map.Entry::getValue)
                         .findFirst()
                         .orElseThrow(() -> new BusinessResultException("不支持该图片类型"));
-                medias.add(new Media(mimeType, new URI(image)));
+                medias.add(new Media(mimeType, parseImageUri(image)));
             }
             userMessageBuilder.media(medias);
         }
 
         return userMessageBuilder.build();
+    }
+
+    /**
+     * 解析图片 URI，地址格式非法时转换为业务异常抛出
+     *
+     * @param imageUrl 图片地址字符串
+     * @return 解析后的 URI 对象
+     * @throws BusinessResultException 图片地址格式非法时抛出
+     */
+    private static URI parseImageUri(String imageUrl) {
+        try {
+            return new URI(imageUrl);
+        } catch (URISyntaxException e) {
+            throw new BusinessResultException(new ErrorCode("图片地址非法"), e);
+        }
     }
 
     /**
@@ -307,9 +332,13 @@ public class ChatServiceImpl implements ChatService {
         // 配置了提示词 key 时，从系统配置服务获取提示词内容作为系统消息
         String promptConfig = param.getPromptConfig();
         if (StringUtils.isNotBlank(promptConfig)) {
-            promptConfig = rpcConfigService.getResult(promptConfig).getResultDataThrowError();
-            if (StringUtils.isNotBlank(promptConfig)) {
-                chatClientRequest.system(promptConfig);
+            AbstractBaseResult<String> configResult = rpcConfigService.getResult(promptConfig);
+            if (ObjectUtil.isNull(configResult)) {
+                throw new BusinessResultException(SystemErrorCode.SERVICE_RPC_ERROR);
+            }
+            String promptContent = configResult.getResultDataThrowError();
+            if (StringUtils.isNotBlank(promptContent)) {
+                chatClientRequest.system(promptContent);
             }
         }
 
@@ -351,11 +380,11 @@ public class ChatServiceImpl implements ChatService {
 
                     List<String> images = CollectionUtil.newArrayList();
                     if (message instanceof UserMessage userMessage) {
-                        userMessage.getMedia().forEach(media -> images.add(media.getData().toString()));
+                        appendMediaUrls(userMessage.getMedia(), images);
                     }
 
                     if (message instanceof AssistantMessage assistantMessage) {
-                        assistantMessage.getMedia().forEach(media -> images.add(media.getData().toString()));
+                        appendMediaUrls(assistantMessage.getMedia(), images);
                     }
 
                     ChatMessageTypeEnum chatMessageType = message.getMessageType() == MessageType.ASSISTANT
@@ -364,11 +393,29 @@ public class ChatServiceImpl implements ChatService {
 
                 })
 
-                // 过滤脏数据映射出的 null 元素
+                // 过滤脏数据映射出的 null 元素，返回标准 ArrayList 兼容 RPC 序列化
                 .filter(Objects::nonNull)
 
-                .toList();
+                .collect(Collectors.toList());
 
+    }
+
+    /**
+     * 提取媒体列表中的有效数据地址并追加至图片列表（跳过数据为空的项）
+     *
+     * @param mediaList 媒体列表
+     * @param images 目标图片地址列表
+     */
+    private static void appendMediaUrls(List<Media> mediaList, List<String> images) {
+        if (CollectionUtil.isEmpty(mediaList)) {
+            return;
+        }
+        for (Media media : mediaList) {
+            Object mediaData = media.getData();
+            if (Objects.nonNull(mediaData)) {
+                images.add(mediaData.toString());
+            }
+        }
     }
 
     /**
@@ -380,10 +427,9 @@ public class ChatServiceImpl implements ChatService {
      *
      * @param param 文生图参数（继承对话参数，另有生成数量与宽高）
      * @return 提示消息与生成图片的地址列表（被停止时提示消息为 null、图片列表为空）
-     * @throws BusinessResultException 会话不存在或不属于当前登录用户、生成数量或图片尺寸非法、
-     * 模型未返回生成结果时抛出
+     * @throws BusinessResultException 会话不存在或不属于当前登录用户、
+     * 生成数量或图片尺寸非法、模型未返回生成结果时抛出
      */
-    @SneakyThrows
     public ChatGenerateImageResult adminGenerateImage(ChatGenerateImageParam param) {
 
         // 校验会话是否存在且归属于当前登录用户
@@ -440,30 +486,30 @@ public class ChatServiceImpl implements ChatService {
 
             List<Media> medias = CollectionUtil.newArrayList(images.size());
             for (String image : images) {
-                medias.add(new Media(MimeTypeUtils.IMAGE_PNG, new URI(image)));
+                medias.add(new Media(MimeTypeUtils.IMAGE_PNG, parseImageUri(image)));
             }
 
             // 文生图标记已被删除，说明生成期间用户调用了停止接口，不保存结果
             if (!Boolean.TRUE.equals(redisClient.hasKey(chatGenerateImageStopLockKey))) {
-                return new ChatGenerateImageResult(null, Set.of());
+                return new ChatGenerateImageResult(null, Collections.emptySet());
             }
 
-            // 生成结果（回复与图片）写入会话记忆
+            // 生成结果（回复与图片）写入会话记忆（元数据需为可变 Map，供记忆仓储写入 ID 与时间戳）
             String responseMessage = IMAGE_GENERATE_FINISH_MESSAGE;
             chatMemory.add(conversationId, new AssistantMessage(
-                    responseMessage, CollectionUtil.newHashMap(), CollectionUtil.newArrayList(), medias));
+                    responseMessage, new HashMap<>(ASSISTANT_METADATA_INITIAL_CAPACITY), List.of(), medias));
 
             return new ChatGenerateImageResult(responseMessage, images);
 
         } finally {
 
-            // 无论成功与否，最后清除对话与文生图进行中标记（复用方法开头的 Redis 客户端，避免重复获取）
-            redisClient.delete(
-                    CollectionUtil.newArrayList(
-                            chatStopLockKey,
-                            chatGenerateImageStopLockKey
-                    )
-            );
+            // 无论成功与否，最后清除对话与文生图进行中标记；
+            // 清理异常单独隔离，避免覆盖 try 块中的原始业务异常
+            try {
+                redisClient.delete(List.of(chatStopLockKey, chatGenerateImageStopLockKey));
+            } catch (Exception e) {
+                log.warn("Clean generate image lock failed, conversationId={}", conversationId, e);
+            }
 
         }
     }
@@ -480,7 +526,7 @@ public class ChatServiceImpl implements ChatService {
     private static Set<String> collectImageUrls(List<ImageGeneration> imageGenerations) {
 
         if (CollectionUtil.isEmpty(imageGenerations)) {
-            return Set.of();
+            return Collections.emptySet();
         }
 
         return imageGenerations.stream()
@@ -495,7 +541,8 @@ public class ChatServiceImpl implements ChatService {
     /**
      * 校验文生图请求参数
      * <p>
-     * 生成数量限制在 1 到 {@link #MAX_IMAGE_COUNT} 之间（非法值会导致 Redis 过期时间非法或模型配额滥用）；
+     * 生成数量限制在 1 到 {@link #MAX_IMAGE_COUNT} 之间
+     * （非法值会导致 Redis 过期时间非法或模型配额滥用）；
      * 图片宽高未传时由调用方取默认值，传入时必须为正数。
      * </p>
      *
@@ -537,10 +584,7 @@ public class ChatServiceImpl implements ChatService {
 
         List<Message> messages = chatMemoryRepository.findRecordByConversationId(conversationId.toString());
         if (CollectionUtil.isEmpty(messages)) {
-            return new ChatListResult(
-                    isLocked,
-                    CollectionUtil.newArrayList()
-            );
+            return new ChatListResult(isLocked, Collections.emptyList());
         }
 
         return new ChatListResult(
@@ -561,12 +605,10 @@ public class ChatServiceImpl implements ChatService {
         // 校验会话是否存在且归属于当前登录用户
         chatConversationService.checkExist(conversationId);
 
-        RedisUtil.getRedisClient().delete(
-                CollectionUtil.newArrayList(
-                        AI_CHAT_STOP_KEY + conversationId,
-                        AI_CHAT_GENERATE_IMAGE_STOP_KEY + conversationId
-                )
-        );
+        RedisUtil.getRedisClient().delete(List.of(
+                AI_CHAT_STOP_KEY + conversationId,
+                AI_CHAT_GENERATE_IMAGE_STOP_KEY + conversationId
+        ));
     }
 
     /**
@@ -584,7 +626,7 @@ public class ChatServiceImpl implements ChatService {
 
         List<Message> messages = chatMemoryRepository.findRecordAfterTimestamp(conversationId.toString(), createTime);
         if (CollectionUtil.isEmpty(messages)) {
-            return CollectionUtil.newArrayList();
+            return Collections.emptyList();
         }
 
         return convertMessageList(messages);

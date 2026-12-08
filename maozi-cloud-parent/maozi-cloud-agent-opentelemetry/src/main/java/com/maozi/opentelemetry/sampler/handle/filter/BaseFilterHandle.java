@@ -1,5 +1,6 @@
 package com.maozi.opentelemetry.sampler.handle.filter;
 
+import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.common.Attributes;
 
 import java.util.List;
@@ -13,10 +14,10 @@ import java.util.List;
 public abstract class BaseFilterHandle {
 
     /** Span 属性键：数据库来源类型（如 mysql、redis） */
-    protected static final String ATTR_DB_SYSTEM = "db.system";
+    protected static final AttributeKey<String> DB_SYSTEM_KEY = AttributeKey.stringKey("db.system");
 
     /** Span 属性键：数据库执行语句 */
-    protected static final String ATTR_DB_STATEMENT = "db.statement";
+    protected static final AttributeKey<String> DB_STATEMENT_KEY = AttributeKey.stringKey("db.statement");
 
     /**
      * 获取过滤器匹配的标识列表（数据库来源标识或需排除的 URL 路径模式）
@@ -31,6 +32,6 @@ public abstract class BaseFilterHandle {
      * @param attributes Span 携带的属性集合
      * @return {@code true} 命中过滤规则应丢弃；{@code false} 保留
      */
-    public abstract Boolean filter(Attributes attributes);
+    public abstract boolean filter(Attributes attributes);
 
 }

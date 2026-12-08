@@ -63,6 +63,6 @@ public interface RestChatConversationService {
      * @return 空结果
      */
     @Post(value = CURRENT_PATH + "/remove", description = "删除")
-    AbstractBaseResult<Void> removeResult(@PathVariable String conversationId);
+    AbstractBaseResult<Void> removeResult(@PathVariable Long conversationId);
 
 }

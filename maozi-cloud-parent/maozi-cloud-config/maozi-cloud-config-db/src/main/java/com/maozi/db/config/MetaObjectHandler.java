@@ -50,5 +50,7 @@ public class MetaObjectHandler implements com.baomidou.mybatisplus.core.handlers
      * @param metaObject 元对象
      */
     @Override
-    public void updateFill(MetaObject metaObject) {}
+    public void updateFill(MetaObject metaObject) {
+        // 当前公共实体不含更新自动填充字段，暂不处理
+    }
 }

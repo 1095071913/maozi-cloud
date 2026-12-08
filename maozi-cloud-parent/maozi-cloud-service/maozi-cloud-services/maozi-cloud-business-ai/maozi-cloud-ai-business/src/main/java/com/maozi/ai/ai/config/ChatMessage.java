@@ -107,36 +107,36 @@ public class ChatMessage implements Serializable {
     }
 
     /**
-     * 获取消息携带的媒体列表，未设置时返回空列表
+     * 获取消息携带的媒体列表，未设置时返回不可变空列表
      *
-     * @return 媒体列表
+     * @return 媒体列表（未设置时不可修改）
      */
     public List<Media> getMedia() {
         return media == null ? List.of() : media;
     }
 
     /**
-     * 获取 AI 消息发起的工具调用列表，未设置时返回空列表
+     * 获取 AI 消息发起的工具调用列表，未设置时返回不可变空列表
      *
-     * @return 工具调用列表
+     * @return 工具调用列表（未设置时不可修改）
      */
     public List<AssistantMessage.ToolCall> getToolCalls() {
         return toolCalls == null ? List.of() : toolCalls;
     }
 
     /**
-     * 获取工具响应消息的工具响应列表，未设置时返回空列表
+     * 获取工具响应消息的工具响应列表，未设置时返回不可变空列表
      *
-     * @return 工具响应列表
+     * @return 工具响应列表（未设置时不可修改）
      */
     public List<ToolResponseMessage.ToolResponse> getToolResponses() {
         return toolResponses == null ? List.of() : toolResponses;
     }
 
     /**
-     * 获取附加参数，未设置时返回空 Map
+     * 获取附加参数，未设置时返回不可变空 Map
      *
-     * @return 附加参数
+     * @return 附加参数（未设置时不可修改）
      */
     public Map<String, Object> getParams() {
         return params == null ? Map.of() : params;

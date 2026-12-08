@@ -15,13 +15,19 @@
  */
 package com.alibaba.csp.sentinel.dashboard.util;
 
+import com.alibaba.csp.sentinel.concurrent.NamedThreadFactory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.stream.Collectors;
 
 /**
@@ -39,7 +45,30 @@ public final class AsyncUtils {
     /** 等待单个异步结果的超时时间（秒）。 */
     private static final long GET_VALUE_TIMEOUT_SECONDS = 10L;
 
-    /** 返回一个以给定异常完成的失败 Future。 */
+    /** 等待异步结果失败时的统一错误日志文案。 */
+    private static final String GET_VALUE_FAILED_MSG = "getValue for async result failed";
+
+    /** 异步超时调度器（单守护线程，不阻止 JVM 退出；取消任务即时移除，防止队列堆积）。 */
+    private static final ScheduledThreadPoolExecutor TIMEOUT_SCHEDULER = createTimeoutScheduler();
+
+    /** 私有构造方法，防止实例化。 */
+    private AsyncUtils() {}
+
+    /** 创建并配置异步超时调度器。 */
+    private static ScheduledThreadPoolExecutor createTimeoutScheduler() {
+        ScheduledThreadPoolExecutor scheduler = new ScheduledThreadPoolExecutor(
+                1, new NamedThreadFactory("sentinel-async-timeout", true));
+        scheduler.setRemoveOnCancelPolicy(true);
+        return scheduler;
+    }
+
+    /**
+     * 返回一个以给定异常完成的失败 Future。
+     *
+     * @param ex  失败异常
+     * @param <R> 结果类型
+     * @return 已异常完成的 CompletableFuture
+     */
     public static <R> CompletableFuture<R> newFailedFuture(Throwable ex) {
         CompletableFuture<R> future = new CompletableFuture<>();
         future.completeExceptionally(ex);
@@ -49,6 +78,10 @@ public final class AsyncUtils {
     /**
      * 将给定 Future 列表合并为一个 Future：全部成功完成时以非空结果列表完成，
      * 任一 Future 失败时以异常完成。
+     *
+     * @param futures 待合并的异步任务列表
+     * @param <R>     结果类型
+     * @return 合并后的异步任务
      */
     public static <R> CompletableFuture<List<R>> sequenceFuture(List<CompletableFuture<R>> futures) {
         return CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]))
@@ -60,38 +93,80 @@ public final class AsyncUtils {
     }
 
     /**
-     * 合并给定 Future 列表并忽略失败：并行等待每个 Future（单个最多 10 秒），
-     * 以成功 Future 的非空结果列表完成。
+     * 合并给定 Future 列表并忽略失败：为每个 Future 附加 10 秒非阻塞超时与异常兜底，
+     * 等待全部完成后返回成功 Future 的非空结果列表。
+     *
+     * @param futures 待合并的异步任务列表
+     * @param <R>     结果类型
+     * @return 仅包含成功非空结果的异步任务
      */
     public static <R> CompletableFuture<List<R>> sequenceSuccessFuture(List<CompletableFuture<R>> futures) {
-        return CompletableFuture.supplyAsync(() -> futures.parallelStream()
-                .map(AsyncUtils::getValue)
-                .filter(Objects::nonNull)
-                .collect(Collectors.toList())
-        );
+        List<CompletableFuture<R>> safeFutures = new ArrayList<>(futures.size());
+        for (CompletableFuture<R> future : futures) {
+            safeFutures.add(withTimeoutFallback(future));
+        }
+        return CompletableFuture.allOf(safeFutures.toArray(new CompletableFuture[0]))
+                .thenApply(v -> safeFutures.stream()
+                        .map(CompletableFuture::join)
+                        .filter(Objects::nonNull)
+                        .collect(Collectors.toList())
+                );
+    }
+
+    /**
+     * 为单个 Future 附加非阻塞超时与异常兜底（兼容 JDK 8，不占用公共线程池阻塞等待）。
+     *
+     * @param future 原始异步任务
+     * @param <R>    结果类型
+     * @return 带超时保护且失败时返回 null 的异步任务
+     */
+    private static <R> CompletableFuture<R> withTimeoutFallback(CompletableFuture<R> future) {
+        CompletableFuture<R> resultFuture = new CompletableFuture<>();
+        ScheduledFuture<?> timeoutTask = TIMEOUT_SCHEDULER.schedule(
+                () -> resultFuture.completeExceptionally(
+                        new TimeoutException("Async operation timed out after " + GET_VALUE_TIMEOUT_SECONDS + "s")),
+                GET_VALUE_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        future.whenComplete((value, ex) -> {
+            timeoutTask.cancel(false);
+            if (ex != null) {
+                resultFuture.completeExceptionally(ex);
+            } else {
+                resultFuture.complete(value);
+            }
+        });
+        return resultFuture.exceptionally(ex -> {
+            LOG.error(GET_VALUE_FAILED_MSG, ex);
+            return null;
+        });
     }
 
     /**
      * 最多等待 10 秒获取给定 Future 的结果，等待或 Future 失败时
      * 返回 null 并记录错误日志。
+     *
+     * @param future 异步任务
+     * @param <T>    结果类型
+     * @return 任务结果，失败或超时返回 null
      */
     public static <T> T getValue(CompletableFuture<T> future) {
         try {
             return future.get(GET_VALUE_TIMEOUT_SECONDS, TimeUnit.SECONDS);
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
-            LOG.error("getValue for async result failed", ex);
-        } catch (Exception ex) {
-            LOG.error("getValue for async result failed", ex);
+            LOG.error(GET_VALUE_FAILED_MSG, ex);
+        } catch (ExecutionException | TimeoutException ex) {
+            LOG.error(GET_VALUE_FAILED_MSG, ex);
         }
         return null;
     }
 
-    /** 判断 Future 是否已完成且正常完成（非异常完成、非取消）。 */
+    /**
+     * 判断 Future 是否已完成且正常完成（非异常完成、非取消）。
+     *
+     * @param future 异步任务
+     * @return 已正常完成返回 true
+     */
     public static boolean isSuccessFuture(CompletableFuture<?> future) {
         return future.isDone() && !future.isCompletedExceptionally() && !future.isCancelled();
     }
-
-    /** 私有构造方法，防止实例化。 */
-    private AsyncUtils() {}
 }

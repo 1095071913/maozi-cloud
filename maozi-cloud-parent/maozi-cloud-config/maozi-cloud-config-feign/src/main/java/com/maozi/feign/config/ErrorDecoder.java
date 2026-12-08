@@ -7,7 +7,7 @@ import feign.Util;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
-import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 
 /**
  * Feign 错误解码器
@@ -42,7 +42,7 @@ public class ErrorDecoder implements feign.codec.ErrorDecoder {
 
         try {
             String message = ObjectUtil.isNull(body) ? response.reason()
-                    : Util.toString(body.asReader(Charset.defaultCharset()));
+                    : Util.toString(body.asReader(StandardCharsets.UTF_8));
             return new BusinessResultException(status, message).setHttpCode(status);
         } catch (IOException e) {
             return e;

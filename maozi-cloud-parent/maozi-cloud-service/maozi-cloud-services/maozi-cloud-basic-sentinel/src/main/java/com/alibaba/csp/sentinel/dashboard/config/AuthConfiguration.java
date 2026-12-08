@@ -44,12 +44,20 @@ public class AuthConfiguration {
     /** 认证配置属性。 */
     private final AuthProperties authProperties;
 
-    /** 使用绑定的认证配置属性构建配置类。 */
+    /**
+     * 使用绑定的认证配置属性构建配置类。
+     *
+     * @param authProperties 认证配置属性
+     */
     public AuthConfiguration(AuthProperties authProperties) {
         this.authProperties = authProperties;
     }
 
-    /** 提供认证服务：开启认证时为基于 session 的实现，否则为跳过全部校验的伪实现。 */
+    /**
+     * 提供认证服务：开启认证时为基于 session 的实现，否则为跳过全部校验的伪实现。
+     *
+     * @return HTTP 请求认证服务实例
+     */
     @Bean
     @ConditionalOnMissingBean
     public AuthService<HttpServletRequest> httpServletRequestAuthService() {
@@ -59,14 +67,24 @@ public class AuthConfiguration {
         return new FakeAuthServiceImpl();
     }
 
-    /** 提供基于指定认证服务的默认登录认证过滤器。 */
+    /**
+     * 提供基于指定认证服务的默认登录认证过滤器。
+     *
+     * @param authService 用于校验登录态的认证服务
+     * @return 登录认证过滤器实例
+     */
     @Bean
     @ConditionalOnMissingBean
     public LoginAuthenticationFilter loginAuthenticationFilter(AuthService<HttpServletRequest> authService) {
         return new DefaultLoginAuthenticationFilter(authService);
     }
 
-    /** 提供基于指定认证服务的默认权限校验拦截器。 */
+    /**
+     * 提供基于指定认证服务的默认权限校验拦截器。
+     *
+     * @param authService 用于解析当前用户的认证服务
+     * @return 权限校验拦截器实例
+     */
     @Bean
     @ConditionalOnMissingBean
     public AuthorizationInterceptor authorizationInterceptor(AuthService<HttpServletRequest> authService) {

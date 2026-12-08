@@ -51,6 +51,9 @@ import java.util.stream.Collectors;
 @Service
 public class ClusterConfigService {
 
+    /** 非法请求参数异常提示文案。 */
+    private static final String MSG_INVALID_REQUEST = "Invalid request";
+
     /** 向机器发送集群状态/配置请求的客户端。 */
     private final SentinelApiClient sentinelApiClient;
     /** 提供应用及其机器信息的注册表。 */
@@ -68,7 +71,7 @@ public class ClusterConfigService {
      */
     public CompletableFuture<Void> modifyClusterClientConfig(ClusterClientModifyRequest request) {
         if (notClientRequestValid(request)) {
-            throw new IllegalArgumentException("Invalid request");
+            throw new IllegalArgumentException(MSG_INVALID_REQUEST);
         }
         String app = request.getApp();
         String ip = request.getIp();
@@ -78,8 +81,8 @@ public class ClusterConfigService {
     }
 
     /**
-     * 判断客户端请求是否不合法：请求为 null、端口缺失、客户端配置为 null、serverHost 为空，
-     * 或 serverPort/requestTimeout 缺失及非正数。
+     * 判断客户端请求是否不合法：请求为 null、端口缺失、客户端配置为 null、
+     * serverHost 为空，或 serverPort/requestTimeout 缺失及非正数。
      */
     private boolean notClientRequestValid(ClusterClientModifyRequest request) {
         if (request == null || request.getPort() == null) {
@@ -104,12 +107,12 @@ public class ClusterConfigService {
     public CompletableFuture<Void> modifyClusterServerConfig(ClusterServerModifyRequest request) {
         // 请求或端口缺失时后续取值/拆箱会抛 NPE，统一按非法参数处理
         if (request == null) {
-            throw new IllegalArgumentException("Invalid request");
+            throw new IllegalArgumentException(MSG_INVALID_REQUEST);
         }
         // 缓存端口值，避免判空校验与后续下发配置时重复调用 getter
         Integer requestPort = request.getPort();
         if (requestPort == null) {
-            throw new IllegalArgumentException("Invalid request");
+            throw new IllegalArgumentException(MSG_INVALID_REQUEST);
         }
         ServerTransportConfig transportConfig = request.getTransportConfig();
         ServerFlowConfig flowConfig = request.getFlowConfig();
@@ -214,7 +217,8 @@ public class ClusterConfigService {
         return sentinelApiClient.fetchClusterMode(ip, port)
                 .thenCompose(stateInfo -> {
                     ClusterUniversalStateVO vo = new ClusterUniversalStateVO().setStateInfo(stateInfo);
-                    // 机器未返回模式信息（如客户端版本不支持）时无客户端/服务端信息可补充，直接返回
+                    // 机器未返回模式信息（如客户端版本不支持）时无客户端/服务端信息可补充，
+                    // 直接返回
                     if (stateInfo == null) {
                         return CompletableFuture.completedFuture(vo);
                     }
@@ -222,7 +226,8 @@ public class ClusterConfigService {
                     CompletableFuture<ClusterUniversalStateVO> clientFuture =
                             Boolean.TRUE.equals(stateInfo.getClientAvailable())
                                     ? sentinelApiClient.fetchClusterClientInfoAndConfig(ip, port)
-                                            .thenApply(cc -> vo.setClient(new ClusterClientStateVO().setClientConfig(cc)))
+                                            .thenApply(cc -> vo.setClient(
+                                                    new ClusterClientStateVO().setClientConfig(cc)))
                                     : CompletableFuture.completedFuture(vo);
                     return clientFuture.thenCompose(updatedVo -> {
                         if (Boolean.TRUE.equals(stateInfo.getServerAvailable())) {

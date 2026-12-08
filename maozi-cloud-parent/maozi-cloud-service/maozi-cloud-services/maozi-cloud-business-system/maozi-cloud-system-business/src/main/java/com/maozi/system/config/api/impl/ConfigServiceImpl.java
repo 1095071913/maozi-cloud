@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.maozi.base.enums.StatusEnum;
 import com.maozi.common.ObjectUtil;
+import com.maozi.common.result.error.code.SystemErrorCode;
 import com.maozi.service.api.impl.BaseServiceImpl;
 import com.maozi.system.config.api.ConfigService;
 import com.maozi.system.config.domain.ConfigDO;
@@ -54,8 +55,9 @@ public class ConfigServiceImpl extends BaseServiceImpl<ConfigMapper, ConfigDO> i
     @Override
     public ConfigDropDownResult commonGetConfigByName(String name) {
 
-        // 配置名称为空时抛出业务异常
-        ObjectUtil.isNullThrowError(name, getResourceName());
+        // 配置名称为 null 或空白串时均视为参数非法（空白串会发起无效数据库查询）
+        ObjectUtil.checkConditionThrowError(StringUtils.isNotBlank(name),
+                SystemErrorCode.PARAM_ERROR, getResourceName() + "名称不能为空");
 
         LambdaQueryWrapper<ConfigDO> wrapper = Wrappers.lambdaQuery();
 
@@ -63,7 +65,8 @@ public class ConfigServiceImpl extends BaseServiceImpl<ConfigMapper, ConfigDO> i
         wrapper.select(ConfigDO::getId, ConfigDO::getName, ConfigDO::getAlias, ConfigDO::getValue);
         wrapper.eq(ConfigDO::getName, name);
 
-        ConfigDO domain = super.getOne(wrapper);
+        // 名称无唯一约束兜底：并发下出现重名时取第一条而非抛出异常
+        ConfigDO domain = super.getOne(wrapper, false);
         if (Objects.isNull(domain)) {
             return null;
         }
@@ -83,8 +86,9 @@ public class ConfigServiceImpl extends BaseServiceImpl<ConfigMapper, ConfigDO> i
      */
     public List<ConfigDropDownResult> commonDropDownList(String type) {
 
-        // 配置类型为空时抛出业务异常
-        ObjectUtil.isNullThrowError(type, getResourceName() + RESOURCE_SUFFIX_TYPE);
+        // 配置类型为 null 或空白串时均视为参数非法（空白串会发起无效数据库查询）
+        ObjectUtil.checkConditionThrowError(StringUtils.isNotBlank(type),
+                SystemErrorCode.PARAM_ERROR, getResourceName() + RESOURCE_SUFFIX_TYPE + "不能为空");
 
         LambdaQueryWrapper<ConfigDO> wrapper = Wrappers.lambdaQuery();
 
@@ -119,8 +123,12 @@ public class ConfigServiceImpl extends BaseServiceImpl<ConfigMapper, ConfigDO> i
         // 公共方法无法约束调用方传参，先判空防御（基类 saveUpdate 的判空晚于本方法对参数的读取）
         ObjectUtil.isNullThrowError(param, getResourceName());
 
-        // 传入配置名称时校验唯一性，更新时排除自身记录
+        // 名称传入为非空的空白串时拦截：否则会绕过唯一性校验并将非法名称写入数据库
         String name = param.getName();
+        ObjectUtil.checkConditionThrowError(ObjectUtil.isNull(name) || StringUtils.isNotBlank(name),
+                SystemErrorCode.PARAM_ERROR, getResourceName() + "名称不能为空白");
+
+        // 传入配置名称时校验唯一性，更新时排除自身记录
         if (StringUtils.isNotBlank(name)) {
 
             LambdaQueryWrapper<ConfigDO> wrapper = Wrappers.lambdaQuery();

@@ -71,12 +71,15 @@ public @interface RetryTask {
      */
     String bizNo() default SymbolConstant.EMPTY;
 
+    /** 默认同步上报超时时间（毫秒）：60 秒 */
+    long DEFAULT_TIMEOUT_MILLIS = 60_000L;
+
     /**
      * 同步（async 为 false）上报数据需要配置超时时间
      *
      * @return 超时时间
      */
-    long timeout() default 60 * 1000;
+    long timeout() default DEFAULT_TIMEOUT_MILLIS;
 
     /**
      * 超时时间单位

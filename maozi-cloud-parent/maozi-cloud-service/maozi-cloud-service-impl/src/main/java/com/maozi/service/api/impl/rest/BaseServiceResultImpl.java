@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Autowired;
  * 持有一个自动注入的通用业务服务实例，供各业务 REST 控制器与 RPC 服务实现继承复用。
  * </p>
  *
+ * @param <S> 关联的通用业务服务类型
  * @author pengjinlong
  * @date 2026/11/19 14:42
  */

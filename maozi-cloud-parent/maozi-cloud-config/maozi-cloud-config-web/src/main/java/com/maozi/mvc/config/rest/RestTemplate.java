@@ -20,9 +20,8 @@ import org.springframework.web.client.RequestCallback;
 import org.springframework.web.client.ResponseExtractor;
 import org.springframework.web.client.RestClientException;
 
-import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
-import java.io.InputStream;
+import java.io.IOException;
 import java.io.OutputStream;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -43,9 +42,6 @@ import java.util.Map;
  */
 @Slf4j
 public class RestTemplate extends org.springframework.web.client.RestTemplate {
-
-    /** 流读取缓冲区大小（字节） */
-    private static final int BUFFER_SIZE = 1024;
 
     /** 请求链路日志 Map 的初始容量 */
     private static final int LOG_MAP_INITIAL_CAPACITY = 16;
@@ -190,33 +186,45 @@ public class RestTemplate extends org.springframework.web.client.RestTemplate {
             }
         }
 
-        // 收集本次请求链路中累积的 SQL 日志
-        StringBuilder sqlLog = SqlLogContext.CONTEXT.get();
-        if (ObjectUtil.isNotNull(sqlLog)) {
-            logs.put(LogTag.SQL, sqlLog.toString());
-        }
+        // 日志输出异常不得覆盖原始业务异常，单独隔离降级记录
+        try {
 
-        // 根据是否有异常，以对应日志级别输出完整的请求日志
-        LogUtil.log(log, error, logs, ex);
+            // 收集本次请求链路中累积的 SQL 日志
+            StringBuilder sqlLog = SqlLogContext.CONTEXT.get();
+            if (ObjectUtil.isNotNull(sqlLog)) {
+                logs.put(LogTag.SQL, sqlLog.toString());
+            }
+
+            // 根据是否有异常，以对应日志级别输出完整的请求日志
+            LogUtil.log(log, error, logs, ex);
+
+        } catch (Exception logEx) {
+            log.warn("Output rest template log failed", logEx);
+        }
 
     }
 
     /**
      * 追加请求参数日志
      * <p>
-     * 从请求输出流中读取请求参数内容并写入日志，
-     * 仅供非生产环境的请求链路日志使用。
+     * 从缓冲型请求输出流中读取请求参数内容并写入日志，
+     * 仅供非生产环境或异常时的请求链路日志使用。
      * </p>
      *
      * @param request HTTP 请求对象
      * @param logs 请求链路日志收集 Map
-     * @throws Exception 流读取异常，由调用方决定处理方式
+     * @throws IOException 获取请求体输出流失败时抛出
+     * @throws IllegalStateException 请求体不是缓冲型输出流、无法读取时抛出
      */
-    private void appendRequestParamLog(ClientHttpRequest request, Map<String, String> logs) throws Exception {
-        try (InputStream paramData = parse(request.getBody())) {
-            String requestParam = new String(readStream(paramData), StandardCharsets.UTF_8);
-            logs.put(LogTag.PARAM, requestParam);
+    private void appendRequestParamLog(ClientHttpRequest request, Map<String, String> logs) throws IOException {
+        OutputStream body = request.getBody();
+        // 流式请求实现（如非缓冲请求工厂）的请求体不是 ByteArrayOutputStream，直接强转会抛 ClassCastException
+        if (!(body instanceof ByteArrayOutputStream byteArrayOutputStream)) {
+            String bodyType = ObjectUtil.isNull(body) ? "null" : body.getClass().getName();
+            throw new IllegalStateException(
+                    "Request body is not buffered and cannot be read for logging: " + bodyType);
         }
+        logs.put(LogTag.PARAM, byteArrayOutputStream.toString(StandardCharsets.UTF_8));
     }
 
     /**
@@ -247,52 +255,6 @@ public class RestTemplate extends org.springframework.web.client.RestTemplate {
             }
         }
 
-    }
-
-    /**
-     * 将输出流转换为输入流（用于读取请求体内容）
-     * <p>
-     * 将 ByteArrayOutputStream 中的字节数据包装为 ByteArrayInputStream，
-     * 以便在日志中记录请求参数。
-     * </p>
-     *
-     * @param out 输出流（缓冲型请求实现的请求体为 ByteArrayOutputStream）
-     * @return 包含相同字节数据的输入流
-     * @throws IllegalStateException 请求体不是缓冲型输出流、无法读取时抛出
-     */
-    private ByteArrayInputStream parse(final OutputStream out) {
-
-        // 流式请求实现（如流式/非缓冲的请求工厂）的请求体不是 ByteArrayOutputStream，直接强转会抛 ClassCastException
-        if (!(out instanceof ByteArrayOutputStream byteArrayOutputStream)) {
-            String bodyType = ObjectUtil.isNull(out) ? "null" : out.getClass().getName();
-            throw new IllegalStateException(
-                    "Request body is not buffered and cannot be read for logging: " + bodyType);
-        }
-
-        return new ByteArrayInputStream(byteArrayOutputStream.toByteArray());
-    }
-
-    /**
-     * 读取输入流中的全部字节数据
-     * <p>
-     * 使用 1024 字节的缓冲区逐块读取输入流，直到流结束，
-     * 将所有数据合并为字节数组返回。用于从请求体流中提取参数内容。
-     * </p>
-     *
-     * @param inStream 输入流，读取完成后会被关闭
-     * @return 包含流中全部数据的字节数组
-     * @throws Exception 流读取异常
-     */
-    private byte[] readStream(InputStream inStream) throws Exception {
-        try (inStream; ByteArrayOutputStream outStream = new ByteArrayOutputStream()) {
-            byte[] buffer = new byte[BUFFER_SIZE];
-            int len = inStream.read(buffer);
-            while (len != -1) {
-                outStream.write(buffer, 0, len);
-                len = inStream.read(buffer);
-            }
-            return outStream.toByteArray();
-        }
     }
 
 }

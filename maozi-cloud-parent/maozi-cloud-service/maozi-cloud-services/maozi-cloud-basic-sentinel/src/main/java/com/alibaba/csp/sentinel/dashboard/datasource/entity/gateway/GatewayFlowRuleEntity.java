@@ -41,11 +41,11 @@ public class GatewayFlowRuleEntity extends BaseRuleEntity {
     public static final int INTERVAL_UNIT_DAY = 3;
 
     /** 每分钟秒数，用于统计窗口单位换算。 */
-    private static final long SECONDS_PER_MINUTE = 60;
+    private static final long SECONDS_PER_MINUTE = 60L;
     /** 每小时秒数，用于统计窗口单位换算。 */
-    private static final long SECONDS_PER_HOUR = 60 * 60;
+    private static final long SECONDS_PER_HOUR = SECONDS_PER_MINUTE * 60L;
     /** 每天秒数，用于统计窗口单位换算。 */
-    private static final long SECONDS_PER_DAY = 60 * 60 * 24;
+    private static final long SECONDS_PER_DAY = SECONDS_PER_HOUR * 24L;
 
     /** 规则作用的资源名（依 resourceMode 为 Route ID 或 API 名称）。 */
     private String resource;
@@ -74,9 +74,15 @@ public class GatewayFlowRuleEntity extends BaseRuleEntity {
 
     /**
      * 将指定窗口时长及单位（0-秒、1-分、2-时、3-天）换算为秒数，
-     * 未知单位抛出 IllegalArgumentException。
+     * 参数为空或未知单位时抛出 IllegalArgumentException。
      */
     public static Long calIntervalSec(Long interval, Integer intervalUnit) {
+        if (interval == null) {
+            throw new IllegalArgumentException("interval cannot be null");
+        }
+        if (intervalUnit == null) {
+            throw new IllegalArgumentException("intervalUnit cannot be null");
+        }
         switch (intervalUnit) {
             case INTERVAL_UNIT_SECOND:
                 return interval;
@@ -95,9 +101,12 @@ public class GatewayFlowRuleEntity extends BaseRuleEntity {
 
     /**
      * 将秒数解析为 [interval, intervalUnit] 数组，优先取能整除的最大单位
-     * （依次为天、时、分、秒）。
+     * （依次为天、时、分、秒）；入参为空时抛出 IllegalArgumentException。
      */
     public static Object[] parseIntervalSec(Long intervalSec) {
+        if (intervalSec == null) {
+            throw new IllegalArgumentException("intervalSec cannot be null");
+        }
         if (intervalSec % SECONDS_PER_DAY == 0) {
             return new Object[] {intervalSec / SECONDS_PER_DAY, INTERVAL_UNIT_DAY};
         }
@@ -115,18 +124,28 @@ public class GatewayFlowRuleEntity extends BaseRuleEntity {
 
     /**
      * 转换为 {@link GatewayFlowRule}：intervalSec 由 interval 与 intervalUnit 换算得出，
-     * burst、maxQueueingTimeoutMs 及 paramItem 的 matchStrategy 仅在非空时设置。
+     * 各数值包装字段及 paramItem 的策略字段仅在非空时设置，避免自动拆箱 NPE。
      */
     public GatewayFlowRule toGatewayFlowRule() {
         GatewayFlowRule rule = new GatewayFlowRule();
         rule.setResource(resource);
-        rule.setResourceMode(resourceMode);
+        if (resourceMode != null) {
+            rule.setResourceMode(resourceMode);
+        }
 
-        rule.setGrade(grade);
-        rule.setCount(count);
-        rule.setIntervalSec(calIntervalSec(interval, intervalUnit));
+        if (grade != null) {
+            rule.setGrade(grade);
+        }
+        if (count != null) {
+            rule.setCount(count);
+        }
+        if (interval != null && intervalUnit != null) {
+            rule.setIntervalSec(calIntervalSec(interval, intervalUnit));
+        }
 
-        rule.setControlBehavior(controlBehavior);
+        if (controlBehavior != null) {
+            rule.setControlBehavior(controlBehavior);
+        }
 
         if (burst != null) {
             rule.setBurst(burst);
@@ -139,7 +158,11 @@ public class GatewayFlowRuleEntity extends BaseRuleEntity {
         if (paramItem != null) {
             GatewayParamFlowItem ruleItem = new GatewayParamFlowItem();
             rule.setParamItem(ruleItem);
-            ruleItem.setParseStrategy(paramItem.getParseStrategy());
+            // 缓存解析策略，避免同一方法内重复调用并防止拆箱 NPE
+            Integer parseStrategy = paramItem.getParseStrategy();
+            if (parseStrategy != null) {
+                ruleItem.setParseStrategy(parseStrategy);
+            }
             ruleItem.setFieldName(paramItem.getFieldName());
             ruleItem.setPattern(paramItem.getPattern());
 

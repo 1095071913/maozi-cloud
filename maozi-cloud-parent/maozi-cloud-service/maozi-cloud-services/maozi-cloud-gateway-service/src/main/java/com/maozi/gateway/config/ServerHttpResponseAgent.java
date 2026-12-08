@@ -186,7 +186,10 @@ public class ServerHttpResponseAgent extends ServerHttpResponseDecorator {
             } catch (IOException e) {
                 log.warn("close response buffer error", e);
             }
-            MDC.remove(TraceIdContext.MDC_TRACE_ID_KEY);
+            // 仅清理本方法写入的自定义 traceId，避免在 OTel 已接管 MDC 时误清其 trace_id
+            if (Objects.nonNull(traceId)) {
+                MDC.remove(TraceIdContext.MDC_TRACE_ID_KEY);
+            }
         }
 
     }

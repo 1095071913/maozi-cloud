@@ -30,11 +30,11 @@ import javax.servlet.http.HttpServletRequest;
 public class FakeAuthServiceImpl implements AuthService<HttpServletRequest> {
 
     /** 用于警告未配置真实认证实现的日志记录器。 */
-    private static final Logger logger = LoggerFactory.getLogger(FakeAuthServiceImpl.class);
+    private static final Logger LOGGER = LoggerFactory.getLogger(FakeAuthServiceImpl.class);
 
     /** 构造时记录警告日志，提示当前使用伪实现跳过了全部权限校验。 */
     public FakeAuthServiceImpl() {
-        logger.warn("there is no auth, use {} by implementation {}", AuthService.class, FakeAuthServiceImpl.class);
+        LOGGER.warn("there is no auth, use {} by implementation {}", AuthService.class, FakeAuthServiceImpl.class);
     }
 
     /** {@inheritDoc} 始终返回一个通过全部权限校验的伪用户。 */
@@ -54,6 +54,15 @@ public class FakeAuthServiceImpl implements AuthService<HttpServletRequest> {
         /** 序列化版本号。 */
         private static final long serialVersionUID = 1L;
 
+        /** 伪用户固定昵称。 */
+        private static final String FAKE_NICK_NAME = "FAKE_NICK_NAME";
+
+        /** 伪用户固定登录名。 */
+        private static final String FAKE_LOGIN_NAME = "FAKE_LOGIN_NAME";
+
+        /** 伪用户固定工号 ID。 */
+        private static final String FAKE_EMP_ID = "FAKE_EMP_ID";
+
         /** {@inheritDoc} 始终返回 true，不校验目标与权限。 */
         @Override
         public boolean authTarget(String target, PrivilegeTypeEnum privilegeType) {
@@ -69,19 +78,19 @@ public class FakeAuthServiceImpl implements AuthService<HttpServletRequest> {
         /** {@inheritDoc} 返回固定的伪昵称。 */
         @Override
         public String getNickName() {
-            return "FAKE_NICK_NAME";
+            return FAKE_NICK_NAME;
         }
 
         /** {@inheritDoc} 返回固定的伪登录名。 */
         @Override
         public String getLoginName() {
-            return "FAKE_LOGIN_NAME";
+            return FAKE_LOGIN_NAME;
         }
 
         /** {@inheritDoc} 返回固定的伪用户 ID。 */
         @Override
         public String getId() {
-            return "FAKE_EMP_ID";
+            return FAKE_EMP_ID;
         }
     }
 }

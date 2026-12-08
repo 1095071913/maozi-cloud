@@ -3,6 +3,7 @@ package com.maozi.feign.config;
 import com.maozi.common.CollectionUtil;
 import com.maozi.common.JacksonUtil;
 import com.maozi.common.ObjectUtil;
+import com.maozi.common.constant.SymbolConstant;
 import com.maozi.common.result.AbstractBaseResult;
 import com.maozi.common.result.success.SuccessResult;
 import feign.FeignException;
@@ -11,12 +12,12 @@ import feign.codec.DecodeException;
 import feign.codec.Decoder;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.jetbrains.annotations.NotNull;
 import org.springframework.beans.factory.ObjectFactory;
 import org.springframework.boot.autoconfigure.http.HttpMessageConverters;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.client.ClientHttpResponse;
+import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpMessageConverterExtractor;
 
@@ -27,6 +28,7 @@ import java.lang.reflect.Type;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Feign 结果解码器
@@ -81,7 +83,7 @@ public class ResultDecoder implements Decoder {
 
         // 提取响应体并解析为 Map 结构，供后续按目标类型二次转换；
         // 适配器实现了 Closeable，用完即关，避免响应体资源泄漏
-        LinkedHashMap<String, Object> extractData;
+        Map<?, ?> extractData;
         try (FeignResponseAdapter responseAdapter = new FeignResponseAdapter(response)) {
             Object extracted = extractor.extractData(responseAdapter);
 
@@ -92,7 +94,7 @@ public class ResultDecoder implements Decoder {
                         "Feign 响应体不是 JSON 对象: " + actualType, response.request());
             }
 
-            extractData = (LinkedHashMap<String, Object>) linkedHashMap;
+            extractData = linkedHashMap;
         }
 
         // 返回类型包含 AbstractBaseResult 时封装为 SuccessResult，否则按实际数据类型转换
@@ -129,7 +131,7 @@ public class ResultDecoder implements Decoder {
          * @return Feign 响应状态码对应的 HttpStatus
          * @throws IOException 接口声明异常，本实现不会抛出
          */
-        @NotNull
+        @NonNull
         @Override
         public HttpStatus getStatusCode() throws IOException {
             return HttpStatus.valueOf(this.response.status());
@@ -138,13 +140,13 @@ public class ResultDecoder implements Decoder {
         /**
          * 获取状态描述
          *
-         * @return Feign 响应的状态描述文本
+         * @return Feign 响应的状态描述文本（HTTP/2 等场景 reason 可能为 null，兜底返回空串满足 @NonNull 契约）
          * @throws IOException 接口声明异常，本实现不会抛出
          */
-        @NotNull
+        @NonNull
         @Override
         public String getStatusText() throws IOException {
-            return this.response.reason();
+            return Objects.requireNonNullElse(this.response.reason(), SymbolConstant.EMPTY);
         }
 
         /**
@@ -176,7 +178,7 @@ public class ResultDecoder implements Decoder {
          * @return Feign 响应体对应的输入流
          * @throws IOException 打开响应体流失败时抛出
          */
-        @NotNull
+        @NonNull
         @Override
         public InputStream getBody() throws IOException {
             // 无响应体（如 204）时 body 为 null，返回空流避免解引用抛 NPE
@@ -189,7 +191,7 @@ public class ResultDecoder implements Decoder {
          *
          * @return 转换为 Spring HttpHeaders 的响应头
          */
-        @NotNull
+        @NonNull
         @Override
         public HttpHeaders getHeaders() {
             return getHttpHeaders(this.response.headers());

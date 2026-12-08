@@ -1,6 +1,7 @@
 package com.maozi.system.image.api.impl;
 
 import com.maozi.common.CollectionUtil;
+import com.maozi.common.ObjectUtil;
 import com.maozi.common.result.error.exception.BusinessResultException;
 import com.maozi.system.image.api.ImageService;
 import com.maozi.system.image.enums.ImageStorageTypeEnum;
@@ -9,7 +10,6 @@ import com.maozi.system.image.param.ImageUploadParam;
 import com.maozi.system.image.properties.ImageStorageProperties;
 import com.maozi.system.image.result.ImageUploadResult;
 import jakarta.annotation.PostConstruct;
-import jakarta.annotation.Resource;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -33,15 +33,20 @@ import java.util.Objects;
 @Service
 public class ImageServiceImpl implements ImageService {
 
-    /** 图片存储配置属性 */
-    @Resource
-    private ImageStorageProperties imageStorageProperties;
-
     /** 存储类型未配置时默认使用的存储类型编码 */
     private static final String DEFAULT_IMAGE_STORAGE_TYPE_CODE = ImageStorageTypeEnum.ALIYUN_OSS.getCode();
 
     /** 未知存储类型异常提示语前缀 */
     private static final String UNKNOWN_STORAGE_TYPE_MESSAGE_PREFIX = "未知的图片存储类型：";
+
+    /** 上传参数为空异常提示语 */
+    private static final String UPLOAD_PARAM_NULL_MESSAGE = "上传参数不能为空";
+
+    /** 上传文件列表为空异常提示语 */
+    private static final String UPLOAD_FILES_EMPTY_MESSAGE = "上传文件不能为空";
+
+    /** 图片存储配置属性 */
+    private final ImageStorageProperties imageStorageProperties;
 
     /** 存储处理器索引，键为存储类型，值为对应处理器 */
     private final Map<ImageStorageTypeEnum, ImageStorageHandler> handlerMap = new EnumMap<>(ImageStorageTypeEnum.class);
@@ -52,12 +57,14 @@ public class ImageServiceImpl implements ImageService {
     /**
      * 构造方法
      * <p>
-     * 仅注入容器内的存储处理器列表，不在构造方法内执行业务逻辑。
+     * 仅注入配置属性与容器内的存储处理器列表，不在构造方法内执行业务逻辑。
      * </p>
      *
+     * @param imageStorageProperties 图片存储配置属性
      * @param handlers 容器内的存储处理器列表
      */
-    public ImageServiceImpl(List<ImageStorageHandler> handlers) {
+    public ImageServiceImpl(ImageStorageProperties imageStorageProperties, List<ImageStorageHandler> handlers) {
+        this.imageStorageProperties = imageStorageProperties;
         this.handlers = handlers;
     }
 
@@ -84,9 +91,19 @@ public class ImageServiceImpl implements ImageService {
      * @param param 图片上传参数，包含上传的图片文件列表与保存路径
      * @return 上传结果列表，每张图片对应一项，
      * 包含文件原始名称、对象存储路径、访问地址与文件大小
+     * @throws BusinessResultException 上传参数或文件列表为空、存储类型未知时抛出
      */
     @Override
     public List<ImageUploadResult> upload(ImageUploadParam param) {
+
+        // 公共方法无法约束调用方传参，先对参数与文件列表判空防御
+        if (ObjectUtil.isNull(param)) {
+            throw new BusinessResultException(UPLOAD_PARAM_NULL_MESSAGE);
+        }
+        List<MultipartFile> files = param.getFiles();
+        if (CollectionUtil.isEmpty(files)) {
+            throw new BusinessResultException(UPLOAD_FILES_EMPTY_MESSAGE);
+        }
 
         // 存储类型未配置时默认使用阿里云 OSS
         String storeTypeCode = StringUtils.defaultIfEmpty(imageStorageProperties.getStoreType(),
@@ -98,8 +115,6 @@ public class ImageServiceImpl implements ImageService {
         if (Objects.isNull(handler)) {
             throw new BusinessResultException(UNKNOWN_STORAGE_TYPE_MESSAGE_PREFIX + storeTypeCode);
         }
-
-        List<MultipartFile> files = param.getFiles();
 
         List<ImageUploadResult> results = CollectionUtil.newArrayList(files.size());
 

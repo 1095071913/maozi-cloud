@@ -18,6 +18,7 @@ package com.alibaba.csp.sentinel.dashboard.rule;
 /**
  * 从远端规则仓库拉取应用规则的接口。
  *
+ * @param <T> 规则数据类型
  * @author Eric Zhao
  * @date 2026/11/22
  * @since 1.4.0

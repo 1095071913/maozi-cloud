@@ -6,7 +6,6 @@ import com.fasterxml.jackson.databind.JavaType;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.type.TypeFactory;
 import com.maozi.common.JacksonUtil;
-import lombok.extern.slf4j.Slf4j;
 
 import java.lang.reflect.Field;
 
@@ -26,7 +25,6 @@ import java.lang.reflect.Field;
  * @author maozi
  * @date 2026/11/08
  */
-@Slf4j
 public class JacksonTypeHandler extends com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler {
 
     /**
@@ -70,8 +68,7 @@ public class JacksonTypeHandler extends com.baomidou.mybatisplus.extension.handl
         try {
             return objectMapper.readValue(json, javaType);
         } catch (JacksonException e) {
-            log.error("反序列化 JSON: {} -> {} 失败", json, javaType, e);
-            throw new IllegalStateException("反序列化 JSON 失败", e);
+            throw new IllegalStateException("反序列化 JSON 到 " + javaType + " 失败", e);
         }
     }
 
@@ -86,7 +83,6 @@ public class JacksonTypeHandler extends com.baomidou.mybatisplus.extension.handl
         try {
             return JacksonUtil.getObjectMapper().writeValueAsString(obj);
         } catch (JsonProcessingException e) {
-            log.error("序列化对象: {} -> JSON 失败", obj, e);
             throw new IllegalStateException("序列化对象为 JSON 失败", e);
         }
     }

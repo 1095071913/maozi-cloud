@@ -53,7 +53,7 @@ public class FlowRuleApiProvider implements DynamicRuleProvider<List<FlowRuleEnt
      * 从心跳最新的机器读取规则；应用名为空、应用未注册或无健康机器时返回空列表。
      */
     @Override
-    public List<FlowRuleEntity> getRules(String appName) throws Exception {
+    public List<FlowRuleEntity> getRules(String appName) {
         if (StringUtil.isBlank(appName)) {
             return new ArrayList<>();
         }
@@ -64,7 +64,7 @@ public class FlowRuleApiProvider implements DynamicRuleProvider<List<FlowRuleEnt
         }
         List<MachineInfo> list = appInfo.getMachines()
                 .stream()
-                .filter(MachineInfo::isHealthy)
+                .filter(machine -> machine.isHealthy() && machine.getPort() != null)
                 .sorted((e1, e2) -> Long.compare(e2.getLastHeartbeat(),
                         e1.getLastHeartbeat())).collect(Collectors.toList());
         if (list.isEmpty()) {

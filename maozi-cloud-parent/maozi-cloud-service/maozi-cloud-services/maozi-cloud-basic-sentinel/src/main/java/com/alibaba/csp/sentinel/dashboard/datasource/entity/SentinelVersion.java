@@ -15,6 +15,8 @@
  */
 package com.alibaba.csp.sentinel.dashboard.datasource.entity;
 
+import java.util.Objects;
+
 /**
  * 由主版本号、次版本号、修复版本号及可选后缀组成的 Sentinel 版本。
  *
@@ -28,9 +30,6 @@ public class SentinelVersion {
 
     /** 完整版本号中次版本号的进位基数。 */
     private static final int MINOR_VERSION_FACTOR = 1_000;
-
-    /** 计算哈希码使用的质数。 */
-    private static final int HASH_PRIME = 31;
 
     /** 主版本号。 */
     private int majorVersion;
@@ -128,7 +127,7 @@ public class SentinelVersion {
         return getFullVersion() >= version.getFullVersion();
     }
 
-    /** 判断指定对象是否为版本号与后缀均相同的版本。 */
+    /** 判断指定对象是否为各段版本号与后缀均相同的版本。 */
     @Override
     public boolean equals(Object o) {
         if (this == o) {
@@ -140,20 +139,16 @@ public class SentinelVersion {
 
         SentinelVersion that = (SentinelVersion) o;
 
-        if (getFullVersion() != that.getFullVersion()) {
-            return false;
-        }
-        return postfix != null ? postfix.equals(that.postfix) : that.postfix == null;
+        return majorVersion == that.majorVersion
+                && minorVersion == that.minorVersion
+                && fixVersion == that.fixVersion
+                && Objects.equals(postfix, that.postfix);
     }
 
     /** 以全部版本号与后缀计算哈希码。 */
     @Override
     public int hashCode() {
-        int result = majorVersion;
-        result = HASH_PRIME * result + minorVersion;
-        result = HASH_PRIME * result + fixVersion;
-        result = HASH_PRIME * result + (postfix != null ? postfix.hashCode() : 0);
-        return result;
+        return Objects.hash(majorVersion, minorVersion, fixVersion, postfix);
     }
 
     /** 拼接全部字段构建字符串。 */

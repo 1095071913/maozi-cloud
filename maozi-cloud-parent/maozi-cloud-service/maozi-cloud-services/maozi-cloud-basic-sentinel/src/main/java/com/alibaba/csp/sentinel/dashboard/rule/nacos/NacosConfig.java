@@ -19,6 +19,7 @@ import com.alibaba.csp.sentinel.util.StringUtil;
 import com.alibaba.nacos.api.PropertyKeyConst;
 import com.alibaba.nacos.api.config.ConfigFactory;
 import com.alibaba.nacos.api.config.ConfigService;
+import com.alibaba.nacos.api.exception.NacosException;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -39,7 +40,7 @@ public class NacosConfig {
      * 用户名/密码仅在用户名非空时设置；容器关闭时关闭客户端以释放其后台线程与连接。
      */
     @Bean(destroyMethod = "shutDown")
-    public ConfigService nacosConfigService(NacosProperties nacosProperties) throws Exception {
+    public ConfigService nacosConfigService(NacosProperties nacosProperties) throws NacosException {
         Properties properties = new Properties();
         properties.setProperty(PropertyKeyConst.SERVER_ADDR, nacosProperties.getServerAddr());
         // 缓存命名空间与用户名，避免同一方法内重复调用

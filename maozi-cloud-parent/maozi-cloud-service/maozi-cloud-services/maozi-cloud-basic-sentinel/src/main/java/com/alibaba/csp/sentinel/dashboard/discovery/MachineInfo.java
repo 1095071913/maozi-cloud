@@ -17,6 +17,7 @@ package com.alibaba.csp.sentinel.dashboard.discovery;
 
 import com.alibaba.csp.sentinel.dashboard.config.DashboardConfig;
 
+import java.util.Comparator;
 import java.util.Objects;
 
 /**
@@ -27,20 +28,26 @@ import java.util.Objects;
  */
 public class MachineInfo implements Comparable<MachineInfo> {
 
+    /** 按端口、应用名、IP 顺序比较的空安全比较器，与 {@link #equals(Object)} 区分大小写口径保持一致。 */
+    private static final Comparator<MachineInfo> MACHINE_COMPARATOR = Comparator
+            .comparing(MachineInfo::getPort, Comparator.nullsFirst(Integer::compareTo))
+            .thenComparing(MachineInfo::getApp, Comparator.nullsFirst(String::compareTo))
+            .thenComparing(MachineInfo::getIp, Comparator.nullsFirst(String::compareTo));
+
     /** 应用名。 */
-    private String app = "";
+    private String app;
     /** 应用类型。 */
-    private Integer appType = 0;
+    private Integer appType;
     /** 机器主机名。 */
-    private String hostname = "";
+    private String hostname;
     /** 机器 IP 地址。 */
-    private String ip = "";
+    private String ip;
     /** 机器命令端口。 */
-    private Integer port = -1;
+    private Integer port;
     /** 最近一次心跳时间戳。 */
-    private long lastHeartbeat;
+    private Long lastHeartbeat;
     /** 最近一次心跳消息携带的版本号。 */
-    private long heartbeatVersion;
+    private Long heartbeatVersion;
 
     /** Sentinel 客户端版本（0.2.0 起支持）。 */
     private String version;
@@ -109,9 +116,9 @@ public class MachineInfo implements Comparable<MachineInfo> {
         this.ip = ip;
     }
 
-    /** 获取心跳版本号。 */
+    /** 获取心跳版本号，未设置时返回 0。 */
     public long getHeartbeatVersion() {
-        return heartbeatVersion;
+        return heartbeatVersion == null ? 0L : heartbeatVersion;
     }
 
     /** 设置心跳版本号。 */
@@ -132,13 +139,13 @@ public class MachineInfo implements Comparable<MachineInfo> {
 
     /** 机器是否健康（最近一次心跳距当前时间小于不健康阈值）。 */
     public boolean isHealthy() {
-        long delta = System.currentTimeMillis() - lastHeartbeat;
+        long delta = System.currentTimeMillis() - getLastHeartbeat();
         return delta < DashboardConfig.getUnhealthyMachineMillis();
     }
 
-    /** 获取最近一次心跳时间戳。 */
+    /** 获取最近一次心跳时间戳，未设置时返回 0。 */
     public long getLastHeartbeat() {
-        return lastHeartbeat;
+        return lastHeartbeat == null ? 0L : lastHeartbeat;
     }
 
     /** 设置最近一次心跳时间戳。 */
@@ -146,24 +153,16 @@ public class MachineInfo implements Comparable<MachineInfo> {
         this.lastHeartbeat = lastHeartbeat;
     }
 
-    /** 先按端口比较，再按应用名（忽略大小写）、IP（忽略大小写）比较。 */
+    /** 先按端口比较，再按应用名、IP（区分大小写，与 {@link #equals(Object)} 一致）比较。 */
     @Override
     public int compareTo(MachineInfo o) {
         if (this == o) {
             return 0;
         }
-        // 缓存对方端口与应用名，避免同一方法内重复调用
-        Integer otherPort = o.getPort();
-        if (!port.equals(otherPort)) {
-            return port.compareTo(otherPort);
+        if (o == null) {
+            return 1;
         }
-        String otherApp = o.getApp();
-        // 应用名比较统一忽略大小写：equals 判不等而 compareToIgnoreCase 返回 0 会破坏比较器契约
-        int appComparison = app.compareToIgnoreCase(otherApp);
-        if (appComparison != 0) {
-            return appComparison;
-        }
-        return ip.compareToIgnoreCase(o.getIp());
+        return MACHINE_COMPARATOR.compare(this, o);
     }
 
     /** 返回包含机器全部字段的字符串表示。 */
@@ -171,7 +170,7 @@ public class MachineInfo implements Comparable<MachineInfo> {
     public String toString() {
         return new StringBuilder("MachineInfo {")
                 .append("app='").append(app).append('\'')
-                .append(",appType='").append(appType).append('\'')
+                .append(", appType=").append(appType)
                 .append(", hostname='").append(hostname).append('\'')
                 .append(", ip='").append(ip).append('\'')
                 .append(", port=").append(port)

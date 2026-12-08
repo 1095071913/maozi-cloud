@@ -11,10 +11,10 @@ package com.maozi.common.constant;
  */
 public final class AuthorizationConstant {
 
-    /** 私有构造器，防止常量类被实例化 */
-    private AuthorizationConstant() {}
-
     /** 标准认证请求头名称，用于携带 Access Token / Bearer 凭证 */
     public static final String AUTHORIZATION_HEADER = "Authorization";
+
+    /** 私有构造器，防止常量类被实例化 */
+    private AuthorizationConstant() {}
 
 }

@@ -40,7 +40,7 @@ public class AsyncConfig {
     private static final int AWAIT_TERMINATION = 60;
 
     /** 应用关闭时是否等待所有异步任务执行完成后再销毁线程池 */
-    private static final Boolean WAIT_FOR_TASKS_TO_COMPLETE_ON_SHUTDOWN = true;
+    private static final boolean WAIT_FOR_TASKS_TO_COMPLETE_ON_SHUTDOWN = true;
 
     /** 线程名前缀 */
     private static final String THREAD_NAME_PREFIX = "Async-Service-";

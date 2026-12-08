@@ -28,6 +28,9 @@ import java.util.Set;
  */
 public abstract class BaseClusterServerMachine {
 
+    /** 客户端集合的默认初始容量。 */
+    private static final int INITIAL_CLIENT_SET_CAPACITY = 16;
+
     /** token server 的机器 id。 */
     protected String machineId;
 
@@ -37,8 +40,8 @@ public abstract class BaseClusterServerMachine {
     /** token server 的端口。 */
     protected Integer port;
 
-    /** 绑定到该 token server 的客户端机器 id 集合。 */
-    protected Set<String> clientSet = new HashSet<>();
+    /** 绑定到该 token server 的客户端机器 id 集合（保留默认空集合以兼容直接向 getClientSet() 追加元素的调用方）。 */
+    protected Set<String> clientSet = new HashSet<>(INITIAL_CLIENT_SET_CAPACITY);
 
     /** token server 是否属于当前应用。 */
     protected Boolean belongToApp;

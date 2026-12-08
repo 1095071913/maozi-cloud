@@ -61,9 +61,7 @@ public class UserDetailsServiceImpl implements UserDetailsService {
                     ? List.of() : authoritiesResult;
             // 权限数量已知（等于远程返回的权限数），按此指定初始容量避免扩容
             List<GrantedAuthority> grantedAuthorities = CollectionUtil.newArrayList(authorities.size());
-            authorities.forEach((permission) -> {
-                grantedAuthorities.add(new SimpleGrantedAuthority(permission));
-            });
+            authorities.forEach(permission -> grantedAuthorities.add(new SimpleGrantedAuthority(permission)));
 
             // 将用户ID写入附加属性，颁发令牌时会合并进claims；
             // 固定仅写入 1 个 entry，按此指定初始容量
@@ -72,21 +70,19 @@ public class UserDetailsServiceImpl implements UserDetailsService {
 
             return new SecurityUserDetails(username, oauthUserInfo.getPassword(), grantedAuthorities, attributes);
 
-        } catch (Exception e) {
+        } catch (BusinessResultException e) {
 
-            // 业务错误（如用户不存在）转为用户认证失败，
-            // 系统级错误保留原错误码，其余异常转为系统错误（均保留原始异常链）
-            if (e instanceof BusinessResultException businessResultException) {
-                ErrorResult<?> errorResult = businessResultException.getErrorResult();
-                if (errorResult.isBusinessError()) {
-                    errorResult = ResultUtil.error(SystemErrorCode.USER_AUTH_ERROR)
-                            .setHttpCode(SystemErrorCode.USER_AUTH_ERROR_DEFAULT_CODE);
-                }
-                throw new BusinessResultException(errorResult, e);
+            // 业务错误（如用户不存在）转为用户认证失败，系统级错误保留原错误码；
+            // 统一重新包装保留原始异常链，维持下游处理器提取异常链的层数不变
+            ErrorResult<?> errorResult = e.getErrorResult();
+            if (errorResult.isBusinessError()) {
+                errorResult = ResultUtil.error(SystemErrorCode.USER_AUTH_ERROR)
+                        .setHttpCode(SystemErrorCode.USER_AUTH_ERROR_DEFAULT_CODE);
             }
+            throw new BusinessResultException(errorResult, e);
 
+        } catch (Exception e) {
             throw new BusinessResultException(SystemErrorCode.SYSTEM_ERROR, e);
-
         }
 
     }

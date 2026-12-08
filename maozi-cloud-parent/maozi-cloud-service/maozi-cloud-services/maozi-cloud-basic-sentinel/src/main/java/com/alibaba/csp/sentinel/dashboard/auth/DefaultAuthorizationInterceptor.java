@@ -36,16 +36,17 @@ import java.lang.reflect.Method;
  */
 public class DefaultAuthorizationInterceptor implements AuthorizationInterceptor {
 
-    /** HTTP Content-Type 请求头名称。 */
-    private static final String HTTP_HEADER_CONTENT_TYPE = "Content-Type";
-
     /** 带 UTF-8 编码的 JSON 内容类型，用于权限校验失败时的响应体。 */
     private static final String CONTENT_TYPE_JSON_UTF8 = "application/json;charset=UTF-8";
 
     /** 用于从请求中解析当前用户的认证服务。 */
     private final AuthService<HttpServletRequest> authService;
 
-    /** 使用指定的认证服务构建拦截器。 */
+    /**
+     * 使用指定的认证服务构建拦截器。
+     *
+     * @param authService 用于解析当前用户的认证服务
+     */
     public DefaultAuthorizationInterceptor(AuthService<HttpServletRequest> authService) {
         this.authService = authService;
     }
@@ -59,6 +60,7 @@ public class DefaultAuthorizationInterceptor implements AuthorizationInterceptor
      * @param response 当前响应
      * @param handler  处理器对象
      * @return 校验通过返回 true，否则返回 false
+     * @throws Exception 校验处理或写出响应失败时抛出
      */
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler)
@@ -94,7 +96,7 @@ public class DefaultAuthorizationInterceptor implements AuthorizationInterceptor
      */
     private void responseNoPrivilegeMsg(HttpServletResponse response, String message) throws IOException {
         Result<?> result = Result.ofFail(Result.CODE_ERROR, message);
-        response.addHeader(HTTP_HEADER_CONTENT_TYPE, CONTENT_TYPE_JSON_UTF8);
+        response.setContentType(CONTENT_TYPE_JSON_UTF8);
         response.getOutputStream().write(JSON.toJSONBytes(result));
     }
 }

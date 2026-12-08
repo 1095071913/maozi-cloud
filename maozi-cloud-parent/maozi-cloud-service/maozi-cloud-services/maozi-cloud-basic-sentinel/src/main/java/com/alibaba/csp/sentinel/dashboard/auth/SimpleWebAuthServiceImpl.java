@@ -60,7 +60,11 @@ public class SimpleWebAuthServiceImpl implements AuthService<HttpServletRequest>
         /** 登录用户名。 */
         private final String username;
 
-        /** 使用指定用户名构建认证用户。 */
+        /**
+         * 使用指定用户名构建认证用户。
+         *
+         * @param username 登录用户名
+         */
         public SimpleWebAuthUserImpl(String username) {
             this.username = username;
         }

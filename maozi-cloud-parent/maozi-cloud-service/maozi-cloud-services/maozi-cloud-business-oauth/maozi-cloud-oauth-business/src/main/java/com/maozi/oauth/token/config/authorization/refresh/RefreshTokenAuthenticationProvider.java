@@ -118,7 +118,11 @@ public class RefreshTokenAuthenticationProvider implements AuthenticationProvide
         Map<String, Object> claims = CollectionUtil.newHashMap(existingClaims);
         claims.put(Oauth2TokenUserClaimConstants.AUTHORITIES, authorities);
         if (userDetails instanceof SecurityUserDetails securityUserDetails) {
-            claims.putAll(securityUserDetails.getAttributes());
+            // 用户附加属性可能未设置，判空防止 putAll(null) 抛出空指针
+            Map<String, Object> userAttributes = securityUserDetails.getAttributes();
+            if (CollectionUtil.isNotEmpty(userAttributes)) {
+                claims.putAll(userAttributes);
+            }
         }
 
         // 重建授权信息，写入authorities到claims metadata

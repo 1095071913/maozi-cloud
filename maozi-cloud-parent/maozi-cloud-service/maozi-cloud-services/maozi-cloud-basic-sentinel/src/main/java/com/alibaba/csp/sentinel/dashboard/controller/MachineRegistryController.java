@@ -49,14 +49,20 @@ public class MachineRegistryController {
     private static final int PORT_UNSET = -1;
     /** 机器端口允许的最大值。 */
     private static final int MAX_PORT = 65535;
+    /** 客户端未上报版本号时的默认占位值。 */
+    private static final String UNKNOWN_VERSION = "unknown";
 
     /** 日志记录器。 */
-    private static final Logger logger = LoggerFactory.getLogger(MachineRegistryController.class);
+    private static final Logger LOGGER = LoggerFactory.getLogger(MachineRegistryController.class);
 
     /** 维护已注册机器的应用管理服务。 */
     private final AppManagement appManagement;
 
-    /** 注入应用管理服务。 */
+    /**
+     * 注入应用管理服务。
+     *
+     * @param appManagement 应用与机器管理服务
+     */
     public MachineRegistryController(AppManagement appManagement) {
         this.appManagement = appManagement;
     }
@@ -64,12 +70,23 @@ public class MachineRegistryController {
     /**
      * 接收 Sentinel 客户端心跳：校验上报的 app/ip/port 后注册或更新机器。
      * port 为 -1 表示客户端端口尚未设置，此时拒绝心跳并返回错误结果。
+     *
+     * @param app           应用名称
+     * @param appType       应用类型，默认为 0
+     * @param version       心跳版本号（时间戳），为空时取当前系统时间
+     * @param clientVersion 客户端 Sentinel 版本号（对应 HTTP 参数 "v"）
+     * @param hostname      机器主机名
+     * @param ip            机器 IP
+     * @param port          机器命令端口
+     * @return 注册或更新结果
      */
     @ResponseBody
     @PostMapping("/machine")
     public Result<?> receiveHeartBeat(String app,
             @RequestParam(value = "app_type", required = false, defaultValue = "0") Integer appType,
-            Long version, String v, String hostname, String ip, Integer port) {
+            Long version,
+            @RequestParam(value = "v", required = false) String clientVersion,
+            String hostname, String ip, Integer port) {
         if (StringUtil.isBlank(app) || app.length() > MAX_APP_NAME_LENGTH) {
             return Result.ofFail(Result.CODE_ERROR, "invalid appName");
         }
@@ -87,14 +104,14 @@ public class MachineRegistryController {
             return Result.ofFail(Result.CODE_ERROR, "hostname too long");
         }
         if (port == PORT_UNSET) {
-            logger.warn("Receive heartbeat from {} but port not set yet", ip);
+            LOGGER.warn("Receive heartbeat from {} but port not set yet", ip);
             return Result.ofFail(Result.CODE_ERROR, "your port not set yet");
         }
-        String sentinelVersion = StringUtil.isBlank(v) ? "unknown" : v;
+        String sentinelVersion = StringUtil.isBlank(clientVersion) ? UNKNOWN_VERSION : clientVersion;
 
         // 缓存本次心跳接收时间戳，缺省版本号与最近心跳时间共用，避免同一方法内重复调用
         long currentTime = System.currentTimeMillis();
-        version = version == null ? currentTime : version;
+        long heartbeatVersion = version == null ? currentTime : version;
         try {
             MachineInfo machineInfo = new MachineInfo();
             machineInfo.setApp(app);
@@ -102,13 +119,13 @@ public class MachineRegistryController {
             machineInfo.setHostname(hostname);
             machineInfo.setIp(ip);
             machineInfo.setPort(port);
-            machineInfo.setHeartbeatVersion(version);
+            machineInfo.setHeartbeatVersion(heartbeatVersion);
             machineInfo.setLastHeartbeat(currentTime);
             machineInfo.setVersion(sentinelVersion);
             appManagement.addMachine(machineInfo);
             return Result.ofSuccessMsg(Result.DEFAULT_SUCCESS_MSG);
         } catch (Exception e) {
-            logger.error("Receive heartbeat error", e);
+            LOGGER.error("Receive heartbeat error", e);
             return Result.ofFail(Result.CODE_ERROR, e.getMessage());
         }
     }

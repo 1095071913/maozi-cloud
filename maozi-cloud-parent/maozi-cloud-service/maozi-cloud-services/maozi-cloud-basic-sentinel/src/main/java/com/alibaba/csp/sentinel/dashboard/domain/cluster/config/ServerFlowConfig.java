@@ -24,10 +24,13 @@ package com.alibaba.csp.sentinel.dashboard.domain.cluster.config;
  */
 public class ServerFlowConfig {
 
+    /** 默认命名空间。 */
+    public static final String DEFAULT_NAMESPACE = "default";
+
     /** 超额数量默认值。 */
-    public static final double DEFAULT_EXCEED_COUNT = 1.0d;
+    public static final double DEFAULT_EXCEED_COUNT = 1.0D;
     /** 最大占用比例默认值。 */
-    public static final double DEFAULT_MAX_OCCUPY_RATIO = 1.0d;
+    public static final double DEFAULT_MAX_OCCUPY_RATIO = 1.0D;
 
     /** 默认统计时长，单位毫秒。 */
     public static final int DEFAULT_INTERVAL_MS = 1000;
@@ -37,33 +40,44 @@ public class ServerFlowConfig {
     public static final double DEFAULT_MAX_ALLOWED_QPS = 30000;
 
     /** 流控配置所属 namespace。 */
-    private final String namespace;
+    private String namespace;
 
     /** 超额数量。 */
-    private Double exceedCount = DEFAULT_EXCEED_COUNT;
+    private Double exceedCount;
     /** 最大占用比例。 */
-    private Double maxOccupyRatio = DEFAULT_MAX_OCCUPY_RATIO;
+    private Double maxOccupyRatio;
     /** 统计时长，单位毫秒。 */
-    private Integer intervalMs = DEFAULT_INTERVAL_MS;
+    private Integer intervalMs;
     /** 统计时长内的抽样数。 */
-    private Integer sampleCount = DEFAULT_SAMPLE_COUNT;
+    private Integer sampleCount;
 
     /** 最大允许 QPS。 */
-    private Double maxAllowedQps = DEFAULT_MAX_ALLOWED_QPS;
+    private Double maxAllowedQps;
 
-    /** 创建使用默认 namespace（"default"）的流控配置。 */
+    /** 创建使用默认 namespace 与默认流控参数的配置。 */
     public ServerFlowConfig() {
-        this("default");
+        this(DEFAULT_NAMESPACE);
     }
 
-    /** 创建指定 namespace 的流控配置。 */
+    /** 创建指定 namespace 并初始化默认流控参数的配置（兼容调用方按需覆写单项配置）。 */
     public ServerFlowConfig(String namespace) {
         this.namespace = namespace;
+        this.exceedCount = DEFAULT_EXCEED_COUNT;
+        this.maxOccupyRatio = DEFAULT_MAX_OCCUPY_RATIO;
+        this.intervalMs = DEFAULT_INTERVAL_MS;
+        this.sampleCount = DEFAULT_SAMPLE_COUNT;
+        this.maxAllowedQps = DEFAULT_MAX_ALLOWED_QPS;
     }
 
     /** 获取流控配置所属 namespace。 */
     public String getNamespace() {
         return namespace;
+    }
+
+    /** 设置流控配置所属 namespace 并返回当前对象。 */
+    public ServerFlowConfig setNamespace(String namespace) {
+        this.namespace = namespace;
+        return this;
     }
 
     /** 获取超额数量。 */

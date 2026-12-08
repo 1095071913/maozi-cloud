@@ -55,8 +55,11 @@ public final class DashboardConfig {
     /** 机器不健康超时时间的配置键（毫秒）。 */
     public static final String CONFIG_UNHEALTHY_MACHINE_MILLIS = "sentinel.dashboard.unhealthyMachineMillis";
 
+    /** 配置缓存初始容量（共 5 个配置键，按负载因子计算并向上取 2 的幂）。 */
+    private static final int CACHE_INITIAL_CAPACITY = 8;
+
     /** 已解析配置值的缓存，键为配置名。 */
-    private static final ConcurrentMap<String, Object> CACHE_MAP = new ConcurrentHashMap<>();
+    private static final ConcurrentMap<String, Object> CACHE_MAP = new ConcurrentHashMap<>(CACHE_INITIAL_CAPACITY);
 
     /** 工具类禁止实例化。 */
     private DashboardConfig() {}
@@ -79,7 +82,7 @@ public final class DashboardConfig {
         if (StringUtils.isNotEmpty(val)) {
             return val;
         }
-        return "";
+        return StringUtils.EMPTY;
     }
 
     /**
@@ -88,43 +91,29 @@ public final class DashboardConfig {
      * @param name 配置键
      * @return 配置值，未设置时返回 null
      */
-    protected static String getConfigStr(String name) {
-        Object cachedValue = CACHE_MAP.get(name);
-        if (cachedValue != null) {
-            return (String) cachedValue;
-        }
-
-        String val = getConfig(name);
-
-        if (StringUtils.isBlank(val)) {
-            return null;
-        }
-
-        CACHE_MAP.put(name, val);
-        return val;
+    static String getConfigStr(String name) {
+        return (String) CACHE_MAP.computeIfAbsent(name, key -> {
+            String val = getConfig(key);
+            return StringUtils.isBlank(val) ? null : val;
+        });
     }
 
     /**
      * 获取带缓存的整型配置值：无法解析或为 0 时回退默认值，低于最小值时提升为最小值。
      *
-     * @param name      配置键
+     * @param name       配置键
      * @param defaultVal 默认值
-     * @param minVal    最小值
+     * @param minVal     最小值
      * @return 配置值
      */
-    protected static int getConfigInt(String name, int defaultVal, int minVal) {
-        Object cachedValue = CACHE_MAP.get(name);
-        if (cachedValue != null) {
-            return (Integer) cachedValue;
-        }
-        int val = NumberUtils.toInt(getConfig(name));
-        if (val == DISABLED_PERIOD_MS) {
-            val = defaultVal;
-        } else if (val < minVal) {
-            val = minVal;
-        }
-        CACHE_MAP.put(name, val);
-        return val;
+    static int getConfigInt(String name, int defaultVal, int minVal) {
+        return (Integer) CACHE_MAP.computeIfAbsent(name, key -> {
+            int val = NumberUtils.toInt(getConfig(key));
+            if (val == DISABLED_PERIOD_MS) {
+                return defaultVal;
+            }
+            return Math.max(val, minVal);
+        });
     }
 
     /**

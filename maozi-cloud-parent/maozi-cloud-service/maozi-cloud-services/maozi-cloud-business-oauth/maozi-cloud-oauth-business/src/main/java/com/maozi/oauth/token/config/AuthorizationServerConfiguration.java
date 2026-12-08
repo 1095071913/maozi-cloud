@@ -9,7 +9,6 @@ import com.maozi.oauth.token.config.handle.ClientAuthenticationFailureHandler;
 import com.maozi.oauth.token.config.handle.TokenRevocationSuccessHandler;
 import com.maozi.oauth.token.config.handle.UserAuthenticationFailureHandler;
 import com.maozi.oauth.token.config.handle.UserAuthenticationSuccessHandler;
-import lombok.SneakyThrows;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -37,7 +36,7 @@ import org.springframework.security.web.DefaultSecurityFilterChain;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AuthenticationConverter;
 
-import java.util.Arrays;
+import java.util.List;
 
 /**
  * OAuth2授权服务器配置类
@@ -111,14 +110,14 @@ public class AuthorizationServerConfiguration {
     }
 
     /**
-     * 注册各种登陆参数校验转换器
+     * 注册各种登录参数校验转换器
      *
      * @return DelegatingAuthenticationConverter 委托式认证转换器，聚合密码模式、刷新令牌、
      *         客户端凭证、授权码及授权码请求等转换器
      */
     private AuthenticationConverter accessTokenRequestConverter() {
         return new DelegatingAuthenticationConverter(
-                Arrays.asList(
+                List.of(
                         new PasswordAuthenticationConverter(),
                         new OAuth2RefreshTokenAuthenticationConverter(),
                         new OAuth2ClientCredentialsAuthenticationConverter(),
@@ -129,7 +128,7 @@ public class AuthorizationServerConfiguration {
     }
 
     /**
-     * 注册自定义登陆模式的认证处理器（当前仅密码模式）
+     * 注册自定义登录模式的认证处理器（当前仅密码模式）
      *
      * @param http HttpSecurity对象，用于注册认证处理器并获取共享的令牌生成器
      */
@@ -149,10 +148,11 @@ public class AuthorizationServerConfiguration {
      *
      * @param authenticationConfiguration 认证配置
      * @return AuthenticationManager 认证管理器
+     * @throws Exception 获取认证管理器失败时抛出
      */
     @Bean
-    @SneakyThrows
-    public AuthenticationManager authenticationManager(AuthenticationConfiguration authenticationConfiguration) {
+    public AuthenticationManager authenticationManager(AuthenticationConfiguration authenticationConfiguration)
+            throws Exception {
         return authenticationConfiguration.getAuthenticationManager();
     }
 

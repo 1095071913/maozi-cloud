@@ -10,7 +10,6 @@ import com.maozi.common.context.VersionContext;
 import com.maozi.common.enums.EnvironmentTypeEnum;
 import com.maozi.common.spi.ConfigInitializer;
 import com.maozi.exception.ApplicationBootstrapException;
-import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.boot.Banner.Mode;
@@ -28,11 +27,12 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.PrintStream;
+import java.net.URISyntaxException;
 import java.net.URL;
 import java.security.CodeSource;
 import java.security.ProtectionDomain;
 import java.util.LinkedHashMap;
-import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Properties;
@@ -68,10 +68,10 @@ public class BaseApplication {
             "target", "build", "classes", "bin", "java", "main", "test");
 
     /** banner 过滤特征列表，由各组件模块在配置初始化阶段注册，{@link BannerFilterPrintStream} 过滤时实时读取 */
-    private static final List<String> BANNER_FILTERS = new CopyOnWriteArrayList<>();
+    private static final CopyOnWriteArrayList<String> BANNER_FILTERS = new CopyOnWriteArrayList<>();
 
-    /** 属性键：运行环境 */
-    private static final String APPLICATION_ENVIRONMENT_KEY = "application.environment";
+    /** 启动日志 Map 初始容量 */
+    private static final int START_LOG_INITIAL_CAPACITY = 8;
 
     /** 环境变量名：运行环境 */
     private static final String APPLICATION_ENVIRONMENT_ENV = "APPLICATION_ENVIRONMENT";
@@ -154,7 +154,7 @@ public class BaseApplication {
         initFileProperties();
 
         // 启动日志信息集合
-        Map<String, String> logs = new LinkedHashMap<>();
+        Map<String, String> logs = new LinkedHashMap<>(START_LOG_INITIAL_CAPACITY);
 
         // 启动开始时间戳
         long begin = System.currentTimeMillis();
@@ -217,11 +217,12 @@ public class BaseApplication {
      */
     public static void addBannerFilter(String flag) {
 
-        if (StringUtils.isEmpty(flag) || BANNER_FILTERS.contains(flag)) {
+        if (StringUtils.isEmpty(flag)) {
             return;
         }
 
-        BANNER_FILTERS.add(flag);
+        // 使用 CopyOnWriteArrayList 原子去重写入，消除先判重再写入的竞态窗口
+        BANNER_FILTERS.addIfAbsent(flag);
 
     }
 
@@ -245,23 +246,23 @@ public class BaseApplication {
         String localEnvironment = EnvironmentTypeEnum.LOCAL.getDesc();
 
         // 解析运行环境：系统属性 > 环境变量 > 默认本地环境
-        String environment = (String) properties.get(APPLICATION_ENVIRONMENT_KEY);
+        String environment = properties.getProperty(SpringPropertyConstant.APPLICATION_ENVIRONMENT);
         if (StringUtils.isEmpty(environment)) {
             environment = System.getenv(APPLICATION_ENVIRONMENT_ENV);
             if (StringUtils.isEmpty(environment)) {
                 environment = localEnvironment;
             }
-            properties.put(APPLICATION_ENVIRONMENT_KEY, environment);
+            properties.setProperty(SpringPropertyConstant.APPLICATION_ENVIRONMENT, environment);
         }
 
         // 解析应用版本：系统属性 > 环境变量 > 默认版本号
-        String version = (String) properties.get(APPLICATION_VERSION_KEY);
+        String version = properties.getProperty(APPLICATION_VERSION_KEY);
         if (StringUtils.isEmpty(version)) {
             version = System.getenv(APPLICATION_VERSION_ENV);
             if (StringUtils.isEmpty(version)) {
                 version = VersionContext.APPLICATION_DEFAULT_VERSION;
             }
-            properties.put(APPLICATION_VERSION_KEY, version);
+            properties.setProperty(APPLICATION_VERSION_KEY, version);
         }
 
         // 推导应用名并截取项目简称，服务名读取失败或格式不符时终止启动
@@ -281,23 +282,23 @@ public class BaseApplication {
         applicationProjectAbbreviation = applicationProjectAbbreviation.substring(0,
                 abbreviationLength - PROJECT_NAME_SUFFIX_LENGTH);
 
-        // 设置应用名、项目简称及基础启动参数（关闭启动信息日志、允许循环依赖）
-        properties.put(SpringPropertyConstant.SPRING_APPLICATION_NAME, applicationName);
-        properties.put(PROJECT_ABBREVIATION_KEY, applicationProjectAbbreviation);
+        // 设置应用名、项目简称及基础启动参数（统一通过 setProperty 写入字符串值，遵循 Properties 契约）
+        properties.setProperty(SpringPropertyConstant.SPRING_APPLICATION_NAME, applicationName);
+        properties.setProperty(PROJECT_ABBREVIATION_KEY, applicationProjectAbbreviation);
 
-        properties.put(LOG_STARTUP_INFO_KEY, false);
-        properties.put(ALLOW_CIRCULAR_REFERENCES_KEY, true);
+        properties.setProperty(LOG_STARTUP_INFO_KEY, Boolean.FALSE.toString());
+        properties.setProperty(ALLOW_CIRCULAR_REFERENCES_KEY, Boolean.TRUE.toString());
 
         // 设置日志级别：根日志 ERROR，项目包 INFO
-        properties.put(LOGGING_LEVEL_ROOT_KEY, LOG_LEVEL_ERROR);
-        properties.put(LOGGING_LEVEL_PROJECT_KEY, LOG_LEVEL_INFO);
+        properties.setProperty(LOGGING_LEVEL_ROOT_KEY, LOG_LEVEL_ERROR);
+        properties.setProperty(LOGGING_LEVEL_PROJECT_KEY, LOG_LEVEL_INFO);
 
         // 本地环境输出异步控制台日志，非本地环境输出异步文件日志
         if (Objects.equals(environment, localEnvironment)) {
-            properties.put(LOGGING_APPENDER_KEY, APPENDER_ASYNC_CONSOLE);
+            properties.setProperty(LOGGING_APPENDER_KEY, APPENDER_ASYNC_CONSOLE);
         } else {
-            properties.put(LOGGING_APPENDER_KEY, APPENDER_ASYNC_FILE);
-            properties.put(LOGGING_FILE_NAME_KEY, LOGGING_FILE_NAME_VALUE);
+            properties.setProperty(LOGGING_APPENDER_KEY, APPENDER_ASYNC_FILE);
+            properties.setProperty(LOGGING_FILE_NAME_KEY, LOGGING_FILE_NAME_VALUE);
         }
 
     }
@@ -329,6 +330,9 @@ public class BaseApplication {
                     initializer.initialize(properties);
                 }
             }
+        } catch (ApplicationBootstrapException e) {
+            // 保留原始启动异常与精确错误提示，避免被兜底分支二次包装
+            throw e;
         } catch (IOException e) {
             throw new ApplicationBootstrapException(
                     "加载运行时配置初始化器失败：" + CONFIG_LOCATION_PATTERN, e);
@@ -414,7 +418,7 @@ public class BaseApplication {
         File current = dir;
         while (current != null) {
             String name = current.getName();
-            if (!isBuildDir(name.toLowerCase())) {
+            if (!isBuildDir(name.toLowerCase(Locale.ROOT))) {
                 return name;
             }
             current = current.getParentFile();
@@ -437,7 +441,6 @@ public class BaseApplication {
      * @param clazz 目标类
      * @return 类所在的 jar 文件或目录；无法获取代码来源时返回 null
      */
-    @SneakyThrows
     private static File getCodeLocation(Class<?> clazz) {
         ProtectionDomain domain = clazz.getProtectionDomain();
         CodeSource codeSource = domain.getCodeSource();
@@ -446,6 +449,9 @@ public class BaseApplication {
         }
 
         URL location = codeSource.getLocation();
+        if (location == null) {
+            return null;
+        }
 
         String urlStr = location.toString();
 
@@ -470,7 +476,11 @@ public class BaseApplication {
         }
 
         // 场景2：IDE/目录运行，直接用 URI
-        return new File(location.toURI());
+        try {
+            return new File(location.toURI());
+        } catch (URISyntaxException e) {
+            throw new ApplicationBootstrapException("解析代码路径 URI 失败：" + location, e);
+        }
     }
 
     /**

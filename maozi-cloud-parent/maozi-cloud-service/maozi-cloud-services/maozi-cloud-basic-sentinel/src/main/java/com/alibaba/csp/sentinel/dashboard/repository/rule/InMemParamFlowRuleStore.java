@@ -32,17 +32,17 @@ import java.util.concurrent.atomic.AtomicLong;
 public class InMemParamFlowRuleStore extends AbstractInMemoryRuleRepository<ParamFlowRuleEntity> {
 
     /** 存储实体的静态 id 生成器。 */
-    private static AtomicLong ids = new AtomicLong(0);
+    private static final AtomicLong IDS = new AtomicLong(0);
 
     /** 使用静态计数器生成下一个自增 id。 */
     @Override
     protected long nextId() {
-        return ids.incrementAndGet();
+        return IDS.incrementAndGet();
     }
 
     /**
-     * 规则处于集群模式时将规则 id 设置为集群配置的集群流控 id；
-     * 注意：实体原本无配置时此处新建的配置不会回写到实体上。
+     * 规则处于集群模式时确保存在集群配置并将其回写到规则实体，
+     * 同时将规则 id 设置为集群配置的集群流控 id。
      */
     @Override
     protected ParamFlowRuleEntity preProcess(ParamFlowRuleEntity entity) {
@@ -50,6 +50,9 @@ public class InMemParamFlowRuleStore extends AbstractInMemoryRuleRepository<Para
             ParamFlowClusterConfig config = entity.getClusterConfig();
             if (config == null) {
                 config = new ParamFlowClusterConfig();
+                if (entity.getRule() != null) {
+                    entity.getRule().setClusterConfig(config);
+                }
             }
             // 设置集群规则 id
             config.setFlowId(entity.getId());

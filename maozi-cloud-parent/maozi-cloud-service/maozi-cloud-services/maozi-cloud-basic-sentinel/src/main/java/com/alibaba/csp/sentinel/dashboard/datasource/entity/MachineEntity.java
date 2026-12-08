@@ -86,9 +86,11 @@ public class MachineEntity extends BaseEntity {
         machineInfo.setHostname(hostname);
         machineInfo.setIp(ip);
         machineInfo.setPort(port);
-        Long heartbeatTimestamp = timestamp.getTime();
-        machineInfo.setLastHeartbeat(heartbeatTimestamp);
-        machineInfo.setHeartbeatVersion(heartbeatTimestamp);
+        if (timestamp != null) {
+            long heartbeatTimestamp = timestamp.getTime();
+            machineInfo.setLastHeartbeat(heartbeatTimestamp);
+            machineInfo.setHeartbeatVersion(heartbeatTimestamp);
+        }
 
         return machineInfo;
     }

@@ -140,10 +140,9 @@ public class MachineInfoVO {
         return version;
     }
 
-    /** 设置 Sentinel 客户端版本并返回当前对象。 */
-    public MachineInfoVO setVersion(String version) {
+    /** 设置 Sentinel 客户端版本。 */
+    public void setVersion(String version) {
         this.version = version;
-        return this;
     }
 
     /** 机器是否健康。 */

@@ -62,6 +62,15 @@ import java.util.stream.Collectors;
 public abstract class BaseGrantAuthenticationProvider<T extends BaseGrantAuthenticationToken>
         implements AuthenticationProvider {
 
+    /** OAuth2错误参考文档URI */
+    private static final String ERROR_URI = "https://datatracker.ietf.org/doc/html/rfc6749#section-5.2";
+
+    /** ID Token的令牌类型标识 */
+    private static final OAuth2TokenType ID_TOKEN_TOKEN_TYPE = new OAuth2TokenType(OidcParameterNames.ID_TOKEN);
+
+    /** 令牌 claims 的初始容量（授权类型、签发/过期时间、主体等基础声明数） */
+    private static final int CLAIMS_INIT_CAPACITY = 8;
+
     /** OAuth2令牌生成器，用于生成各类令牌 */
     private OAuth2TokenGenerator<?> tokenGenerator;
 
@@ -73,24 +82,17 @@ public abstract class BaseGrantAuthenticationProvider<T extends BaseGrantAuthent
     @Resource
     private BaseDaoAuthenticationProvider daoAuthenticationProvider;
 
-    /** OAuth2错误参考文档URI */
-    private static final String ERROR_URI = "https://datatracker.ietf.org/doc/html/rfc6749#section-5.2";
-
-    /** ID Token的令牌类型标识 */
-    private static final OAuth2TokenType ID_TOKEN_TOKEN_TYPE = new OAuth2TokenType(OidcParameterNames.ID_TOKEN);
-
-    /** 令牌 claims 的初始容量（授权类型、签发/过期时间、主体等基础声明数） */
-    private static final int CLAIMS_INIT_CAPACITY = 8;
-
-    /** 当前泛型对应的Token令牌Class对象，用于判断支持的认证类型 */
-    private Class<T> tokenClass = currentTokenClass();
+    /** 当前泛型对应的Token令牌Class对象，用于判断支持的认证类型（构造时解析一次，final 保证安全发布） */
+    private final Class<T> tokenClass = currentTokenClass();
 
     /**
      * 通过反射获取当前子类的泛型Token类型
      *
      * @return 泛型Token的Class对象
      */
+    @SuppressWarnings("unchecked")
     private Class<T> currentTokenClass() {
+        // 泛型实参类型即子类声明的 Token 类型，强转安全
         return (Class<T>) ReflectionKit.getSuperClassGenericType(this.getClass(),
                 BaseGrantAuthenticationProvider.class, 0);
     }
@@ -127,6 +129,7 @@ public abstract class BaseGrantAuthenticationProvider<T extends BaseGrantAuthent
     @Override
     public Authentication authenticate(Authentication authentication) throws AuthenticationException {
 
+        // supports 已校验类型匹配，此处强转安全
         T authenticationToken = (T) authentication;
 
         // 确保客户端已通过认证
@@ -158,7 +161,7 @@ public abstract class BaseGrantAuthenticationProvider<T extends BaseGrantAuthent
 
         // ----- Refresh token -----
         OAuth2RefreshToken refreshToken =
-                generateRefreshToken(tokenContextBuilder, authorizationBuilder, clientPrincipal);
+                generateRefreshToken(tokenContextBuilder, authorizationBuilder, registeredClient, clientPrincipal);
 
         // ----- ID token -----
         OidcIdToken idToken = generateIdToken(tokenContextBuilder, authorizationBuilder, authorizedScopes);
@@ -298,10 +301,14 @@ public abstract class BaseGrantAuthenticationProvider<T extends BaseGrantAuthent
                 : CollectionUtil.newHashMap(CLAIMS_INIT_CAPACITY);
         claims.put(Oauth2TokenUserClaimConstants.AUTHORITIES, getAuthorities(userAuthenticationToken));
         if (userAuthenticationToken.getPrincipal() instanceof SecurityUserDetails securityUserDetails) {
-            claims.putAll(securityUserDetails.getAttributes());
+            // 用户附加属性可能未设置，判空防止 putAll(null) 抛出空指针
+            Map<String, Object> userAttributes = securityUserDetails.getAttributes();
+            if (CollectionUtil.isNotEmpty(userAttributes)) {
+                claims.putAll(userAttributes);
+            }
         }
 
-        authorizationBuilder.token(accessToken, (metadata) ->
+        authorizationBuilder.token(accessToken, metadata ->
                 metadata.put(OAuth2Authorization.Token.CLAIMS_METADATA_NAME, claims));
         return accessToken;
     }
@@ -326,14 +333,16 @@ public abstract class BaseGrantAuthenticationProvider<T extends BaseGrantAuthent
      *
      * @param tokenContextBuilder 令牌生成上下文构建器
      * @param authorizationBuilder 授权构建器，生成的令牌写入其中
+     * @param registeredClient 已注册客户端（调用方已校验非空，透传复用避免重复获取）
      * @param clientPrincipal 客户端认证令牌
      * @return 刷新令牌，不颁发时返回null
      * @throws OAuth2AuthenticationException 令牌生成器未产出刷新令牌时抛出SERVER_ERROR
      */
     private OAuth2RefreshToken generateRefreshToken(DefaultOAuth2TokenContext.Builder tokenContextBuilder,
-            OAuth2Authorization.Builder authorizationBuilder, OAuth2ClientAuthenticationToken clientPrincipal) {
+            OAuth2Authorization.Builder authorizationBuilder, RegisteredClient registeredClient,
+            OAuth2ClientAuthenticationToken clientPrincipal) {
         // 仅对支持 REFRESH_TOKEN 且非公共客户端颁发刷新令牌
-        if (!(clientPrincipal.getRegisteredClient().getAuthorizationGrantTypes()
+        if (!(registeredClient.getAuthorizationGrantTypes()
                 .contains(AuthorizationGrantType.REFRESH_TOKEN)
                 && !ClientAuthenticationMethod.NONE.equals(clientPrincipal.getClientAuthenticationMethod()))) {
             return null;
@@ -341,7 +350,7 @@ public abstract class BaseGrantAuthenticationProvider<T extends BaseGrantAuthent
 
         OAuth2TokenContext tokenContext = tokenContextBuilder.tokenType(OAuth2TokenType.REFRESH_TOKEN).build();
         OAuth2Token generatedRefreshToken = this.tokenGenerator.generate(tokenContext);
-        if (!(generatedRefreshToken instanceof OAuth2RefreshToken)) {
+        if (!(generatedRefreshToken instanceof OAuth2RefreshToken refreshToken)) {
             OAuth2Error error = new OAuth2Error(OAuth2ErrorCodes.SERVER_ERROR,
                     "The token generator failed to generate the refresh token.", ERROR_URI);
             throw new OAuth2AuthenticationException(error);
@@ -350,7 +359,6 @@ public abstract class BaseGrantAuthenticationProvider<T extends BaseGrantAuthent
         if (log.isTraceEnabled()) {
             log.trace("Generated refresh token");
         }
-        OAuth2RefreshToken refreshToken = (OAuth2RefreshToken) generatedRefreshToken;
         authorizationBuilder.refreshToken(refreshToken);
         return refreshToken;
     }
@@ -379,7 +387,7 @@ public abstract class BaseGrantAuthenticationProvider<T extends BaseGrantAuthent
                 .authorization(authorizationBuilder.build())
                 .build();
         OAuth2Token generatedIdToken = this.tokenGenerator.generate(tokenContext);
-        if (!(generatedIdToken instanceof Jwt)) {
+        if (!(generatedIdToken instanceof Jwt jwt)) {
             OAuth2Error error = new OAuth2Error(OAuth2ErrorCodes.SERVER_ERROR,
                     "The token generator failed to generate the ID token.", ERROR_URI);
             throw new OAuth2AuthenticationException(error);
@@ -389,9 +397,9 @@ public abstract class BaseGrantAuthenticationProvider<T extends BaseGrantAuthent
             log.trace("Generated id token");
         }
 
-        OidcIdToken idToken = new OidcIdToken(generatedIdToken.getTokenValue(), generatedIdToken.getIssuedAt(),
-                generatedIdToken.getExpiresAt(), ((Jwt) generatedIdToken).getClaims());
-        authorizationBuilder.token(idToken, (metadata) ->
+        OidcIdToken idToken = new OidcIdToken(jwt.getTokenValue(), jwt.getIssuedAt(),
+                jwt.getExpiresAt(), jwt.getClaims());
+        authorizationBuilder.token(idToken, metadata ->
                 metadata.put(OAuth2Authorization.Token.CLAIMS_METADATA_NAME, idToken.getClaims()));
         return idToken;
     }

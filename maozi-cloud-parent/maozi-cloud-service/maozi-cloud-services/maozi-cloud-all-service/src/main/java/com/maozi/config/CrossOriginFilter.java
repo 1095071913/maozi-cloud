@@ -30,8 +30,11 @@ import java.io.IOException;
  * @date 2026/11/08
  */
 @Component
-@Order(SecurityProperties.DEFAULT_FILTER_ORDER - 2)
+@Order(CrossOriginFilter.CORS_FILTER_ORDER)
 public class CrossOriginFilter extends OncePerRequestFilter {
+
+    /** 过滤器执行顺序：早于路径裁剪及 Spring Security 过滤链，确保预检请求先于鉴权返回 */
+    static final int CORS_FILTER_ORDER = SecurityProperties.DEFAULT_FILTER_ORDER - 2;
 
     /** CORS 预检请求缓存时间（秒） */
     private static final String MAX_AGE = "3600";
@@ -64,7 +67,10 @@ public class CrossOriginFilter extends OncePerRequestFilter {
         }
 
         // 允许请求来源域（回显 Origin，配合允许凭证时不可使用 *）
-        response.setHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, request.getHeader(HttpHeaders.ORIGIN));
+        String origin = request.getHeader(HttpHeaders.ORIGIN);
+        if (ObjectUtil.isNotNull(origin)) {
+            response.setHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, origin);
+        }
         // 允许携带凭证（Cookies）
         response.setHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_CREDENTIALS, ALLOW_CREDENTIALS_VALUE);
         // 暴露给前端的响应头

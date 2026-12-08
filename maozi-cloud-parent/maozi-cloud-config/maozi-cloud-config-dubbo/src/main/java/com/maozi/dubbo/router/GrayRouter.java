@@ -11,6 +11,7 @@ import org.apache.dubbo.rpc.RpcException;
 import org.apache.dubbo.rpc.cluster.router.AbstractRouter;
 import org.apache.dubbo.rpc.cluster.router.RouterResult;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
@@ -45,6 +46,11 @@ public class GrayRouter extends AbstractRouter {
     public <T> RouterResult<Invoker<T>> route(List<Invoker<T>> invokers, URL url, Invocation invocation,
             boolean needToPrintMessage) throws RpcException {
 
+        // 无可用实例时直接返回空路由结果，避免空指针及无效分组分配
+        if (CollectionUtil.isEmpty(invokers)) {
+            return new RouterResult<>(Collections.emptyList());
+        }
+
         // 从线程上下文中获取当前请求的版本号，用于灰度匹配
         String version = VersionContext.CONTEXT.get();
 
@@ -78,7 +84,7 @@ public class GrayRouter extends AbstractRouter {
 
         // 优先返回灰度节点，若无灰度节点则回退到主版本节点，保证服务可用性
         return new RouterResult<>(CollectionUtil.isNotEmpty(grayApplicationClients)
-            ? grayApplicationClients : mainApplicationClients);
+                ? grayApplicationClients : mainApplicationClients);
 
     }
 

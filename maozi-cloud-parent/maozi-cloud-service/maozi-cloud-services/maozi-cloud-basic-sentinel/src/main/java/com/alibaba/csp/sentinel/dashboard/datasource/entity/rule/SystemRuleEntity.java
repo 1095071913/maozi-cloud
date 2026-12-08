@@ -108,15 +108,25 @@ public class SystemRuleEntity extends BaseRuleEntity {
         this.highestCpuUsage = highestCpuUsage;
     }
 
-    /** 转换为 {@link SystemRule}，复制全部阈值字段。 */
+    /** 转换为 {@link SystemRule}，各阈值包装字段仅在非空时设置，避免自动拆箱 NPE。 */
     @Override
     public SystemRule toRule() {
         SystemRule rule = new SystemRule();
-        rule.setHighestSystemLoad(highestSystemLoad);
-        rule.setAvgRt(avgRt);
-        rule.setMaxThread(maxThread);
-        rule.setQps(qps);
-        rule.setHighestCpuUsage(highestCpuUsage);
+        if (highestSystemLoad != null) {
+            rule.setHighestSystemLoad(highestSystemLoad);
+        }
+        if (avgRt != null) {
+            rule.setAvgRt(avgRt);
+        }
+        if (maxThread != null) {
+            rule.setMaxThread(maxThread);
+        }
+        if (qps != null) {
+            rule.setQps(qps);
+        }
+        if (highestCpuUsage != null) {
+            rule.setHighestCpuUsage(highestCpuUsage);
+        }
         return rule;
     }
 

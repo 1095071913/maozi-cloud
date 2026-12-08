@@ -30,7 +30,11 @@ public class CommandNotFoundException extends Exception {
     /** 构造无详细消息的异常。 */
     public CommandNotFoundException() {}
 
-    /** 使用指定详细消息构造异常。 */
+    /**
+     * 使用指定详细消息构造异常。
+     *
+     * @param message 异常详细消息
+     */
     public CommandNotFoundException(String message) {
         super(message);
     }

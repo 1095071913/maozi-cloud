@@ -47,11 +47,11 @@ public final class JacksonUtil {
     /** 日期时间序列化/反序列化格式（含毫秒） */
     private static final String DATE_TIME_PATTERN = "yyyy-MM-dd HH:mm:ss.SSS";
 
+    /** 预编译的 LocalDateTime 格式化器（线程安全，全局复用） */
+    private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern(DATE_TIME_PATTERN);
+
     /** 东八区时区 ID */
     private static final String TIME_ZONE_GMT_8 = "GMT+8";
-
-    /** 私有构造器，防止工具类被实例化 */
-    private JacksonUtil() {}
 
     /** 全局 ObjectMapper 实例 */
     private static final ObjectMapper OBJECT_MAPPER;
@@ -59,6 +59,9 @@ public final class JacksonUtil {
     static {
         OBJECT_MAPPER = initObjectMapperConfig();
     }
+
+    /** 私有构造器，防止工具类被实例化 */
+    private JacksonUtil() {}
 
     /**
      * 获取全局共享的 ObjectMapper 实例
@@ -125,9 +128,8 @@ public final class JacksonUtil {
 
         // LocalDateTime 自定义序列化/反序列化，格式为 yyyy-MM-dd HH:mm:ss.SSS
         // （空格分隔、含毫秒，不带 T）
-        DateTimeFormatter dateTimeFormatter = DateTimeFormatter.ofPattern(DATE_TIME_PATTERN);
-        module.addSerializer(LocalDateTime.class, new LocalDateTimeSerializer(dateTimeFormatter));
-        module.addDeserializer(LocalDateTime.class, new LocalDateTimeDeserializer(dateTimeFormatter));
+        module.addSerializer(LocalDateTime.class, new LocalDateTimeSerializer(DATE_TIME_FORMATTER));
+        module.addDeserializer(LocalDateTime.class, new LocalDateTimeDeserializer(DATE_TIME_FORMATTER));
 
         // 注册 JavaTimeModule，支持 Java 8 日期时间类型
         objectMapper.registerModule(new JavaTimeModule());
@@ -257,7 +259,7 @@ public final class JacksonUtil {
      * @param <T> 目标类型泛型
      * @return Java 对象，异常时返回 null
      */
-    public static <T> T mapToObject(Map<String, ?> data, Class<T> type) {
+    public static <T> T mapToObject(Map<?, ?> data, Class<T> type) {
 
         try {
             return OBJECT_MAPPER.convertValue(data, type);
@@ -276,7 +278,7 @@ public final class JacksonUtil {
      * @param <T> 目标类型泛型
      * @return Java 对象，异常时返回 null
      */
-    public static <T> T mapToObject(Map<String, ?> data, Type type) {
+    public static <T> T mapToObject(Map<?, ?> data, Type type) {
 
         JavaType constructType = TypeFactory.defaultInstance().constructType(type);
 
@@ -315,7 +317,7 @@ public final class JacksonUtil {
      * @param data 对象列表
      * @return Map 列表，异常时返回空列表
      */
-    public static <T> List<Map<String, Object>> listObjectToMapList(List<?> data) {
+    public static List<Map<String, Object>> listObjectToMapList(List<?> data) {
 
         TypeReference<List<Map<String, Object>>> typeReference = new TypeReference<>() {};
 

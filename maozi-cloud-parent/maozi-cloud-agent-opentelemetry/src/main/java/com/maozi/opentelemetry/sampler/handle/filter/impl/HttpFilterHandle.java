@@ -2,11 +2,8 @@ package com.maozi.opentelemetry.sampler.handle.filter.impl;
 
 import com.maozi.common.constant.SymbolConstant;
 import com.maozi.opentelemetry.sampler.handle.filter.BaseFilterHandle;
-import io.opentelemetry.api.common.AttributeType;
+import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.common.Attributes;
-import io.opentelemetry.api.internal.InternalAttributeKeyImpl;
-import lombok.Data;
-import lombok.EqualsAndHashCode;
 
 import java.util.List;
 import java.util.Objects;
@@ -18,8 +15,6 @@ import java.util.regex.Pattern;
  * @author pengjinlong
  * @date 2026/07/04
  */
-@Data
-@EqualsAndHashCode(callSuper = true)
 public class HttpFilterHandle extends BaseFilterHandle {
 
     /** 需要排除的 URL 路径模式列表（支持 ** 通配符） */
@@ -35,14 +30,11 @@ public class HttpFilterHandle extends BaseFilterHandle {
             .map(excludedPath -> Pattern.compile(excludedPath.replace("**", ".*")))
             .toList();
 
-    /** 查询参数分隔符切分模式（去除 URL 查询参数用，预编译） */
-    private static final Pattern QUERY_PARAM_PATTERN = Pattern.compile("\\?");
-
     /** Span 属性键：HTTP 请求路径 */
-    private static final String ATTR_URL_PATH = "url.path";
+    private static final AttributeKey<String> URL_PATH_KEY = AttributeKey.stringKey("url.path");
 
     /** Span 属性键：HTTP 完整 URL */
-    private static final String ATTR_URL_FULL = "url.full";
+    private static final AttributeKey<String> URL_FULL_KEY = AttributeKey.stringKey("url.full");
 
     /** HTTP 协议前缀 */
     private static final String PROTOCOL_HTTP = "http://";
@@ -76,13 +68,13 @@ public class HttpFilterHandle extends BaseFilterHandle {
      * @return {@code true} 命中排除规则应丢弃；{@code false} 保留
      */
     @Override
-    public Boolean filter(Attributes attributes) {
+    public boolean filter(Attributes attributes) {
 
         // 优先取 url.path 属性
-        String httpPath = attributes.get(InternalAttributeKeyImpl.create(ATTR_URL_PATH, AttributeType.STRING));
+        String httpPath = attributes.get(URL_PATH_KEY);
         if (Objects.isNull(httpPath)) {
             // url.path 缺失时回退到 url.full
-            httpPath = attributes.get(InternalAttributeKeyImpl.create(ATTR_URL_FULL, AttributeType.STRING));
+            httpPath = attributes.get(URL_FULL_KEY);
         }
 
         // 无路径信息，不过滤
@@ -90,8 +82,8 @@ public class HttpFilterHandle extends BaseFilterHandle {
             return false;
         }
 
-        // 完整 URL：剥离协议与域名，仅保留路径部分
-        if (httpPath.contains(PROTOCOL_HTTP) || httpPath.contains(PROTOCOL_HTTPS)) {
+        // 完整 URL：剥离协议与域名，仅保留路径部分（使用 startsWith 避免误伤查询参数含 URL 的正常路径）
+        if (httpPath.startsWith(PROTOCOL_HTTP) || httpPath.startsWith(PROTOCOL_HTTPS)) {
 
             // split 会剔除尾部空串，属性值恰为 "http://" 时数组长度不足，先做索引越界检查
             String[] urlSegments = PROTOCOL_SEPARATOR_PATTERN.split(httpPath);
@@ -107,8 +99,11 @@ public class HttpFilterHandle extends BaseFilterHandle {
 
                 httpPath = httpPath.substring(index);
 
-                // 去除查询参数
-                httpPath = QUERY_PARAM_PATTERN.split(httpPath)[0];
+                // 去除查询参数（使用 indexOf 避免 split 遇到纯 "?" 返回空数组引发越界）
+                int queryIndex = httpPath.indexOf(SymbolConstant.QUESTION_MARK);
+                if (queryIndex != -1) {
+                    httpPath = httpPath.substring(0, queryIndex);
+                }
 
             }
 

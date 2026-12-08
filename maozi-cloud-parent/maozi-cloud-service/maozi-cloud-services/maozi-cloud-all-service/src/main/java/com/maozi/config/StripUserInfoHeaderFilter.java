@@ -33,8 +33,11 @@ import java.util.Set;
  * @date 2026/11/08
  */
 @Component
-@Order(SecurityProperties.DEFAULT_FILTER_ORDER - 1)
+@Order(StripUserInfoHeaderFilter.STRIP_USER_INFO_FILTER_ORDER)
 public class StripUserInfoHeaderFilter extends OncePerRequestFilter {
+
+    /** 过滤器执行顺序：早于 Spring Security 过滤链，确保在认证前清除不可信用户信息请求头 */
+    static final int STRIP_USER_INFO_FILTER_ORDER = SecurityProperties.DEFAULT_FILTER_ORDER - 1;
 
     /**
      * 移除请求中的 {@code X-CurrentUserInfo} 头后继续过滤器链
@@ -77,6 +80,9 @@ public class StripUserInfoHeaderFilter extends OncePerRequestFilter {
 
         /** 需要移除的请求头名称 */
         private static final String HEADER_TO_STRIP = CurrentUserInfoContext.KEY;
+
+        /** 请求头名称集合初始容量（HTTP 请求头通常为 10~20 个） */
+        private static final int HEADER_NAMES_INITIAL_CAPACITY = 32;
 
         /**
          * 基于原始请求构造包装器
@@ -122,14 +128,13 @@ public class StripUserInfoHeaderFilter extends OncePerRequestFilter {
          */
         @Override
         public Enumeration<String> getHeaderNames() {
-            Set<String> names = new LinkedHashSet<>();
-
-            // 容器不允许访问请求头时 getHeaderNames 返回 null，按无请求头处理
+            // 容器不允许访问请求头时 getHeaderNames 返回 null，直接返回空枚举避免多余集合分配
             Enumeration<String> original = super.getHeaderNames();
             if (ObjectUtil.isNull(original)) {
-                return Collections.enumeration(names);
+                return Collections.emptyEnumeration();
             }
 
+            Set<String> names = new LinkedHashSet<>(HEADER_NAMES_INITIAL_CAPACITY);
             while (original.hasMoreElements()) {
                 String name = original.nextElement();
                 if (!HEADER_TO_STRIP.equalsIgnoreCase(name)) {

@@ -3,7 +3,6 @@ package com.maozi.system.user.api.impl;
 import cn.hutool.extra.cglib.CglibUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.github.yulichang.toolkit.MPJWrappers;
 import com.maozi.base.enums.StatusEnum;
 import com.maozi.base.param.RequestParam;
 import com.maozi.common.CollectionUtil;
@@ -40,8 +39,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * 用户服务实现类
@@ -87,12 +88,6 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, UserDO> impleme
     private static final PasswordEncoder PASSWORD_ENCODER =
             PasswordEncoderFactories.createDelegatingPasswordEncoder();
 
-    /** 获取资源名称 */
-    @Override
-    public String getResourceName() {
-        return RESOURCE_NAME;
-    }
-
     /** 用户角色服务，用于管理用户与角色的关联关系 */
     @Resource(name = SystemServiceConstant.USER_ROLE_SERVICE)
     private UserRoleService userRoleService;
@@ -112,6 +107,12 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, UserDO> impleme
     /** 角色权限服务，用于查询角色关联的权限信息 */
     @Resource(name = SystemServiceConstant.ROLE_PERMISSION_SERVICE)
     private RolePermissionService rolePermissionService;
+
+    /** 获取资源名称 */
+    @Override
+    public String getResourceName() {
+        return RESOURCE_NAME;
+    }
 
     /**
      * 解绑用户的所有角色关联关系
@@ -191,16 +192,19 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, UserDO> impleme
             Long clientId = param.getClientId();
             String username = param.getUsername();
 
+            // 用户名传入为纯空白串时直接拦截，避免绕过唯一性校验后写入数据库
+            ObjectUtil.checkConditionThrowError(ObjectUtil.isNull(username) || StringUtils.isNotBlank(username),
+                    SystemErrorCode.PARAM_ERROR, getResourceName() + "用户名不能为空白");
+
             if (ObjectUtil.isNotNull(clientId) && StringUtils.isNotBlank(username)) {
 
                 // 校验客户端存在且可用，不可用则抛出异常
                 rpcClientService.checkAvailableResult(clientId).getResultDataThrowError();
 
                 // 校验同一客户端下用户名未被占用，已存在则抛出异常
-                super.checkNotHas(MPJWrappers.lambdaJoin(UserDO.builder()
-                        .clientId(clientId)
-                        .username(username)
-                        .build()));
+                super.checkNotHas(Wrappers.<UserDO>lambdaQuery()
+                        .eq(UserDO::getClientId, clientId)
+                        .eq(UserDO::getUsername, username));
 
             }
 
@@ -215,19 +219,19 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, UserDO> impleme
             param.setPassword(null);
         }
 
-        id = super.saveUpdate(id, param);
+        Long userId = super.saveUpdate(id, param);
 
         // 保存后同步更新用户与角色的绑定关系
-        userRoleService.updateBind(id, param.getBindRoleIds(), param.getUnbindRoleIds());
+        userRoleService.updateBind(userId, param.getBindRoleIds(), param.getUnbindRoleIds());
 
         if (hasId && StatusEnum.DISABLE == param.getStatus()) {
             // 更新时目标状态为禁用，销毁该用户的全部OAuth2令牌，强制下线
-            UserDO user = super.getByIdThrowError(id, UserDO::getUsername, UserDO::getClientId);
+            UserDO user = super.getByIdThrowError(userId, UserDO::getUsername, UserDO::getClientId);
             rpcOauthTokenService.destroyByPrincipalResult(user.getClientId(), user.getUsername())
                     .getResultDataThrowError();
         }
 
-        return id;
+        return userId;
 
     }
 
@@ -281,10 +285,8 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, UserDO> impleme
             return;
         }
 
-        // 更新用户状态
-        user.setId(id);
-        user.setStatus(status);
-        super.updateById(user);
+        // 仅回写主键与目标状态，避免把查询出的用户名和客户端ID一并更新造成并发覆盖
+        super.updateById(UserDO.builder().id(id).status(status).build());
 
         // 禁用用户后销毁其全部OAuth2令牌，强制下线
         if (StatusEnum.DISABLE == status) {
@@ -344,6 +346,11 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, UserDO> impleme
             encodedPassword = PASSWORD_ENCODER.encode(paramNewPassword);
         }
 
+        // 若姓名、头像与密码均未传入则无待更新字段，直接返回避免生成缺少 SET 子句的非法 SQL
+        if (Objects.isNull(param.getName()) && Objects.isNull(param.getIcon()) && Objects.isNull(encodedPassword)) {
+            return;
+        }
+
         // 复制参数并更新用户基本信息与新密码
         UserDO domain = CglibUtil.copy(param, UserDO.class);
         domain.setId(userId);
@@ -371,18 +378,22 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, UserDO> impleme
         // 缓存资源名称，避免同一方法内重复调用
         String resourceName = getResourceName();
 
-        // 用户名为空时抛出数据不存在业务异常
-        ObjectUtil.isNullThrowError(username, resourceName);
+        // 用户名为 null 或空白串时均抛出数据不存在业务异常
+        if (StringUtils.isBlank(username)) {
+            throw new BusinessResultException(SystemErrorCode.DATA_NOT_EXIST_ERROR).setResource(resourceName);
+        }
 
         LambdaQueryWrapper<UserDO> wrapper = Wrappers.lambdaQuery();
 
-        // 仅查询用户ID和密码字段
+        // 仅查询启用状态用户的ID和密码字段，防止被禁用用户重新登录获取令牌
         wrapper.select(UserDO::getId, UserDO::getPassword);
         wrapper.eq(UserDO::getUsername, username);
+        wrapper.eq(UserDO::getStatus, StatusEnum.ENABLE);
 
-        UserDO domain = super.getOne(wrapper);
+        // 用户名无全局唯一约束兜底：存在多客户端同名时取第一条而非抛出 TooManyResultsException
+        UserDO domain = super.getOne(wrapper, false);
 
-        // 用户不存在时抛出业务异常
+        // 用户不存在或已被禁用时抛出业务异常
         ObjectUtil.isNullThrowError(domain, resourceName);
 
         // 查询权限标识并组装返回结果
@@ -398,14 +409,15 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, UserDO> impleme
      *
      * @return 当前用户拥有的权限标识列表，无认证信息时返回空列表
      */
-    protected List<String> listCurrentPermission() {
+    public List<String> listCurrentPermission() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null) {
-            return List.of();
+            return Collections.emptyList();
         }
+        // 使用 Collectors.toList() 返回标准 ArrayList，兼容 Dubbo Hessian2 序列化（JDK 17 下不支持 ImmutableCollections）
         return authentication.getAuthorities().stream()
                 .map(GrantedAuthority::getAuthority)
-                .toList();
+                .collect(Collectors.toList());
     }
 
     /**
@@ -421,16 +433,18 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, UserDO> impleme
         // 查询用户绑定的角色 ID 列表
         List<Long> roleIds = userRoleService.listRoleByUserId(userId);
 
-        // 未绑定角色时直接返回空列表，避免无效的权限查询
+        // 未绑定角色时直接返回空列表（Collections.emptyList 兼容 Dubbo Hessian2 序列化）
         if (roleIds.isEmpty()) {
-            return List.of();
+            return Collections.emptyList();
         }
 
-        // 查询角色关联的权限 ID 集合，转换为权限标识列表返回
-        // （角色未分配任何权限时由 listMarkByIds 返回空列表）
+        // 查询角色关联的权限 ID 集合，未分配任何权限时直接返回空列表，避免冗余集合拷贝
         Collection<Long> permissionIds = rolePermissionService.listPermissionByRoleIds(roleIds);
+        if (CollectionUtil.isEmpty(permissionIds)) {
+            return Collections.emptyList();
+        }
 
-        return CollectionUtil.newArrayList(permissionService.listMarkByIds(permissionIds));
+        return permissionService.listMarkByIds(permissionIds);
 
     }
 

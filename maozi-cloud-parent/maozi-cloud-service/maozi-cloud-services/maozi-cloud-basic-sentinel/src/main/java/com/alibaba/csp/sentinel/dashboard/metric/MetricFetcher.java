@@ -61,7 +61,6 @@ import java.util.concurrent.RejectedExecutionHandler;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.ThreadPoolExecutor;
-import java.util.concurrent.ThreadPoolExecutor.DiscardPolicy;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -79,7 +78,7 @@ public class MetricFetcher {
     /** 表示拉取成功的 HTTP 状态码。 */
     private static final int HTTP_OK = 200;
     /** 应用无有效最近拉取时间时最多向前回溯的时间窗口（毫秒）。 */
-    private static final long MAX_LAST_FETCH_INTERVAL_MS = 1000 * 15;
+    private static final long MAX_LAST_FETCH_INTERVAL_MS = 1000L * 15;
     /** 每次拉取的时间窗口长度（秒）。 */
     private static final long FETCH_INTERVAL_SECOND = 6;
     /** 拉取请求的连接超时时间（毫秒）。 */
@@ -127,18 +126,18 @@ public class MetricFetcher {
     /** 聚合 key 中应用名、资源名与秒级时间戳之间的分隔符。 */
     private static final String METRIC_KEY_SEPARATOR = "__";
     /** 日志记录器。 */
-    private static final Logger logger = LoggerFactory.getLogger(MetricFetcher.class);
+    private static final Logger LOGGER = LoggerFactory.getLogger(MetricFetcher.class);
     /** 拉取线程池空闲线程的存活时间（毫秒），0 表示空闲线程立即回收。 */
     private static final long THREAD_KEEP_ALIVE_TIME_MS = 0L;
     /** 应用最近拉取时间 Map 的初始容量。 */
     private static final int APP_LAST_FETCH_TIME_INITIAL_CAPACITY = 16;
+    /** 定时拉取全部应用任务的执行周期（秒）。 */
+    private static final long INTERVAL_SECOND = 1L;
     /** 不参与聚合的排除资源：总入口请求数、系统负载与 CPU 使用率。 */
     private static final Set<String> RES_EXCLUSION_SET = new HashSet<>(Arrays.asList(
             Constants.TOTAL_IN_RESOURCE_NAME,
             Constants.SYSTEM_LOAD_RESOURCE_NAME,
             Constants.CPU_USAGE_RESOURCE_NAME));
-    /** 定时拉取全部应用任务的执行周期（秒）。 */
-    private final long intervalSecond = 1;
 
     /** 各应用最近一次拉取窗口的结束时间（毫秒），用于计算下一次拉取窗口。 */
     private final Map<String, AtomicLong> appLastFetchTime =
@@ -153,10 +152,7 @@ public class MetricFetcher {
     private CloseableHttpAsyncClient httpclient;
 
     /** 定时调度器，周期性触发所有应用的指标拉取。 */
-    @SuppressWarnings("PMD.ThreadPoolCreationRule")
-    private ScheduledExecutorService fetchScheduleService = new ScheduledThreadPoolExecutor(1,
-            new NamedThreadFactory("sentinel-dashboard-metrics-fetch-task", true),
-            new ThreadPoolExecutor.AbortPolicy());
+    private ScheduledExecutorService fetchScheduleService;
     /** 执行各应用指标拉取分发任务的线程池。 */
     private ExecutorService fetchService;
     /** 执行实际拉取任务（HTTP 往返）的线程池。 */
@@ -175,9 +171,15 @@ public class MetricFetcher {
      * </p>
      */
     @PostConstruct
+    @SuppressWarnings("PMD.ThreadPoolCreationRule")
     public void init() {
+        fetchScheduleService = new ScheduledThreadPoolExecutor(1,
+                new NamedThreadFactory("sentinel-dashboard-metrics-fetch-task", true),
+                new ThreadPoolExecutor.AbortPolicy());
         int cores = Runtime.getRuntime().availableProcessors() * CPU_CORE_MULTIPLIER;
-        RejectedExecutionHandler handler = new DiscardPolicy();
+        RejectedExecutionHandler handler = (r, executor) -> LOGGER.warn(
+                "Metric fetch task rejected: active={}, queueSize={}, poolSize={}",
+                executor.getActiveCount(), executor.getQueue().size(), executor.getPoolSize());
         fetchService = new ThreadPoolExecutor(cores, cores,
                 THREAD_KEEP_ALIVE_TIME_MS, TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(FETCH_QUEUE_SIZE),
                 new NamedThreadFactory("sentinel-dashboard-metrics-fetchService", true), handler);
@@ -215,9 +217,10 @@ public class MetricFetcher {
      */
     @PreDestroy
     public void stop() {
-        fetchScheduleService.shutdownNow();
-
         // 以下资源在 init 中创建，init 失败时可能为 null
+        if (fetchScheduleService != null) {
+            fetchScheduleService.shutdownNow();
+        }
         if (fetchService != null) {
             fetchService.shutdownNow();
         }
@@ -230,21 +233,21 @@ public class MetricFetcher {
         try {
             httpclient.close();
         } catch (IOException e) {
-            logger.error("Close metric fetch http client failed", e);
+            LOGGER.error("Close metric fetch http client failed", e);
         }
     }
 
-    /** 延迟 10 秒后按 {@link #intervalSecond} 秒的周期调度 {@link #fetchAllApp}。 */
+    /** 延迟 10 秒后按 {@link #INTERVAL_SECOND} 秒的周期调度 {@link #fetchAllApp}。 */
     private void start() {
         fetchScheduleService.scheduleAtFixedRate(() -> {
             try {
                 fetchAllApp();
             } catch (Exception e) {
-                if (logger.isInfoEnabled()) {
-                    logger.info("fetchAllApp error:", e);
+                if (LOGGER.isInfoEnabled()) {
+                    LOGGER.info("fetchAllApp error:", e);
                 }
             }
-        }, FETCH_INITIAL_DELAY_SECONDS, intervalSecond, TimeUnit.SECONDS);
+        }, FETCH_INITIAL_DELAY_SECONDS, INTERVAL_SECOND, TimeUnit.SECONDS);
     }
 
     /** 为指标批量写入创建/更新时间并持久化，空数据直接忽略。 */
@@ -274,7 +277,7 @@ public class MetricFetcher {
                 try {
                     doFetchAppMetric(app);
                 } catch (Exception e) {
-                    logger.error("fetchAppMetric error", e);
+                    LOGGER.error("fetchAppMetric error", e);
                 }
             });
         }
@@ -296,12 +299,12 @@ public class MetricFetcher {
         }
 
         // 缓存 INFO 日志开关，避免在循环与异常处理中重复判断
-        boolean infoEnabled = logger.isInfoEnabled();
+        boolean infoEnabled = LOGGER.isInfoEnabled();
 
         // 应用失活时自动移除
         if (appInfo.isDead()) {
             if (infoEnabled) {
-                logger.info("Dead app removed: {}", app);
+                LOGGER.info("Dead app removed: {}", app);
             }
             appManagement.removeApp(app);
             appLastFetchTime.remove(app);
@@ -309,8 +312,8 @@ public class MetricFetcher {
         }
         Set<MachineInfo> machines = appInfo.getMachines();
         int machineCount = machines.size();
-        if (logger.isDebugEnabled()) {
-            logger.debug("enter fetchOnce({}), machines.size()={}, time intervalMs [{}, {}]",
+        if (LOGGER.isDebugEnabled()) {
+            LOGGER.debug("enter fetchOnce({}), machines.size()={}, time intervalMs [{}, {}]",
                     app, machineCount, startTime, endTime);
         }
         if (machines.isEmpty()) {
@@ -326,26 +329,32 @@ public class MetricFetcher {
             if (!machine.isHealthy()) {
                 latch.countDown();
                 String machineIp = machine.getIp();
-                int machinePort = machine.getPort();
-                // 复用方法开头获取的应用信息，避免同一方法内重复调用
-                appInfo.removeMachine(machineIp, machinePort);
+                Integer machinePort = machine.getPort();
+                if (machinePort != null) {
+                    // 复用方法开头获取的应用信息，避免同一方法内重复调用
+                    appInfo.removeMachine(machineIp, machinePort);
+                }
                 if (infoEnabled) {
-                    logger.info("Unhealthy machine removed: {}:{} of {}", machineIp, machinePort, app);
+                    LOGGER.info("Unhealthy machine removed: {}:{} of {}", machineIp, machinePort, app);
                 }
                 continue;
             }
             asyncFetchMachineMetric(machine, startTime, endTime, metricMap, latch, msg);
         }
         try {
-            latch.await(maxWaitSeconds, TimeUnit.SECONDS);
+            boolean completed = latch.await(maxWaitSeconds, TimeUnit.SECONDS);
+            if (!completed) {
+                LOGGER.warn("{} metric timeout for app {}, remaining machines={}",
+                        msg, app, latch.getCount());
+            }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             if (infoEnabled) {
-                logger.info("{} metric, wait http client error:", msg, e);
+                LOGGER.info("{} metric, wait http client error:", msg, e);
             }
         } catch (Exception e) {
             if (infoEnabled) {
-                logger.info("{} metric, wait http client error:", msg, e);
+                LOGGER.info("{} metric, wait http client error:", msg, e);
             }
         }
         writeMetric(metricMap);
@@ -369,7 +378,7 @@ public class MetricFetcher {
                 try {
                     handleResponse(response, machine, metricMap);
                 } catch (Exception e) {
-                    logger.error("{} metric {} error:", msg, url, e);
+                    LOGGER.error("{} metric {} error:", msg, url, e);
                 } finally {
                     latch.countDown();
                 }
@@ -381,12 +390,12 @@ public class MetricFetcher {
                 latch.countDown();
                 httpGet.abort();
                 if (ex instanceof SocketTimeoutException) {
-                    logger.error("Failed to fetch metric from <{}>: socket timeout", url, ex);
+                    LOGGER.error("Failed to fetch metric from <{}>: socket timeout", url, ex);
                 } else if (ex instanceof ConnectException) {
-                    logger.error("Failed to fetch metric from <{}> (ConnectionException: {})",
+                    LOGGER.error("Failed to fetch metric from <{}> (ConnectionException: {})",
                             url, ex.getMessage(), ex);
                 } else {
-                    logger.error("{} metric {} error", msg, url, ex);
+                    LOGGER.error("{} metric {} error", msg, url, ex);
                 }
             }
 
@@ -428,14 +437,14 @@ public class MetricFetcher {
                 try {
                     fetchOnce(app, finalLastFetchMs, finalEndTime, MAX_WAIT_SECONDS);
                 } catch (Exception e) {
-                    if (logger.isInfoEnabled()) {
-                        logger.info("fetchOnce({}) error", app, e);
+                    if (LOGGER.isInfoEnabled()) {
+                        LOGGER.info("fetchOnce({}) error", app, e);
                     }
                 }
             });
         } catch (Exception e) {
-            if (logger.isInfoEnabled()) {
-                logger.info("submit fetchOnce({}) fail, intervalMs [{}, {}]", app, lastFetchMs, endTime, e);
+            if (LOGGER.isInfoEnabled()) {
+                LOGGER.info("submit fetchOnce({}) fail, intervalMs [{}, {}]", app, lastFetchMs, endTime, e);
             }
         }
     }
@@ -446,7 +455,7 @@ public class MetricFetcher {
      * {@link #NO_METRICS} 前缀响应体，其余行交由 {@link #handleBody} 解析
      */
     private void handleResponse(final HttpResponse response, MachineInfo machine,
-            Map<String, MetricEntity> metricMap) throws Exception {
+            Map<String, MetricEntity> metricMap) throws IOException {
         int code = response.getStatusLine().getStatusCode();
         if (code != HTTP_OK) {
             return;
@@ -463,8 +472,8 @@ public class MetricFetcher {
             }
         } catch (Exception ignore) {
             // Content-Type 解析失败时下方回退到默认字符集，debug 日志仅用于排查
-            if (logger.isDebugEnabled()) {
-                logger.debug("Parse Content-Type charset failed, fallback to {}", DEFAULT_CHARSET, ignore);
+            if (LOGGER.isDebugEnabled()) {
+                LOGGER.debug("Parse Content-Type charset failed, fallback to {}", DEFAULT_CHARSET, ignore);
             }
         }
         String body = EntityUtils.toString(response.getEntity(), charset != null ? charset : DEFAULT_CHARSET);
@@ -517,7 +526,7 @@ public class MetricFetcher {
                 metricEntity.addExceptionQps(node.getExceptionQps());
                 metricEntity.addCount(1);
             } catch (Exception e) {
-                logger.warn("handleBody line exception, machine: {}, line: {}", machine.toLogString(), line, e);
+                LOGGER.warn("handleBody line exception, machine: {}, line: {}", machine.toLogString(), line, e);
             }
         }
     }

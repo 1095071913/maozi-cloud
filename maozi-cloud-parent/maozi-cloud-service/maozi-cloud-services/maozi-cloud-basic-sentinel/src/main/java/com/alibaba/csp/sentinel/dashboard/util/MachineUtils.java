@@ -53,7 +53,7 @@ public final class MachineUtils {
                 return Optional.empty();
             }
             return Optional.of(Tuple2.of(segments[0], Integer.parseInt(segments[1])));
-        } catch (Exception ex) {
+        } catch (NumberFormatException ex) {
             // 机器 ID 格式非法（如端口非数字）时视为无法解析
             return Optional.empty();
         }

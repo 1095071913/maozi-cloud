@@ -26,6 +26,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.stream.Collectors;
 
 /**
@@ -49,7 +50,11 @@ public class ResourceController {
     /** 通过 HTTP 从 Sentinel 客户端拉取资源节点信息的客户端。 */
     private final SentinelApiClient httpFetcher;
 
-    /** 注入 Sentinel API 客户端。 */
+    /**
+     * 注入 Sentinel API 客户端。
+     *
+     * @param httpFetcher Sentinel 客户端通信组件
+     */
     public ResourceController(SentinelApiClient httpFetcher) {
         this.httpFetcher = httpFetcher;
     }
@@ -70,11 +75,9 @@ public class ResourceController {
         if (StringUtil.isEmpty(ip) || port == null || port <= 0 || port > MAX_PORT) {
             return Result.ofFail(Result.CODE_ERROR, "invalid param, give ip, port");
         }
-        if (StringUtil.isEmpty(type)) {
-            type = NODE_TYPE_ROOT;
-        }
-        if (NODE_TYPE_ROOT.equalsIgnoreCase(type) || NODE_TYPE_DEFAULT.equalsIgnoreCase(type)) {
-            List<NodeVo> nodeVos = httpFetcher.fetchResourceOfMachine(ip, port, type);
+        String effectiveType = StringUtil.isEmpty(type) ? NODE_TYPE_ROOT : type;
+        if (NODE_TYPE_ROOT.equalsIgnoreCase(effectiveType) || NODE_TYPE_DEFAULT.equalsIgnoreCase(effectiveType)) {
+            List<NodeVo> nodeVos = httpFetcher.fetchResourceOfMachine(ip, port, effectiveType);
             ResourceTreeNode treeNode = ResourceTreeNode.fromNodeVoList(nodeVos);
             if (treeNode == null) {
                 return Result.ofSuccess(null);
@@ -85,12 +88,12 @@ public class ResourceController {
         // 其余类型按集群节点处理
         List<NodeVo> nodeVos = httpFetcher.fetchClusterNodeOfMachine(ip, port, true);
         if (StringUtil.isNotEmpty(searchKey)) {
-            String lowerSearchKey = searchKey.toLowerCase();
+            String lowerSearchKey = searchKey.toLowerCase(Locale.ROOT);
             nodeVos = nodeVos.stream()
                     // 客户端上报的资源名可能为空，缓存后判空再匹配，避免 NPE 与重复调用 getter
                     .filter(node -> {
                         String resource = node.getResource();
-                        return resource != null && resource.toLowerCase().contains(lowerSearchKey);
+                        return resource != null && resource.toLowerCase(Locale.ROOT).contains(lowerSearchKey);
                     })
                     .collect(Collectors.toList());
         }

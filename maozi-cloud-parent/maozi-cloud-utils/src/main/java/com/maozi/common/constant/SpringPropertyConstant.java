@@ -12,16 +12,19 @@ package com.maozi.common.constant;
  */
 public final class SpringPropertyConstant {
 
-    /** 私有构造器，防止常量类被实例化 */
-    private SpringPropertyConstant() {}
-
     /** Spring 配置文件导入属性键（多个导入项以逗号分隔，越靠后优先级越高） */
     public static final String SPRING_CONFIG_IMPORT = "spring.config.import";
 
     /** Spring 应用名称属性键 */
     public static final String SPRING_APPLICATION_NAME = "spring.application.name";
 
+    /** 应用运行环境属性键 */
+    public static final String APPLICATION_ENVIRONMENT = "application.environment";
+
     /** Spring Bean 定义覆盖开关属性键 */
     public static final String ALLOW_BEAN_DEFINITION_OVERRIDING = "spring.main.allow-bean-definition-overriding";
+
+    /** 私有构造器，防止常量类被实例化 */
+    private SpringPropertyConstant() {}
 
 }

@@ -44,9 +44,10 @@ public abstract class AbstractRuleEntity<T extends AbstractRule> extends BaseRul
     /** 构造包装指定规则并携带 app、ip、port 的实体。 */
     protected AbstractRuleEntity(String app, String ip, Integer port, T rule) {
         this(rule);
-        setApp(app);
-        setIp(ip);
-        setPort(port);
+        // 构造方法中直接赋值，避免调用可被子类重写的 setter
+        this.app = app;
+        this.ip = ip;
+        this.port = port;
     }
 
     /** 设置应用名并返回当前对象。 */
@@ -81,18 +82,18 @@ public abstract class AbstractRuleEntity<T extends AbstractRule> extends BaseRul
         return this;
     }
 
-    /** 获取被包装规则的资源名（不参与 JSON 序列化）。 */
+    /** 获取被包装规则的资源名（不参与 JSON 序列化），规则为空时返回 null。 */
     @JsonIgnore
     @JSONField(serialize = false)
     public String getResource() {
-        return rule.getResource();
+        return rule != null ? rule.getResource() : null;
     }
 
-    /** 获取被包装规则的 limitApp（不参与 JSON 序列化）。 */
+    /** 获取被包装规则的 limitApp（不参与 JSON 序列化），规则为空时返回 null。 */
     @JsonIgnore
     @JSONField(serialize = false)
     public String getLimitApp() {
-        return rule.getLimitApp();
+        return rule != null ? rule.getLimitApp() : null;
     }
 
     /** 直接返回被包装的规则对象。 */

@@ -46,7 +46,13 @@ public abstract class AbstractFlowRuleController {
     /** 向指定应用推送流控规则的发布者。 */
     protected final DynamicRulePublisher<List<FlowRuleEntity>> rulePublisher;
 
-    /** 注入流控规则仓储、规则提供者与规则发布者。 */
+    /**
+     * 注入流控规则仓储、规则提供者与规则发布者。
+     *
+     * @param repository    流控规则内存仓储
+     * @param ruleProvider  动态流控规则提供者
+     * @param rulePublisher 动态流控规则发布者
+     */
     protected AbstractFlowRuleController(AbstractInMemoryRuleRepository<FlowRuleEntity> repository,
             DynamicRuleProvider<List<FlowRuleEntity>> ruleProvider,
             DynamicRulePublisher<List<FlowRuleEntity>> rulePublisher) {

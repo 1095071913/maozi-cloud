@@ -13,6 +13,7 @@ import com.maozi.system.permission.result.PermissionInfoResult;
 import com.maozi.system.permission.result.PermissionListResult;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * 权限REST服务实现类
@@ -56,10 +57,11 @@ public class RestPermissionServiceImpl extends BaseDbServiceResultImpl<Permissio
      */
     @Override
     public AbstractBaseResult<List<DropDownResult>> dropDownListResult() {
-        // 返回类型为基类下拉结果，富字段由运行时的 PermissionDropDownResult 实例携带
+        // 返回类型为基类下拉结果，富字段由运行时的 PermissionDropDownResult 实例携带；
+        // 返回标准 ArrayList 以兼容 Dubbo Hessian2 序列化
         return ResultUtil.success(service.list(PermissionDropDownResult.class).stream()
                 .map(DropDownResult.class::cast)
-                .toList());
+                .collect(Collectors.toList()));
     }
 
     /**

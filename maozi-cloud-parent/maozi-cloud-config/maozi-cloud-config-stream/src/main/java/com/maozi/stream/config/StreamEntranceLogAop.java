@@ -25,6 +25,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Consumer;
 
 /**
@@ -42,8 +43,11 @@ import java.util.function.Consumer;
 @Slf4j
 @Aspect
 @Component
-@Order(value = Ordered.HIGHEST_PRECEDENCE + 1)
+@Order(StreamEntranceLogAop.ASPECT_ORDER)
 public class StreamEntranceLogAop {
+
+    /** 切面执行顺序：排在最高优先级之后第 1 位，与其余入口日志切面保持一致 */
+    static final int ASPECT_ORDER = Ordered.HIGHEST_PRECEDENCE + 1;
 
     /** 入口日志 Map 的初始容量 */
     private static final int LOG_MAP_INITIAL_CAPACITY = 16;
@@ -70,13 +74,19 @@ public class StreamEntranceLogAop {
      * @return 包装后的消息消费者
      * @throws Throwable 切面或业务异常
      */
+    @SuppressWarnings("unchecked")
     @Around(POINT)
     public Consumer<Message<Object>> doAround(ProceedingJoinPoint proceedingJoinPoint) throws Throwable {
 
-        // 执行目标方法取得原始消费者，随后返回包装了日志逻辑的新消费者
-        Consumer<Object> resultData = (Consumer<Object>) proceedingJoinPoint.proceed();
+        // 执行目标方法取得原始消费者，校验类型后返回包装了日志逻辑的新消费者
+        Object proceeded = proceedingJoinPoint.proceed();
+        if (!(proceeded instanceof Consumer<?> consumer)) {
+            throw new IllegalStateException("Stream 消费者切面期望返回 Consumer 类型，实际为: "
+                    + (proceeded == null ? "null" : proceeded.getClass().getName()));
+        }
+        Consumer<Object> resultData = (Consumer<Object>) consumer;
 
-        return (message) -> consumeWithLog(message, resultData, proceedingJoinPoint);
+        return message -> consumeWithLog(message, resultData, proceedingJoinPoint);
 
     }
 
@@ -115,7 +125,7 @@ public class StreamEntranceLogAop {
 
             // 非生产环境直接记录消息参数；生产环境为避免参数外泄，仅在异常时补充记录
             if (EnvironmentUtil.notEnvironment(EnvironmentTypeEnum.PROD)) {
-                logs.put(LogTag.PARAM, message.getPayload().toString());
+                logs.put(LogTag.PARAM, Objects.toString(message.getPayload(), null));
             }
 
         } catch (Throwable e) {
@@ -123,7 +133,7 @@ public class StreamEntranceLogAop {
             ex = e;
 
             // 生产环境异常时补充记录消息参数
-            logs.put(LogTag.PARAM, message.getPayload().toString());
+            logs.put(LogTag.PARAM, Objects.toString(message.getPayload(), null));
 
             // 异常原样上抛，交由消息容器按消费失败处理（含 Error，避免被误记为消费成功）
             throw e;
@@ -141,6 +151,9 @@ public class StreamEntranceLogAop {
                 // 按处理结果以 info/error 级别输出日志
                 LogUtil.log(log, ObjectUtil.isNotNull(ex), logs, ex);
 
+            } catch (Exception logEx) {
+                // 日志输出异常不得覆盖原始消费异常，仅降级记录
+                log.warn("Output stream entrance log failed", logEx);
             } finally {
                 // 无论日志输出是否异常都清理线程上下文，防止线程池复用导致数据泄漏
                 AbstractRequestContextHolder.clearContext();

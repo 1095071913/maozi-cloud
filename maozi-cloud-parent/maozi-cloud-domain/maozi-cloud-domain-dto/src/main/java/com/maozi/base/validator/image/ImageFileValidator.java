@@ -6,6 +6,7 @@ import jakarta.validation.ConstraintValidatorContext;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 
@@ -29,14 +30,6 @@ public class ImageFileValidator implements ConstraintValidator<ImageFile, Multip
     private static final String IMAGE_CONTENT_TYPE_PREFIX = "image";
 
     /**
-     * 初始化校验器
-     *
-     * @param constraintAnnotation 注解实例
-     */
-    @Override
-    public void initialize(ImageFile constraintAnnotation) {}
-
-    /**
      * 校验上传文件是否为图片格式
      *
      * @param file 上传的文件
@@ -53,8 +46,8 @@ public class ImageFileValidator implements ConstraintValidator<ImageFile, Multip
 
         // getOriginalFilename 可能为 null，取出的小写扩展名可能为空，此时直接不通过
         String contentType = file.getContentType();
-        String extension = StringUtils.lowerCase(StringUtils
-                .substringAfterLast(file.getOriginalFilename(), SymbolConstant.DOT));
+        String extension = StringUtils.lowerCase(
+                StringUtils.substringAfterLast(file.getOriginalFilename(), SymbolConstant.DOT), Locale.ROOT);
         if (StringUtils.isEmpty(extension)) {
             return false;
         }

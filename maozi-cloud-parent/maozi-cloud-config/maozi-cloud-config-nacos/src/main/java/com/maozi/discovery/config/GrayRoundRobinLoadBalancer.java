@@ -39,11 +39,11 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 public class GrayRoundRobinLoadBalancer implements ReactorServiceInstanceLoadBalancer {
 
-    /** 服务实例列表提供者 */
-    private final ObjectProvider<ServiceInstanceListSupplier> serviceInstanceListSupplierProvider;
-
     /** 初始轮询位置随机上界 */
     private static final int INITIAL_POSITION_BOUND = 1000;
+
+    /** 服务实例列表提供者 */
+    private final ObjectProvider<ServiceInstanceListSupplier> serviceInstanceListSupplierProvider;
 
     /** 轮询位置计数器（初始位置随机打散，多实例错峰） */
     private final AtomicInteger position =

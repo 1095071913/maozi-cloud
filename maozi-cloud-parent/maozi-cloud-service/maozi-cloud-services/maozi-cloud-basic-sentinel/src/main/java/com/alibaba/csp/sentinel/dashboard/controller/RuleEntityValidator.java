@@ -31,12 +31,19 @@ import com.alibaba.csp.sentinel.util.StringUtil;
  */
 public final class RuleEntityValidator {
 
+    /** 合法 TCP/UDP 端口的最大值。 */
+    private static final int MAX_PORT = 65535;
+
     /** 工具类禁止实例化。 */
     private RuleEntityValidator() {}
 
     /**
      * 校验全部规则实体共有的基础机器字段（app、ip、port）；
      * 返回首个错误结果（实体为空时同样返回错误结果），校验通过返回 null。
+     *
+     * @param entity 待校验的规则实体
+     * @param <R>    结果数据类型
+     * @return 错误结果，校验通过返回 null
      */
     public static <R> Result<R> checkBaseFields(RuleEntity entity) {
         // 请求体为空（反序列化得到 null）时直接返回错误结果，避免后续取值抛 NPE
@@ -50,8 +57,11 @@ public final class RuleEntityValidator {
             return Result.ofFail(Result.CODE_ERROR, "ip can't be null or empty");
         }
         Integer port = entity.getPort();
-        if (port == null || port <= 0) {
+        if (port == null) {
             return Result.ofFail(Result.CODE_ERROR, "port can't be null");
+        }
+        if (port <= 0 || port > MAX_PORT) {
+            return Result.ofFail(Result.CODE_ERROR, "port should be in (0, 65535]");
         }
         return null;
     }
@@ -59,6 +69,11 @@ public final class RuleEntityValidator {
     /**
      * 在 {@link #checkBaseFields(RuleEntity)} 基础上追加校验 ip 是否属于指定应用；
      * 返回首个错误结果，校验通过返回 null。
+     *
+     * @param entity        待校验的规则实体
+     * @param appManagement 应用与机器管理服务
+     * @param <R>           结果数据类型
+     * @return 错误结果，校验通过返回 null
      */
     public static <R> Result<R> checkBaseFields(RuleEntity entity, AppManagement appManagement) {
         Result<R> result = checkBaseFields(entity);
@@ -75,12 +90,31 @@ public final class RuleEntityValidator {
      * 校验 v1 与 v2 流控控制器共有的流控规则特有字段（limitApp、resource、grade、
      * count、strategy/refResource、controlBehavior 及集群配置）；
      * 返回首个错误结果，校验通过返回 null。
+     *
+     * @param entity 待校验的流控规则实体
+     * @param <R>    结果数据类型
+     * @return 错误结果，校验通过返回 null
      */
     public static <R> Result<R> checkFlowRuleFields(FlowRuleEntity entity) {
         // 请求体为空（反序列化得到 null）时直接返回错误结果，避免后续取值抛 NPE
         if (entity == null) {
             return Result.ofFail(Result.CODE_ERROR, "invalid rule body");
         }
+        Result<R> basicResult = checkFlowBasicFields(entity);
+        if (basicResult != null) {
+            return basicResult;
+        }
+        return checkFlowStrategyAndCluster(entity);
+    }
+
+    /**
+     * 校验流控规则的基础业务字段（limitApp、resource、grade、count）。
+     *
+     * @param entity 待校验的流控规则实体
+     * @param <R>    结果数据类型
+     * @return 错误结果，校验通过返回 null
+     */
+    private static <R> Result<R> checkFlowBasicFields(FlowRuleEntity entity) {
         if (StringUtil.isBlank(entity.getLimitApp())) {
             return Result.ofFail(Result.CODE_ERROR, "limitApp can't be null or empty");
         }
@@ -96,8 +130,19 @@ public final class RuleEntityValidator {
         }
         Double count = entity.getCount();
         if (count == null || count < 0) {
-            return Result.ofFail(Result.CODE_ERROR, "count should be at lease zero");
+            return Result.ofFail(Result.CODE_ERROR, "count should be at least zero");
         }
+        return null;
+    }
+
+    /**
+     * 校验流控策略、流控效果及集群流控相关配置。
+     *
+     * @param entity 待校验的流控规则实体
+     * @param <R>    结果数据类型
+     * @return 错误结果，校验通过返回 null
+     */
+    private static <R> Result<R> checkFlowStrategyAndCluster(FlowRuleEntity entity) {
         Integer strategy = entity.getStrategy();
         if (strategy == null) {
             return Result.ofFail(Result.CODE_ERROR, "strategy can't be null");
@@ -116,7 +161,7 @@ public final class RuleEntityValidator {
         if (controlBehavior == RuleConstant.CONTROL_BEHAVIOR_RATE_LIMITER && entity.getMaxQueueingTimeMs() == null) {
             return Result.ofFail(Result.CODE_ERROR, "maxQueueingTimeMs can't be null when controlBehavior==2");
         }
-        if (entity.isClusterMode() && entity.getClusterConfig() == null) {
+        if (Boolean.TRUE.equals(entity.isClusterMode()) && entity.getClusterConfig() == null) {
             return Result.ofFail(Result.CODE_ERROR, "cluster config should be valid");
         }
         return null;

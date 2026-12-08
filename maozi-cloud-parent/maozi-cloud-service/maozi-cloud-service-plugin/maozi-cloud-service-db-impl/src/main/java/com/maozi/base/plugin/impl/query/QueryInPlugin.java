@@ -37,7 +37,15 @@ public class QueryInPlugin extends BaseQueryPlugin {
             return;
         }
 
-        // 非集合（数组或单值）按可变参数传递，逐元素绑定；null 不拼接条件
+        // 对象数组必须显式转给数组参数，避免因形参静态类型为 Object 被整体打包为单元素二维数组；空数组不拼接 IN 条件
+        if (data instanceof Object[] array) {
+            if (array.length > 0) {
+                wrapper.in(field, array);
+            }
+            return;
+        }
+
+        // 单值按可变参数传递；null 不拼接条件
         if (ObjectUtil.isNotNull(data)) {
             wrapper.in(field, data);
         }

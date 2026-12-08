@@ -114,7 +114,8 @@ public class AppClusterServerStateWrapVO {
         return "AppClusterServerStateWrapVO{"
                 + "id='" + id + '\''
                 + ", ip='" + ip + '\''
-                + ", port='" + port + '\''
+                + ", port=" + port
+                + ", connectedCount=" + connectedCount
                 + ", belongToApp=" + belongToApp
                 + ", state=" + state
                 + '}';

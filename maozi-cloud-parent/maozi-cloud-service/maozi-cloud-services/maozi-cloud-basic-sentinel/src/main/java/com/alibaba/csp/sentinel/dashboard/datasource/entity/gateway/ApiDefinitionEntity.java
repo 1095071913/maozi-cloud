@@ -51,14 +51,20 @@ public class ApiDefinitionEntity extends BaseRuleEntity {
         entity.setPort(port);
         entity.setApiName(apiDefinition.getApiName());
 
-        Set<ApiPredicateItemEntity> predicateItems = new LinkedHashSet<>();
+        Set<ApiPredicateItem> apiPredicateItems = apiDefinition.getPredicateItems();
+        int initialCapacity = apiPredicateItems == null || apiPredicateItems.isEmpty()
+                ? 0 : (int) (apiPredicateItems.size() / 0.75F + 1.0F);
+        Set<ApiPredicateItemEntity> predicateItems = new LinkedHashSet<>(initialCapacity);
         entity.setPredicateItems(predicateItems);
 
-        Set<ApiPredicateItem> apiPredicateItems = apiDefinition.getPredicateItems();
         if (apiPredicateItems != null) {
             for (ApiPredicateItem apiPredicateItem : apiPredicateItems) {
-                ApiPredicateItemEntity itemEntity = new ApiPredicateItemEntity();
+                // 仅转换路径断言实现，避免非预期实现类或 null 元素触发 ClassCastException/NPE
+                if (!(apiPredicateItem instanceof ApiPathPredicateItem)) {
+                    continue;
+                }
                 ApiPathPredicateItem pathPredicateItem = (ApiPathPredicateItem) apiPredicateItem;
+                ApiPredicateItemEntity itemEntity = new ApiPredicateItemEntity();
                 itemEntity.setPattern(pathPredicateItem.getPattern());
                 itemEntity.setMatchStrategy(pathPredicateItem.getMatchStrategy());
                 // equals/hashCode 依赖 pattern 与 matchStrategy，必须在字段赋值完成后再加入 Set，
@@ -78,13 +84,22 @@ public class ApiDefinitionEntity extends BaseRuleEntity {
         ApiDefinition apiDefinition = new ApiDefinition();
         apiDefinition.setApiName(apiName);
 
-        Set<ApiPredicateItem> apiPredicateItems = new LinkedHashSet<>();
+        int initialCapacity = predicateItems == null || predicateItems.isEmpty()
+                ? 0 : (int) (predicateItems.size() / 0.75F + 1.0F);
+        Set<ApiPredicateItem> apiPredicateItems = new LinkedHashSet<>(initialCapacity);
         apiDefinition.setPredicateItems(apiPredicateItems);
 
         if (predicateItems != null) {
             for (ApiPredicateItemEntity predicateItem : predicateItems) {
+                if (predicateItem == null) {
+                    continue;
+                }
                 ApiPathPredicateItem apiPredicateItem = new ApiPathPredicateItem();
-                apiPredicateItem.setMatchStrategy(predicateItem.getMatchStrategy());
+                // 缓存匹配策略并判空，避免重复调用 getter 与自动拆箱 NPE
+                Integer matchStrategy = predicateItem.getMatchStrategy();
+                if (matchStrategy != null) {
+                    apiPredicateItem.setMatchStrategy(matchStrategy);
+                }
                 apiPredicateItem.setPattern(predicateItem.getPattern());
                 // 同上，字段赋值完成后再加入 Set
                 apiPredicateItems.add(apiPredicateItem);

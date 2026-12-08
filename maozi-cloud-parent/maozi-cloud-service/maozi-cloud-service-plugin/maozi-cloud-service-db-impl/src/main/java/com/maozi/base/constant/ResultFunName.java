@@ -12,9 +12,6 @@ package com.maozi.base.constant;
  */
 public final class ResultFunName {
 
-    /** 常量类私有构造，禁止实例化 */
-    private ResultFunName() {}
-
     /** getByIdResult 方法名 */
     public static final String GET_BY_ID_RESULT = "getByIdResult";
 
@@ -32,5 +29,8 @@ public final class ResultFunName {
 
     /** listByRelationIdsResult 方法名 */
     public static final String LIST_BY_RELATION_IDS_RESULT = "listByRelationIdsResult";
+
+    /** 常量类私有构造，禁止实例化 */
+    private ResultFunName() {}
 
 }

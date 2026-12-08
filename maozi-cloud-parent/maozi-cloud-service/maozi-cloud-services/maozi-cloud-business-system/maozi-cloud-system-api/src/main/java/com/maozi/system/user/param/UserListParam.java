@@ -9,8 +9,11 @@ import lombok.Data;
 
 import java.io.Serial;
 import java.io.Serializable;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * 用户列表查询参数
@@ -49,14 +52,19 @@ public class UserListParam implements OrderParam, Serializable {
 
     /**
      * 获取主排序字段映射，未设置时按默认规则兜底（默认表别名 + 创建时间倒序）
+     * <p>
+     * 表别名经非空兜底，避免配置未注入时 Map.of 拒绝 null 键抛出空指针。
+     * </p>
      *
      * @return 主排序字段映射
      */
     @Override
     public Map<String, Map<String, Boolean>> getOrderMainFieldsMap() {
         if (orderMainFieldsMap == null) {
-            orderMainFieldsMap = Map.of(QueryEnvironmentContext.defaultOrderKey,
-                    Map.of(CREATE_TIME_KEY, Boolean.TRUE));
+            orderMainFieldsMap = new LinkedHashMap<>(1);
+            orderMainFieldsMap.put(
+                    Objects.requireNonNullElse(QueryEnvironmentContext.defaultOrderKey, ""),
+                    Collections.singletonMap(CREATE_TIME_KEY, Boolean.TRUE));
         }
         return orderMainFieldsMap;
     }

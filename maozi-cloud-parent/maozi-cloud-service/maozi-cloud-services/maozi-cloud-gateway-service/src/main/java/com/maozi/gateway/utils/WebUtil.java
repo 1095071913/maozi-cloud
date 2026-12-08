@@ -27,9 +27,6 @@ import java.util.regex.Pattern;
  */
 public final class WebUtil {
 
-    /** 私有构造器，防止工具类被实例化 */
-    private WebUtil() {}
-
     /** 获取客户端真实 IP 的代理请求头，按优先级从高到低排列 */
     private static final List<String> CLIENT_IP_HEADERS = List.of(
             "x-forwarded-for", "Proxy-Client-IP", "WL-Proxy-Client-IP",
@@ -43,6 +40,9 @@ public final class WebUtil {
 
     /** 合法链路追踪 ID 的格式：8~64 位字母、数字与连字符（UUID 为 36 位，OpenTelemetry 为 32 位十六进制），预编译 */
     private static final Pattern TRACE_ID_PATTERN = Pattern.compile("^[0-9a-zA-Z-]{8,64}$");
+
+    /** 私有构造器，防止工具类被实例化 */
+    private WebUtil() {}
 
     /**
      * 获取客户端真实 IP 地址

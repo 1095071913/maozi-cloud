@@ -43,10 +43,21 @@ public enum LockTypeEnum implements BaseEnum {
     ;
 
     /** 编程式加锁默认等待与持有时间（秒） */
-    public static final Long DEFAULT_LOCK_TIME = 60L;
+    public static final long DEFAULT_LOCK_TIME = 60L;
 
     /** 锁键名段标识（拼于 Redis 键前缀之后） */
     public static final String LOCK_PREFIX = "lock:";
+
+    /** 枚举值 */
+    @Getter
+    private final Integer value;
+
+    /** 枚举描述 */
+    @Getter
+    private final String desc;
+
+    /** 锁实现类 */
+    private final Class<? extends Lock> lockClass;
 
     /**
      * 构造方法
@@ -65,14 +76,6 @@ public enum LockTypeEnum implements BaseEnum {
 
     }
 
-    /** 枚举值 */
-    @Getter
-    private final Integer value;
-
-    /** 枚举描述 */
-    @Getter
-    private final String desc;
-
     /**
      * 枚举的字符串表示，格式为 "值.描述"
      *
@@ -82,9 +85,6 @@ public enum LockTypeEnum implements BaseEnum {
     public String toString() {
         return value + SymbolConstant.DOT + desc;
     }
-
-    /** 锁实现类 */
-    private final Class<? extends Lock> lockClass;
 
     /**
      * 从 Spring 容器中获取锁实现类实例
@@ -232,11 +232,17 @@ public enum LockTypeEnum implements BaseEnum {
         Lock lock = getLock();
 
         // 在键名前添加服务名前缀，确保不同服务的锁不会冲突
-        key = RedisUtil.REDIS_KEY_PREFIX + LOCK_PREFIX + key;
+        String lockKey = RedisUtil.REDIS_KEY_PREFIX + LOCK_PREFIX + key;
+
+        // 空值兜底为默认锁时长与默认超时策略，避免自动拆箱或解引用抛 NPE
+        long effectiveWaitTime = waitTime == null ? DEFAULT_LOCK_TIME : waitTime;
+        long effectiveLeaseTime = leaseTime == null ? DEFAULT_LOCK_TIME : leaseTime;
+        LockTimeoutStrategyEnum effectiveStrategy =
+                strategy == null ? LockTimeoutStrategyEnum.KEEP_ACQUIRE : strategy;
 
         // 尝试获取锁，如果获取失败则交由超时策略处理
-        if (!lock.lock(key, waitTime, leaseTime)) {
-            strategy.handle(key, waitTime, leaseTime, lock);
+        if (!lock.lock(lockKey, effectiveWaitTime, effectiveLeaseTime)) {
+            effectiveStrategy.handle(lockKey, effectiveWaitTime, effectiveLeaseTime, lock);
         }
 
     }
@@ -266,11 +272,15 @@ public enum LockTypeEnum implements BaseEnum {
         Lock lock = getLock();
 
         // 在键名前添加服务名前缀，与加锁时的键名保持一致
-        key = RedisUtil.REDIS_KEY_PREFIX + LOCK_PREFIX + key;
+        String lockKey = RedisUtil.REDIS_KEY_PREFIX + LOCK_PREFIX + key;
+
+        // 策略为空时兜底为无操作策略，避免空指针
+        UnLockTimeoutStrategyEnum effectiveStrategy =
+                strategy == null ? UnLockTimeoutStrategyEnum.NO_OPERATION : strategy;
 
         // 尝试释放锁，如果释放失败则交由解锁超时策略处理
-        if (!lock.unLock(key)) {
-            strategy.handle();
+        if (!lock.unLock(lockKey)) {
+            effectiveStrategy.handle();
         }
 
     }
@@ -286,9 +296,9 @@ public enum LockTypeEnum implements BaseEnum {
         Lock lock = getLock();
 
         // 在键名前添加服务名前缀，与加锁时的键名保持一致
-        key = RedisUtil.REDIS_KEY_PREFIX + LOCK_PREFIX + key;
+        String lockKey = RedisUtil.REDIS_KEY_PREFIX + LOCK_PREFIX + key;
 
-        return lock.isLocked(key);
+        return lock.isLocked(lockKey);
 
     }
 

@@ -27,16 +27,22 @@ public class Result<R> {
     /** 成功结果的默认消息。 */
     public static final String DEFAULT_SUCCESS_MSG = "success";
 
+    /** 结果码：成功。 */
+    public static final int CODE_SUCCESS = 0;
+
     /** 错误码：请求参数非法或执行出错。 */
     public static final int CODE_ERROR = -1;
 
     /** 错误码：操作失败，如删除、版本查询失败等。 */
     public static final int CODE_FAIL = 1;
 
+    /** 异常对象为空时的默认错误消息。 */
+    private static final String DEFAULT_ERROR_MSG = "unknown error";
+
     /** 操作是否成功。 */
-    private boolean success;
+    private Boolean success;
     /** 结果码。 */
-    private int code;
+    private Integer code;
     /** 结果消息。 */
     private String msg;
     /** 结果携带的数据。 */
@@ -46,6 +52,7 @@ public class Result<R> {
     public static <R> Result<R> ofSuccess(R data) {
         return new Result<R>()
                 .setSuccess(true)
+                .setCode(CODE_SUCCESS)
                 .setMsg(DEFAULT_SUCCESS_MSG)
                 .setData(data);
     }
@@ -54,6 +61,7 @@ public class Result<R> {
     public static <R> Result<R> ofSuccessMsg(String msg) {
         return new Result<R>()
                 .setSuccess(true)
+                .setCode(CODE_SUCCESS)
                 .setMsg(msg);
     }
 
@@ -66,18 +74,20 @@ public class Result<R> {
         return result;
     }
 
-    /** 创建消息由异常类名和异常信息组合而成的失败结果。 */
+    /** 创建消息由异常类名和异常信息组合而成的失败结果；异常为空时使用默认错误消息。 */
     public static <R> Result<R> ofThrowable(int code, Throwable throwable) {
         Result<R> result = new Result<>();
         result.setSuccess(false);
         result.setCode(code);
-        result.setMsg(throwable.getClass().getName() + ", " + throwable.getMessage());
+        result.setMsg(throwable == null
+                ? DEFAULT_ERROR_MSG
+                : throwable.getClass().getName() + ", " + throwable.getMessage());
         return result;
     }
 
-    /** 操作是否成功。 */
+    /** 操作是否成功，未设置时返回 false。 */
     public boolean isSuccess() {
-        return success;
+        return Boolean.TRUE.equals(success);
     }
 
     /** 设置操作是否成功并返回当前对象。 */
@@ -86,9 +96,9 @@ public class Result<R> {
         return this;
     }
 
-    /** 获取结果码。 */
+    /** 获取结果码，未设置时返回成功码 0。 */
     public int getCode() {
-        return code;
+        return code == null ? CODE_SUCCESS : code;
     }
 
     /** 设置结果码并返回当前对象。 */

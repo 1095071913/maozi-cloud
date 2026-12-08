@@ -21,6 +21,12 @@ import java.util.Objects;
 @Configuration
 public class JobConfig {
 
+    /** 执行器默认端口：0 表示由 XXL-Job 自动探测可用端口 */
+    private static final int AUTO_DETECT_PORT = 0;
+
+    /** 执行器默认日志保留天数：0 表示关闭定时日志清理 */
+    private static final int DISABLE_LOG_CLEANUP_DAYS = 0;
+
     /** XXL-Job 配置属性 */
     @Resource
     private JobProperties properties;
@@ -44,12 +50,11 @@ public class JobConfig {
         xxlJobSpringExecutor.setAdminAddresses(admin.getAddresses());
         xxlJobSpringExecutor.setAppname(executor.getAppName());
         xxlJobSpringExecutor.setIp(executor.getIp());
-        Integer port = executor.getPort();
-        xxlJobSpringExecutor.setPort(port == null ? 0 : port);
+        xxlJobSpringExecutor.setPort(Objects.requireNonNullElse(executor.getPort(), AUTO_DETECT_PORT));
         xxlJobSpringExecutor.setAccessToken(properties.getAccessToken());
         xxlJobSpringExecutor.setLogPath(executor.getLogPath());
-        Integer logRetentionDays = executor.getLogRetentionDays();
-        xxlJobSpringExecutor.setLogRetentionDays(logRetentionDays == null ? 0 : logRetentionDays);
+        xxlJobSpringExecutor.setLogRetentionDays(
+                Objects.requireNonNullElse(executor.getLogRetentionDays(), DISABLE_LOG_CLEANUP_DAYS));
         return xxlJobSpringExecutor;
     }
 

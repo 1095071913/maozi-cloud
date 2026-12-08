@@ -20,11 +20,13 @@ import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.reflect.MethodSignature;
 import org.springframework.aop.support.AopUtils;
+import org.springframework.core.annotation.AnnotationUtils;
 import org.springframework.stereotype.Component;
 
 import java.beans.Introspector;
 import java.lang.reflect.Method;
 import java.util.Objects;
+import java.util.concurrent.TimeUnit;
 
 /**
  * 自定义重试上报切面
@@ -53,15 +55,15 @@ public class RetryTaskReportAop {
     /** RetryTask 注解切点表达式 */
     private static final String POINT = "@annotation(com.maozi.snailjob.retry.annotation.RetryTask)";
 
-    /** 秒转毫秒换算因子 */
-    private static final long SECONDS_TO_MILLIS = 1000L;
+    /** 本地重试失败的不可变占位结果，避免重试流程中反复创建等价实例 */
+    private static final LocalRetryResult FAILURE = new LocalRetryResult(false, null);
 
     /**
      * 环绕通知，处理 {@code @RetryTask} 方法失败后的本地重试与远程上报
      *
      * @param proceedingJoinPoint AOP 连接点
      * @return 正常执行无需重试或重试流量直接放行时返回方法原结果，
-     * 本地重试成功时返回重试结果，其余情况返回 {@code null}
+     * 本地重试成功时返回重试结果，未抛异常且重试耗尽时返回最近一次结果（避免基本类型返回值拆箱 NPE）
      * @throws Throwable 方法执行异常在本地重试与上报处理后原样上抛
      */
     @Around(POINT)
@@ -70,17 +72,23 @@ public class RetryTaskReportAop {
         // 获取目标方法及其上的 @RetryTask 注解配置
         MethodSignature signature = (MethodSignature) proceedingJoinPoint.getSignature();
 
-        // 目标 Bean 为 JDK 动态代理时签名方法为接口方法，注解标注在实现类方法上；
-        // 换算到目标类的实际方法后再读取注解（目标对象为空时无法换算，直接使用签名方法）
+        // 目标 Bean 为 JDK 动态代理时签名方法为接口方法，注解可能标注在接口、父类或实现类上；
+        // 先换算到最具体方法，再通过 AnnotationUtils.findAnnotation 兼容继承与接口标注
         Method method = signature.getMethod();
         Object target = proceedingJoinPoint.getTarget();
         if (ObjectUtil.isNotNull(target)) {
             method = AopUtils.getMostSpecificMethod(method, target.getClass());
         }
-        RetryTask retryTask = method.getAnnotation(RetryTask.class);
+        RetryTask retryTask = AnnotationUtils.findAnnotation(method, RetryTask.class);
+        if (Objects.isNull(retryTask)) {
+            return proceedingJoinPoint.proceed();
+        }
 
-        // 方法执行异常（延迟到本地重试与上报处理后上抛）；
-        // 是否为重试执行器发起的重试流量
+        // 提前解析结果判断器 Bean，首次校验与本地重试循环共用，避免循环内重复调用 SpringUtil.getBean
+        RetryCondition retryCondition = resolveRetryCondition(retryTask);
+
+        // 记录最近一次正常返回值与执行异常；是否为重试执行器发起的重试流量
+        Object lastResult = null;
         Throwable ex = null;
         boolean retryTraffic = Boolean.TRUE.equals(RetryContextHolder.getRetry());
 
@@ -94,8 +102,10 @@ public class RetryTaskReportAop {
                 return result;
             }
 
+            lastResult = result;
+
             // 结果集校验无需重试时直接返回结果，仍需重试时落入下方重试与上报流程
-            if (retryCondition(retryTask, result)) {
+            if (isResultSatisfied(retryCondition, result)) {
                 return result;
             }
 
@@ -112,7 +122,7 @@ public class RetryTaskReportAop {
         // 若为非重试流量则执行本地重试与远程上报，本地重试成功时直接返回重试结果
         if (!retryTraffic) {
             LocalRetryResult retryOutcome =
-                    retryAndReport(proceedingJoinPoint, signature, method, retryTask);
+                    retryAndReport(proceedingJoinPoint, target, signature, method, retryTask, retryCondition);
             if (retryOutcome.success()) {
                 return retryOutcome.result();
             }
@@ -122,7 +132,7 @@ public class RetryTaskReportAop {
             throw ex;
         }
 
-        return null;
+        return lastResult;
 
     }
 
@@ -136,24 +146,26 @@ public class RetryTaskReportAop {
      * </p>
      *
      * @param proceedingJoinPoint AOP 连接点
+     * @param target 代理目标对象
      * @param signature 方法签名
      * @param method 目标方法
      * @param retryTask RetryTask 注解
+     * @param retryCondition 已解析的结果判断器（NoRetry 时为 null）
      * @return 本地重试结果（本地重试未启用或重试失败时为失败结果）
      */
-    private LocalRetryResult retryAndReport(ProceedingJoinPoint proceedingJoinPoint, MethodSignature signature,
-            Method method, RetryTask retryTask) {
+    private LocalRetryResult retryAndReport(ProceedingJoinPoint proceedingJoinPoint, Object target,
+            MethodSignature signature, Method method, RetryTask retryTask, RetryCondition retryCondition) {
 
         RetryType retryStrategy = retryTask.retryStrategy();
 
-        LocalRetryResult localRetryResult = new LocalRetryResult(false, null);
+        LocalRetryResult localRetryResult = FAILURE;
 
         // 本地重试
         if (retryStrategy == RetryType.ONLY_LOCAL
                 || retryStrategy == RetryType.LOCAL_REMOTE) {
 
             localRetryResult = localRetry(retryTask.localTimes(), retryTask.localInterval(),
-                    proceedingJoinPoint, retryTask);
+                    proceedingJoinPoint, retryCondition);
             if (localRetryResult.success()) {
                 return localRetryResult;
             }
@@ -164,7 +176,7 @@ public class RetryTaskReportAop {
         if (retryStrategy == RetryType.ONLY_REMOTE
                 || retryStrategy == RetryType.LOCAL_REMOTE) {
             reportRetryTask(retryTask.scene(),
-                    buildRetryTaskParam(proceedingJoinPoint, signature, method, retryTask));
+                    buildRetryTaskParam(proceedingJoinPoint, target, signature, method, retryTask));
         }
 
         return localRetryResult;
@@ -179,16 +191,17 @@ public class RetryTaskReportAop {
      * </p>
      *
      * @param proceedingJoinPoint AOP 连接点
+     * @param target 代理目标对象
      * @param signature 方法签名
      * @param method 目标方法
      * @param retryTask RetryTask 注解
      * @return 重试任务参数
      */
-    private RetryTaskParam buildRetryTaskParam(ProceedingJoinPoint proceedingJoinPoint, MethodSignature signature,
-            Method method, RetryTask retryTask) {
+    private RetryTaskParam buildRetryTaskParam(ProceedingJoinPoint proceedingJoinPoint, Object target,
+            MethodSignature signature, Method method, RetryTask retryTask) {
 
         RetryTaskParam retryTaskParam = new RetryTaskParam();
-        retryTaskParam.setBeanName(getBeanName(proceedingJoinPoint.getTarget()));
+        retryTaskParam.setBeanName(getBeanName(target, signature));
         retryTaskParam.setMethodName(method.getName());
         retryTaskParam.setParamTypes(signature.getParameterTypes());
         retryTaskParam.setData(proceedingJoinPoint.getArgs());
@@ -208,19 +221,28 @@ public class RetryTaskReportAop {
     }
 
     /**
-     * 通过重试结果判断器校验方法执行结果是否无需重试
-     * <p>
-     * 未配置结果判断器（NoRetry）时直接视为无需重试，不再调用判断器 Bean。
-     * </p>
+     * 解析注解配置的重试结果判断器 Bean
      *
      * @param retryTask RetryTask 注解
+     * @return 结果判断器 Bean；未配置（NoRetry）时返回 null
+     */
+    private RetryCondition resolveRetryCondition(RetryTask retryTask) {
+        Class<? extends RetryCondition> retryConditionClass = retryTask.retryIfResult();
+        if (RetryCondition.NoRetry.class.isAssignableFrom(retryConditionClass)) {
+            return null;
+        }
+        return SpringUtil.getBean(retryConditionClass);
+    }
+
+    /**
+     * 通过已解析的重试结果判断器校验方法执行结果是否无需重试
+     *
+     * @param retryCondition 结果判断器 Bean（为 null 表示未配置判断器）
      * @param result 方法执行结果集
      * @return true 表示无需重试，false 表示结果集仍需重试
      */
-    private boolean retryCondition(RetryTask retryTask, Object result) {
-        Class<? extends RetryCondition> retryCondition = retryTask.retryIfResult();
-        return RetryCondition.NoRetry.class.isAssignableFrom(retryCondition)
-                || !SpringUtil.getBean(retryCondition).shouldRetry(result);
+    private boolean isResultSatisfied(RetryCondition retryCondition, Object result) {
+        return Objects.isNull(retryCondition) || !retryCondition.shouldRetry(result);
     }
 
     /**
@@ -230,12 +252,14 @@ public class RetryTaskReportAop {
      * 供重试执行器按名称获取 Bean 动态调用。
      * </p>
      *
-     * @param bean 代理目标对象
+     * @param bean 代理目标对象，可能为 null
+     * @param signature 方法签名（目标对象为空时用于回退取声明类名）
      * @return Spring Bean 名称
      */
-    private String getBeanName(Object bean) {
+    private String getBeanName(Object bean, MethodSignature signature) {
+        Class<?> targetClass = Objects.nonNull(bean) ? bean.getClass() : signature.getDeclaringType();
         // 使用与 Spring 默认 Bean 命名一致的解首字母大写规则，避免前两位均为大写的类名被错误转小写
-        return Introspector.decapitalize(bean.getClass().getSimpleName());
+        return Introspector.decapitalize(targetClass.getSimpleName());
     }
 
     /**
@@ -259,8 +283,8 @@ public class RetryTaskReportAop {
 
         try {
             snailJobTemplate.executeRetry();
-        } catch (Throwable reportException) {
-            // 上报失败只记录日志：避免上报异常覆盖方法本身抛出的业务异常，由调用方按原始异常处理
+        } catch (Exception reportException) {
+            // 上报失败只记录日志：避免上报异常覆盖方法本身抛出的业务异常，由调用方按原始异常处理（不拦截 Error）
             log.error("Report retry task failed, scene={}", scene, reportException);
         }
 
@@ -277,11 +301,11 @@ public class RetryTaskReportAop {
      * @param localTimes 本地重试次数
      * @param localInterval 本地重试间隔时间（秒）
      * @param proceedingJoinPoint AOP 连接点
-     * @param retryTask RetryTask 注解
+     * @param retryCondition 已解析的结果判断器（NoRetry 时为 null）
      * @return 本地重试结果
      */
     private LocalRetryResult localRetry(int localTimes, int localInterval, ProceedingJoinPoint proceedingJoinPoint,
-            RetryTask retryTask) {
+            RetryCondition retryCondition) {
 
         // 缓存当前线程引用，避免在本地重试循环内重复调用 Thread.currentThread()
         Thread currentThread = Thread.currentThread();
@@ -295,14 +319,14 @@ public class RetryTaskReportAop {
             }
 
             // 执行单次重试，执行异常或结果校验不通过时继续下一轮
-            LocalRetryResult retryResult = doSingleRetry(localInterval, proceedingJoinPoint, retryTask);
+            LocalRetryResult retryResult = doSingleRetry(localInterval, proceedingJoinPoint, retryCondition);
             if (retryResult.success()) {
                 return retryResult;
             }
 
         }
 
-        return new LocalRetryResult(false, null);
+        return FAILURE;
 
     }
 
@@ -316,21 +340,21 @@ public class RetryTaskReportAop {
      *
      * @param localInterval 本地重试间隔时间（秒）
      * @param proceedingJoinPoint AOP 连接点
-     * @param retryTask RetryTask 注解
+     * @param retryCondition 已解析的结果判断器（NoRetry 时为 null）
      * @return 本次重试结果
      */
     private LocalRetryResult doSingleRetry(int localInterval, ProceedingJoinPoint proceedingJoinPoint,
-            RetryTask retryTask) {
+            RetryCondition retryCondition) {
 
         try {
 
             // 等待重试间隔，避免立即重试得到相同结果
             if (localInterval > 0) {
-                Thread.sleep(localInterval * SECONDS_TO_MILLIS);
+                TimeUnit.SECONDS.sleep(localInterval);
             }
 
             Object result = proceedingJoinPoint.proceed();
-            if (retryCondition(retryTask, result)) {
+            if (isResultSatisfied(retryCondition, result)) {
                 return new LocalRetryResult(true, result);
             }
 
@@ -349,7 +373,7 @@ public class RetryTaskReportAop {
             log.warn("local retry invoke error", e);
         }
 
-        return new LocalRetryResult(false, null);
+        return FAILURE;
 
     }
 

@@ -35,6 +35,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -69,11 +70,20 @@ public class ClusterAssignServiceImpl implements ClusterAssignService {
     /** 集群服务端传输配置使用的空闲时间（秒）。 */
     private static final int SERVER_IDLE_SECONDS = 600;
 
-    /** 集群服务端最大允许 QPS 的上限（不含）。 */
+    /** 集群服务端最大允许 QPS 的上限（含）。 */
     private static final double MAX_ALLOWED_QPS_LIMIT = 200_000D;
 
     /** 不属于本应用的 Token 服务端地址（ip:port）中 ip 与端口的分隔符。 */
     private static final String NOT_IN_APP_ADDRESS_SEPARATOR = ":";
+
+    /** 应用名为空白时的参数校验提示。 */
+    private static final String APP_BLANK_MSG = "app cannot be blank";
+
+    /** 解绑集群机器失败时的日志模板。 */
+    private static final String UNBIND_MACHINE_FAILED_LOG = "Failed to unbind machine <{}>";
+
+    /** 集群机器请求失败时的日志模板。 */
+    private static final String REQUEST_FAILED_LOG = "Request for <{}> failed";
 
     /** 向机器发送集群模式/配置修改请求的客户端。 */
     private final SentinelApiClient sentinelApiClient;
@@ -136,23 +146,24 @@ public class ClusterAssignServiceImpl implements ClusterAssignService {
             // 将所有关联的 Token 客户端重置为 NOT-STARTED 模式
             modifyToNonStarted(toModifySet, failedSet);
         } catch (InterruptedException ex) {
-            onInterrupted(machineId, "Failed to unbind machine <{}>", ex, failedSet);
+            onInterrupted(machineId, UNBIND_MACHINE_FAILED_LOG, ex, failedSet);
         } catch (Exception ex) {
             Throwable cause = ex instanceof ExecutionException ? ex.getCause() : ex;
-            LOGGER.error("Failed to unbind machine <{}>", machineId, cause);
+            LOGGER.error(UNBIND_MACHINE_FAILED_LOG, machineId, cause);
             failedSet.add(machineId);
         }
         return new ClusterAppAssignResultVO()
                 .setFailedClientSet(failedSet)
-                .setFailedServerSet(new HashSet<>());
+                .setFailedServerSet(new HashSet<>(0));
     }
 
     /**
      * 将 {@code toModifySet} 中的每台机器（ID 为 {@code ip@commandPort} 形式）
-     * 并行重置为 NOT-STARTED 集群模式，失败项记入 {@code failedSet}。
+     * 并发重置为 NOT-STARTED 集群模式，失败项记入 {@code failedSet}。
      */
     private void modifyToNonStarted(Set<String> toModifySet, Set<String> failedSet) {
-        toModifySet.parallelStream()
+        List<Tuple2<String, CompletableFuture<Void>>> futures = toModifySet.stream()
+                .filter(Objects::nonNull)
                 .map(MachineUtils::parseCommandIpAndPort)
                 .filter(Optional::isPresent)
                 .map(Optional::get)
@@ -161,7 +172,10 @@ public class ClusterAssignServiceImpl implements ClusterAssignService {
                             ClusterStateManager.CLUSTER_NOT_STARTED);
                     return Tuple2.of(ipPort.r1 + MachineUtils.MACHINE_ID_SEPARATOR + ipPort.r2, future);
                 })
-                .forEach(futureTuple -> handleFutureSync(futureTuple, failedSet));
+                .collect(Collectors.toList());
+        for (Tuple2<String, CompletableFuture<Void>> futureTuple : futures) {
+            handleFutureSync(futureTuple, failedSet);
+        }
     }
 
     /**
@@ -171,38 +185,36 @@ public class ClusterAssignServiceImpl implements ClusterAssignService {
      */
     @Override
     public ClusterAppAssignResultVO unbindClusterServer(String app, String machineId) {
-        AssertUtil.assertNotBlank(app, "app cannot be blank");
+        AssertUtil.assertNotBlank(app, APP_BLANK_MSG);
         AssertUtil.assertNotBlank(machineId, "machineId cannot be blank");
 
         if (isMachineNotInApp(machineId)) {
             return handleUnbindClusterServerNotInApp(app, machineId);
         }
-        // 失败集合会在并行流中被多个线程写入，必须使用线程安全集合
         Set<String> failedSet = ConcurrentHashMap.newKeySet();
         try {
             ClusterGroupEntity entity = clusterConfigService.getClusterUniversalStateForAppMachine(app, machineId)
                     .get(CLUSTER_OP_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-            Set<String> toModifySet = new HashSet<>();
+            // 提前读取客户端集合以精确估算初始容量，避免扩容
+            Set<String> clientSet = entity != null ? entity.getClientSet() : null;
+            int expectedSize = 1 + (clientSet == null ? 0 : clientSet.size());
+            Set<String> toModifySet = new HashSet<>((int) (expectedSize / 0.75F + 1.0F));
             toModifySet.add(machineId);
-            if (entity != null) {
-                // 缓存机器的 Token 客户端集合，避免同一方法内重复调用
-                Set<String> clientSet = entity.getClientSet();
-                if (clientSet != null) {
-                    toModifySet.addAll(clientSet);
-                }
+            if (clientSet != null) {
+                toModifySet.addAll(clientSet);
             }
             // 将选中的 Token 服务端及其关联的 Token 客户端重置为 NOT-STARTED 模式
             modifyToNonStarted(toModifySet, failedSet);
         } catch (InterruptedException ex) {
-            onInterrupted(machineId, "Failed to unbind machine <{}>", ex, failedSet);
+            onInterrupted(machineId, UNBIND_MACHINE_FAILED_LOG, ex, failedSet);
         } catch (Exception ex) {
             Throwable cause = ex instanceof ExecutionException ? ex.getCause() : ex;
-            LOGGER.error("Failed to unbind machine <{}>", machineId, cause);
+            LOGGER.error(UNBIND_MACHINE_FAILED_LOG, machineId, cause);
             failedSet.add(machineId);
         }
         return new ClusterAppAssignResultVO()
                 .setFailedClientSet(failedSet)
-                .setFailedServerSet(new HashSet<>());
+                .setFailedServerSet(new HashSet<>(0));
     }
 
     /**
@@ -210,11 +222,12 @@ public class ClusterAssignServiceImpl implements ClusterAssignService {
      */
     @Override
     public ClusterAppAssignResultVO unbindClusterServers(String app, Set<String> machineIdSet) {
-        AssertUtil.assertNotBlank(app, "app cannot be blank");
+        AssertUtil.assertNotBlank(app, APP_BLANK_MSG);
         AssertUtil.isTrue(machineIdSet != null && !machineIdSet.isEmpty(), "machineIdSet cannot be empty");
         // 提前持有失败集合引用，避免在循环内重复调用 result 的 getter
-        Set<String> failedClientSet = new HashSet<>();
-        Set<String> failedServerSet = new HashSet<>();
+        int initialCapacity = (int) (machineIdSet.size() / 0.75F + 1.0F);
+        Set<String> failedClientSet = new HashSet<>(initialCapacity);
+        Set<String> failedServerSet = new HashSet<>(initialCapacity);
         for (String machineId : machineIdSet) {
             ClusterAppAssignResultVO resultVO = unbindClusterServer(app, machineId);
             failedClientSet.addAll(resultVO.getFailedClientSet());
@@ -234,30 +247,39 @@ public class ClusterAssignServiceImpl implements ClusterAssignService {
     @Override
     public ClusterAppAssignResultVO applyAssignToApp(String app, List<ClusterAppAssignMap> clusterMap,
             Set<String> remainingSet) {
-        AssertUtil.assertNotBlank(app, "app cannot be blank");
+        AssertUtil.assertNotBlank(app, APP_BLANK_MSG);
         AssertUtil.notNull(clusterMap, "clusterMap cannot be null");
-        // 失败集合会在并行流中被多个线程写入，必须使用线程安全集合
         Set<String> failedServerSet = ConcurrentHashMap.newKeySet();
         Set<String> failedClientSet = ConcurrentHashMap.newKeySet();
 
-        // 分配服务端并下发配置
-        clusterMap.stream()
+        // 并发扇出服务端分配请求并统一等待结果
+        List<Tuple2<String, CompletableFuture<Void>>> serverFutures = clusterMap.stream()
                 .filter(Objects::nonNull)
                 // belongToApp 为 Boolean 包装类型，请求体缺省时为 null，需判空避免拆箱 NPE
                 .filter(assignMap -> Boolean.TRUE.equals(assignMap.getBelongToApp()))
                 .map(assignMap -> {
                     String ip = assignMap.getIp();
-                    int commandPort = parsePort(assignMap);
+                    String machineId = assignMap.getMachineId();
+                    int commandPort = parsePort(machineId);
                     CompletableFuture<Void> future = modifyMode(ip, commandPort, ClusterStateManager.CLUSTER_SERVER)
                             .thenCompose(v -> applyServerConfigChange(app, ip, commandPort, assignMap));
-                    return Tuple2.of(assignMap.getMachineId(), future);
+                    return Tuple2.of(machineId, future);
                 })
-                .forEach(futureTuple -> handleFutureSync(futureTuple, failedServerSet));
+                .collect(Collectors.toList());
+        for (Tuple2<String, CompletableFuture<Void>> futureTuple : serverFutures) {
+            handleFutureSync(futureTuple, failedServerSet);
+        }
 
-        // 分配各服务端的客户端并下发配置
-        clusterMap.parallelStream()
-                .filter(Objects::nonNull)
-                .forEach(assignMap -> applyAllClientConfigChange(app, assignMap, failedClientSet));
+        // 并发扇出各服务端的客户端配置请求并统一等待结果
+        List<Tuple2<String, CompletableFuture<Void>>> clientFutures = new ArrayList<>();
+        for (ClusterAppAssignMap assignMap : clusterMap) {
+            if (assignMap != null) {
+                collectClientConfigFutures(app, assignMap, clientFutures);
+            }
+        }
+        for (Tuple2<String, CompletableFuture<Void>> futureTuple : clientFutures) {
+            handleFutureSync(futureTuple, failedClientSet);
+        }
 
         // 解绑剩余（未分配的）机器
         applyAllRemainingMachineSet(remainingSet, failedClientSet);
@@ -268,34 +290,22 @@ public class ClusterAssignServiceImpl implements ClusterAssignService {
     }
 
     /**
-     * 将 {@code remainingSet} 中剩余（未分配的）机器并行重置为 NOT-STARTED 模式，
+     * 将 {@code remainingSet} 中剩余（未分配的）机器并发重置为 NOT-STARTED 模式，
      * 失败项记入 {@code failedSet}；集合为 null 或空时不做任何操作。
      */
     private void applyAllRemainingMachineSet(Set<String> remainingSet, Set<String> failedSet) {
         if (remainingSet == null || remainingSet.isEmpty()) {
             return;
         }
-        remainingSet.parallelStream()
-                .filter(Objects::nonNull)
-                .map(MachineUtils::parseCommandIpAndPort)
-                .filter(Optional::isPresent)
-                .map(Optional::get)
-                .map(ipPort -> {
-                    String ip = ipPort.r1;
-                    int commandPort = ipPort.r2;
-                    CompletableFuture<Void> future =
-                            modifyMode(ip, commandPort, ClusterStateManager.CLUSTER_NOT_STARTED);
-                    return Tuple2.of(ip + MachineUtils.MACHINE_ID_SEPARATOR + commandPort, future);
-                })
-                .forEach(futureTuple -> handleFutureSync(futureTuple, failedSet));
+        modifyToNonStarted(remainingSet, failedSet);
     }
 
     /**
      * 将分配映射客户端集合中的每台机器切换为 Token 客户端模式并指向
-     * 该映射的服务端（固定 20ms 请求超时），失败项记入 {@code failedSet}。
+     * 该映射的服务端（固定 20ms 请求超时），将异步任务收集到 {@code clientFutures} 中。
      */
-    private void applyAllClientConfigChange(String app, ClusterAppAssignMap assignMap,
-            Set<String> failedSet) {
+    private void collectClientConfigFutures(String app, ClusterAppAssignMap assignMap,
+            List<Tuple2<String, CompletableFuture<Void>>> clientFutures) {
         Set<String> clientSet = assignMap.getClientSet();
         if (clientSet == null || clientSet.isEmpty()) {
             return;
@@ -321,7 +331,7 @@ public class ClusterAssignServiceImpl implements ClusterAssignService {
                             ));
                     return Tuple2.of(ipPort.r1 + MachineUtils.MACHINE_ID_SEPARATOR + ipPort.r2, future);
                 })
-                .forEach(futureTuple -> handleFutureSync(futureTuple, failedSet));
+                .forEach(clientFutures::add);
     }
 
     /**
@@ -332,12 +342,12 @@ public class ClusterAssignServiceImpl implements ClusterAssignService {
         try {
             futureTuple.r2.get(CLUSTER_OP_TIMEOUT_SECONDS, TimeUnit.SECONDS);
         } catch (InterruptedException ex) {
-            onInterrupted(futureTuple.r1, "Request for <{}> failed", ex, failedSet);
+            onInterrupted(futureTuple.r1, REQUEST_FAILED_LOG, ex, failedSet);
         } catch (Exception ex) {
             if (ex instanceof ExecutionException) {
-                LOGGER.error("Request for <{}> failed", futureTuple.r1, ex.getCause());
+                LOGGER.error(REQUEST_FAILED_LOG, futureTuple.r1, ex.getCause());
             } else {
-                LOGGER.error("Request for <{}> failed", futureTuple.r1, ex);
+                LOGGER.error(REQUEST_FAILED_LOG, futureTuple.r1, ex);
             }
             failedSet.add(futureTuple.r1);
         }
@@ -399,11 +409,11 @@ public class ClusterAssignServiceImpl implements ClusterAssignService {
     }
 
     /**
-     * 从分配映射的机器 ID 解析命令端口，解析失败时
+     * 从机器 ID 解析命令端口，解析失败时
      * 回退为 {@link ServerTransportConfig#DEFAULT_PORT}。
      */
-    private int parsePort(ClusterAppAssignMap assignMap) {
-        return MachineUtils.parseCommandPort(assignMap.getMachineId())
+    private int parsePort(String machineId) {
+        return MachineUtils.parseCommandPort(machineId)
                 .orElse(ServerTransportConfig.DEFAULT_PORT);
     }
 }

@@ -1,7 +1,6 @@
 package com.maozi.service.api.impl.result;
 
 import com.maozi.service.api.impl.BaseServiceImpl;
-import com.maozi.service.api.rpc.BaseDbServiceResult;
 
 /**
  * 无 DTO 响应类型的业务结果封装基础实现
@@ -10,9 +9,10 @@ import com.maozi.service.api.rpc.BaseDbServiceResult;
  * 复用 {@link BaseDbDtoServiceResultImpl} 的全部通用能力。
  * </p>
  *
+ * @param <S> 关联的通用业务服务类型
  * @author pengjinlong
  * @date 2026/11/20 01:21
  */
 @SuppressWarnings("rawtypes")
 public class BaseDbServiceResultImpl<S extends BaseServiceImpl>
-        extends BaseDbDtoServiceResultImpl<S, Void> implements BaseDbServiceResult<Void> {}
+        extends BaseDbDtoServiceResultImpl<S, Void> {}

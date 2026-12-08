@@ -31,6 +31,9 @@ public class FilterSampler implements Sampler {
     /** 需要直接丢弃的 Span 名称列表（如 Nacos 心跳） */
     private static final List<String> EXCLUDED_TARGETS = List.of("NacosDiscoveryHeartBeatPublisher$$Lambda.run");
 
+    /** 缓存全部过滤器枚举项，避免热路径上重复调用 Enum.values() 克隆数组 */
+    private static final FilterTypeEnum[] FILTER_TYPES = FilterTypeEnum.values();
+
     /**
      * 返回采样器名称，与 SPI 提供者注册名一致
      *
@@ -75,7 +78,7 @@ public class FilterSampler implements Sampler {
 
             // 按 Span 属性逐类型过滤噪声请求
             if (!attributes.isEmpty()) {
-                for (FilterTypeEnum type : FilterTypeEnum.values()) {
+                for (FilterTypeEnum type : FILTER_TYPES) {
 
                     // 任一过滤器命中即丢弃该 Span
                     if (type.getHandle().filter(attributes)) {

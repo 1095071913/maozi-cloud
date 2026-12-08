@@ -2,13 +2,13 @@ package com.maozi.oauth.token.config.authorization.password;
 
 import com.maozi.oauth.token.config.authorization.base.BaseGrantAuthenticationConverter;
 import jakarta.servlet.http.HttpServletRequest;
-import lombok.EqualsAndHashCode;
-import lombok.Getter;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.endpoint.OAuth2ParameterNames;
 import org.springframework.util.MultiValueMap;
 import org.springframework.util.StringUtils;
+
+import java.util.List;
 
 /**
  * 密码模式认证转换器
@@ -20,8 +20,6 @@ import org.springframework.util.StringUtils;
  * @author maozi
  * @date 2026/11/08
  */
-@Getter
-@EqualsAndHashCode(callSuper = true)
 public class PasswordAuthenticationConverter extends BaseGrantAuthenticationConverter<PasswordAuthenticationToken> {
 
     /** 授权类型标识：密码模式 */
@@ -55,14 +53,17 @@ public class PasswordAuthenticationConverter extends BaseGrantAuthenticationConv
 
         MultiValueMap<String, String> parameters = getParameters(request);
 
-        String username = parameters.getFirst(OAuth2ParameterNames.USERNAME);
-        if (!StringUtils.hasText(username) || parameters.get(OAuth2ParameterNames.USERNAME).size() != 1) {
+        // 单次读取值列表完成非空与唯一性校验，避免重复查询同一键
+        List<String> usernameValues = parameters.get(OAuth2ParameterNames.USERNAME);
+        String username = usernameValues == null || usernameValues.isEmpty() ? null : usernameValues.get(0);
+        if (!StringUtils.hasText(username) || usernameValues.size() != 1) {
             throw new OAuth2AuthenticationException(
                     new OAuth2Error(ERROR_CODE_BAD_REQUEST, "账号不能为空", ACCESS_TOKEN_REQUEST_ERROR_URI));
         }
 
-        String password = parameters.getFirst(OAuth2ParameterNames.PASSWORD);
-        if (!StringUtils.hasText(password) || parameters.get(OAuth2ParameterNames.PASSWORD).size() != 1) {
+        List<String> passwordValues = parameters.get(OAuth2ParameterNames.PASSWORD);
+        String password = passwordValues == null || passwordValues.isEmpty() ? null : passwordValues.get(0);
+        if (!StringUtils.hasText(password) || passwordValues.size() != 1) {
             throw new OAuth2AuthenticationException(
                     new OAuth2Error(ERROR_CODE_BAD_REQUEST, "密码不能为空", ACCESS_TOKEN_REQUEST_ERROR_URI));
         }

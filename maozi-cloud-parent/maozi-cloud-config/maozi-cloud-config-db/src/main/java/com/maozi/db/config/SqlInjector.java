@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.injector.AbstractMethod;
 import com.baomidou.mybatisplus.core.injector.DefaultSqlInjector;
 import com.baomidou.mybatisplus.core.metadata.TableInfo;
 import com.baomidou.mybatisplus.extension.injector.methods.InsertBatchSomeColumn;
+import org.apache.ibatis.session.Configuration;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -35,7 +36,7 @@ public class SqlInjector extends DefaultSqlInjector {
      * @return 方法列表
      */
     @Override
-    public List<AbstractMethod> getMethodList(org.apache.ibatis.session.Configuration configuration,
+    public List<AbstractMethod> getMethodList(Configuration configuration,
             Class<?> mapperClass, TableInfo tableInfo) {
 
         // 获取 MyBatis-Plus 默认提供的所有方法（如 insert、selectById、updateById 等）

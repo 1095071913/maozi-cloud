@@ -1,7 +1,6 @@
 package com.maozi.common.result.error;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.maozi.common.CollectionUtil;
 import com.maozi.common.ObjectUtil;
 import com.maozi.common.WebUtil;
 import com.maozi.common.result.AbstractBaseResult;
@@ -16,7 +15,6 @@ import lombok.ToString;
 import org.apache.commons.lang3.StringUtils;
 
 import java.io.Serial;
-import java.io.Serializable;
 import java.util.Objects;
 
 /**
@@ -35,7 +33,7 @@ import java.util.Objects;
 @ToString(callSuper = true)
 @EqualsAndHashCode(callSuper = true)
 @Schema(description = "接口错误结果集")
-public class ErrorResult<D> extends AbstractBaseResult<D> implements Serializable {
+public class ErrorResult<D> extends AbstractBaseResult<D> {
 
     /** 序列化标识 */
     @Serial
@@ -150,8 +148,17 @@ public class ErrorResult<D> extends AbstractBaseResult<D> implements Serializabl
      * @return 包含时返回 true
      */
     @JsonIgnore
-    public Boolean isCode(Integer... codes) {
-        return CollectionUtil.newArrayList(codes).contains(code);
+    public boolean isCode(Integer... codes) {
+        if (Objects.isNull(codes)) {
+            return false;
+        }
+        // 直接遍历数组比对，避免每次调用构造临时 ArrayList
+        for (Integer targetCode : codes) {
+            if (Objects.equals(targetCode, code)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -160,7 +167,7 @@ public class ErrorResult<D> extends AbstractBaseResult<D> implements Serializabl
      * @return 系统错误返回 true
      */
     @JsonIgnore
-    public Boolean isSystemError() {
+    public boolean isSystemError() {
         return !isBusinessError();
     }
 
@@ -170,7 +177,7 @@ public class ErrorResult<D> extends AbstractBaseResult<D> implements Serializabl
      * @return 业务错误返回 true
      */
     @JsonIgnore
-    public Boolean isBusinessError() {
+    public boolean isBusinessError() {
         // 通过 null 安全的 getCode() 取值（未设置编码时兜底为业务默认错误码），
         // 避免自动拆箱 NPE；缓存取值结果，避免同一方法内重复调用
         Integer errorCodeValue = getCode();
@@ -187,7 +194,7 @@ public class ErrorResult<D> extends AbstractBaseResult<D> implements Serializabl
      * @return 权限不足或用户认证失败返回 true
      */
     @JsonIgnore
-    public Boolean isPermissionsError() {
+    public boolean isPermissionsError() {
         return Objects.equals(SystemErrorCode.PERMISSION_ERROR.getCode(), code)
                 || Objects.equals(SystemErrorCode.USER_AUTH_ERROR.getCode(), code);
     }

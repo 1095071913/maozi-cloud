@@ -63,10 +63,12 @@ public final class ClusterEntityUtils {
         }
         // 缓存列表容量，避免多处集合初始化重复调用 size()
         int listSize = list.size();
-        Map<String, AppClusterServerStateWrapVO> map = new HashMap<>(listSize);
-        Set<String> tokenServerSet = new HashSet<>(listSize);
-        // 首轮遍历顺带收集客户端状态，避免第二轮重复遍历并重复调用 state/stateInfo/mode getter
-        List<ClusterUniversalStateVO> clientStates = new ArrayList<>();
+        int initialCapacity = (int) (listSize / 0.75F + 1.0F);
+        Map<String, AppClusterServerStateWrapVO> map = new HashMap<>(initialCapacity);
+        Set<String> tokenServerSet = new HashSet<>(initialCapacity);
+        // 首轮遍历顺带收集客户端状态，避免第二轮重复遍历并重复调用
+        // state/stateInfo/mode getter
+        List<ClusterUniversalStateVO> clientStates = new ArrayList<>(listSize);
         // 处理属于本应用的 Token 服务端
         for (ClusterUniversalStatePairVO stateVO : list) {
             ClusterUniversalStateVO state = stateVO.getState();
@@ -147,7 +149,7 @@ public final class ClusterEntityUtils {
         if (list == null || list.isEmpty()) {
             return new ArrayList<>();
         }
-        Map<String, AppClusterClientStateWrapVO> map = new HashMap<>(list.size());
+        Map<String, AppClusterClientStateWrapVO> map = new HashMap<>((int) (list.size() / 0.75F + 1.0F));
         for (ClusterUniversalStatePairVO stateVO : list) {
             ClusterUniversalStateVO state = stateVO.getState();
             if (state == null) {
@@ -187,9 +189,11 @@ public final class ClusterEntityUtils {
         if (list == null || list.isEmpty()) {
             return new ArrayList<>();
         }
-        Map<String, ClusterGroupEntity> map = new HashMap<>(list.size());
-        // 首轮先处理服务端并暂存客户端绑定信息，避免二次遍历重复调用 state/stateInfo/mode/ip/commandPort
-        List<ClientBinding> pendingClients = new ArrayList<>();
+        int listSize = list.size();
+        Map<String, ClusterGroupEntity> map = new HashMap<>((int) (listSize / 0.75F + 1.0F));
+        // 首轮先处理服务端并暂存客户端绑定信息，避免二次遍历重复调用
+        // state/stateInfo/mode/ip/commandPort
+        List<ClientBinding> pendingClients = new ArrayList<>(listSize);
         for (ClusterUniversalStatePairVO stateVO : list) {
             ClusterUniversalStateVO state = stateVO.getState();
             if (state == null) {
@@ -241,7 +245,8 @@ public final class ClusterEntityUtils {
                 pendingClients.add(new ClientBinding(targetServer, targetPort, clientId));
             }
         }
-        // 待全部服务端分组建立完毕后再挂载客户端，确保本应用服务端优先保留带命令端口的 machineId
+        // 待全部服务端分组建立完毕后再挂载客户端，确保本应用服务端
+        // 优先保留带命令端口的 machineId
         for (ClientBinding pendingClient : pendingClients) {
             String targetServer = pendingClient.targetServer;
             Integer targetPort = pendingClient.targetPort;
@@ -266,7 +271,8 @@ public final class ClusterEntityUtils {
         }
         String[] segments = str.split(ADDRESS_SEPARATOR);
 
-        // 按 split 结果做索引访问前先校验长度：字符串仅由分隔符组成（如 ":"）时结果为空数组
+        // 按 split 结果做索引访问前先校验长度：字符串仅由分隔符组成（如 ":"）时
+        // 结果为空数组
         return segments.length > 0 ? segments[0] : IP_NOT_FOUND;
     }
 
@@ -274,7 +280,8 @@ public final class ClusterEntityUtils {
     private ClusterEntityUtils() {}
 
     /**
-     * 待挂载到 Token 服务端分组的客户端绑定信息（首轮遍历暂存，避免二次遍历重复取值）。
+     * 待挂载到 Token 服务端分组的客户端绑定信息（首轮遍历暂存，
+     * 避免二次遍历重复取值）。
      */
     private static final class ClientBinding {
         /** 目标服务端主机地址。 */

@@ -7,6 +7,7 @@ import com.maozi.oauth.token.constant.Oauth2TokenUserClaimConstants;
 import jakarta.annotation.Nonnull;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
@@ -17,6 +18,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * 应用用户上下文拦截器
@@ -30,6 +32,7 @@ import java.util.List;
  * @author maozi
  * @date 2026/11/08
  */
+@Slf4j
 @Component
 public class ApplicationUserContextFilter implements HandlerInterceptor {
 
@@ -52,16 +55,21 @@ public class ApplicationUserContextFilter implements HandlerInterceptor {
 
             Long userId = principal.getAttribute(Oauth2TokenUserClaimConstants.USER_ID);
 
-            // client_id 在令牌声明中以字符串形式存储，需转换为 Long
+            // client_id 在令牌声明中以字符串形式存储，需转换为 Long；非纯数字格式时记录告警并保持 null，避免 500
             Long clientId = null;
             String clientIdStr = principal.getAttribute(OAuth2TokenIntrospectionClaimNames.CLIENT_ID);
-            if (StringUtils.isNotEmpty(clientIdStr)) {
-                clientId = Long.parseLong(clientIdStr);
+            if (StringUtils.isNotBlank(clientIdStr)) {
+                try {
+                    clientId = Long.parseLong(clientIdStr.trim());
+                } catch (NumberFormatException e) {
+                    log.warn("Invalid numeric client_id claim: {}", clientIdStr, e);
+                }
             }
 
-            // 封装用户信息（含权限列表）存入线程上下文
+            // 封装用户信息（含权限列表）存入线程上下文，返回标准 ArrayList 兼容序列化传播
             List<String> authorities = authentication.getAuthorities().stream()
-                    .map(GrantedAuthority::getAuthority).toList();
+                    .map(GrantedAuthority::getAuthority)
+                    .collect(Collectors.toList());
             CurrentUserInfoDTO currentUserInfo =
                     new CurrentUserInfoDTO(userId, clientId, authentication.getName(), authorities);
             CurrentUserInfoContext.CONTEXT.set(currentUserInfo);

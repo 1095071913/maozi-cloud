@@ -21,7 +21,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
+import java.util.Objects;
 
 /**
  * 消息发送工具
@@ -74,26 +74,16 @@ public class MessageSendStream {
         // 基于原消息构建 MessageBuilder，用于追加消息头
         MessageBuilder<D> messageBuilder = MessageBuilder.fromMessage(message);
 
-        // 获取当前服务在注册中心的全部存活实例
-        List<ServiceInstance> instances = discoveryClient.getInstances(ApplicationEnvironmentContext.serviceName);
-
-        // 按实例元数据 version 分组（缺失时归入默认版本，避免 groupingBy 抛 NPE）
-        Map<String, List<ServiceInstance>> applicationClients = instances.stream()
-                .collect(Collectors.groupingBy(instance -> {
-                    String instanceVersion = instance.getMetadata().get(VersionContext.NACOS_VERSION_KEY);
-                    return instanceVersion != null ? instanceVersion : VersionContext.APPLICATION_DEFAULT_VERSION;
-                }));
-
         // 当前请求版本号，链路上下文未设置时取默认版本 main
         String version = VersionContext.CONTEXT.get();
 
         // 保留原始版本号（version 可能被下方灰度回退逻辑覆盖），供 X-Version 头透传
         String originalVersion = version;
 
-        // 当前为非默认版本且该版本已无存活实例时，灰度标识回退为默认版本，
-        // 保证消息仍可被消费
+        // 仅非默认版本时才查询注册中心判断该灰度版本是否存在存活实例；
+        // 无存活实例时灰度标识回退为默认版本，避免默认版本常态下的无效服务发现与全量分组开销
         if (!VersionContext.APPLICATION_DEFAULT_VERSION.equals(version)
-                && CollectionUtil.isEmpty(applicationClients.get(version))) {
+                && !hasAliveInstanceForVersion(version)) {
             version = VersionContext.APPLICATION_DEFAULT_VERSION;
         }
 
@@ -112,6 +102,28 @@ public class MessageSendStream {
 
         return stream.send(bindingName, messageBuilder.build());
 
+    }
+
+    /**
+     * 判断当前服务是否存在与指定灰度版本匹配的存活实例
+     *
+     * @param targetVersion 目标灰度版本号
+     * @return 存在匹配实例返回 true，否则返回 false
+     */
+    private boolean hasAliveInstanceForVersion(String targetVersion) {
+        if (StringUtils.isBlank(targetVersion)) {
+            return false;
+        }
+        List<ServiceInstance> instances = discoveryClient.getInstances(ApplicationEnvironmentContext.serviceName);
+        if (CollectionUtil.isEmpty(instances)) {
+            return false;
+        }
+        return instances.stream().anyMatch(instance -> {
+            Map<String, String> metadata = instance.getMetadata();
+            String instanceVersion = metadata != null ? metadata.get(VersionContext.NACOS_VERSION_KEY) : null;
+            return Objects.equals(targetVersion,
+                    instanceVersion != null ? instanceVersion : VersionContext.APPLICATION_DEFAULT_VERSION);
+        });
     }
 
     /**

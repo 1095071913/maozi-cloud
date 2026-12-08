@@ -4,10 +4,12 @@ import com.maozi.base.enums.StatusEnum;
 import com.maozi.base.param.PageParam;
 import com.maozi.base.param.RequestParam;
 import com.maozi.base.result.PageResult;
+import com.maozi.common.ObjectUtil;
 import com.maozi.common.ResultUtil;
 import com.maozi.common.context.CurrentUserInfoContext;
 import com.maozi.common.dto.CurrentUserInfoDTO;
 import com.maozi.common.result.AbstractBaseResult;
+import com.maozi.common.result.error.code.SystemErrorCode;
 import com.maozi.service.api.annotation.RestService;
 import com.maozi.service.api.impl.result.BaseDbServiceResultImpl;
 import com.maozi.system.user.api.impl.UserServiceImpl;
@@ -120,6 +122,8 @@ public class RestUserServiceImpl extends BaseDbServiceResultImpl<UserServiceImpl
     @Override
     public AbstractBaseResult<UserIndividualInfoResult> individualGetResult() {
         Long userId = CurrentUserInfoContext.CONTEXT.get(CurrentUserInfoDTO::getUserId);
+        // 缺失登录上下文时返回未认证错误码，与个人信息修改接口保持语义一致
+        ObjectUtil.isNullThrowError(userId, SystemErrorCode.USER_AUTH_ERROR);
         return ResultUtil.success(service.getByIdThrowErrorRelation(userId, UserIndividualInfoResult.class));
     }
 

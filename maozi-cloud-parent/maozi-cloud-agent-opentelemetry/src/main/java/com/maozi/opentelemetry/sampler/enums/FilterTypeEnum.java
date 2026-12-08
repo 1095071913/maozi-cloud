@@ -25,6 +25,18 @@ public enum FilterTypeEnum {
 
     ;
 
+    /** 枚举的整型值 */
+    @Getter
+    private final Integer value;
+
+    /** 来源类型的英文描述 */
+    @Getter
+    private final String desc;
+
+    /** 该类型绑定的过滤器实现 */
+    @Getter
+    private final BaseFilterHandle handle;
+
     /**
      * 构造过滤器类型
      *
@@ -41,17 +53,5 @@ public enum FilterTypeEnum {
         this.handle = handle;
 
     }
-
-    /** 枚举的整型值 */
-    @Getter
-    private final Integer value;
-
-    /** 来源类型的英文描述 */
-    @Getter
-    private final String desc;
-
-    /** 该类型绑定的过滤器实现 */
-    @Getter
-    private final BaseFilterHandle handle;
 
 }

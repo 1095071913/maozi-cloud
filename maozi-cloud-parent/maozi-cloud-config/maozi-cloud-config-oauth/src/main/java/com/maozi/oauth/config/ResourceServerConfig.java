@@ -64,13 +64,13 @@ public class ResourceServerConfig {
         String[] requestMatchers = whitelist.toArray(new String[0]);
 
         // 配置请求授权规则：白名单路径放行，其余所有请求需要认证
-        http.authorizeHttpRequests((authorize) -> authorize
+        http.authorizeHttpRequests(authorize -> authorize
                 .requestMatchers(requestMatchers).permitAll()
                 .anyRequest().authenticated());
 
         // 添加BearerTokenAuthenticationFilter，将认证服务当做一个资源服务器，
         // 解析请求头中的token
-        http.oauth2ResourceServer((resourceServer) -> resourceServer
+        http.oauth2ResourceServer(resourceServer -> resourceServer
                 // 使用不透明令牌（Opaque Token）方式进行令牌校验
                 .opaqueToken(Customizer.withDefaults())
                 // 自定义权限不足时的响应处理
@@ -99,7 +99,7 @@ public class ResourceServerConfig {
         AuthenticationManager opaqueToken =
                 new ProviderManager(new OpaqueTokenAuthenticationProvider(opaqueTokenIntrospector));
         // 所有请求统一返回同一个AuthenticationManager（不透明令牌认证管理器）
-        return (request) -> opaqueToken;
+        return request -> opaqueToken;
     }
 
 }

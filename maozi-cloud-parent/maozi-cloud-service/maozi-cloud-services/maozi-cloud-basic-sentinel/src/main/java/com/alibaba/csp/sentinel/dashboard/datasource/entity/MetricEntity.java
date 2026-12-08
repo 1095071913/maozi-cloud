@@ -16,6 +16,7 @@
 package com.alibaba.csp.sentinel.dashboard.datasource.entity;
 
 import java.util.Date;
+import java.util.Objects;
 
 /**
  * 资源在某个时间片内一条监控指标记录的实体。
@@ -38,13 +39,13 @@ public class MetricEntity extends BaseEntity {
     private Long exceptionQps;
 
     /** 全部成功请求的总 RT。 */
-    private double rt;
+    private Double rt;
 
     /** 本次聚合的总条数。 */
-    private int count;
+    private Integer count;
 
     /** 资源名的哈希码，设置资源名时同步更新。 */
-    private int resourceCode;
+    private Integer resourceCode;
 
     /** 复制指定实体的全部字段构造副本。 */
     public static MetricEntity copyOf(MetricEntity oldEntity) {
@@ -64,40 +65,52 @@ public class MetricEntity extends BaseEntity {
         return entity;
     }
 
-    /** 累加通过 QPS。 */
+    /** 累加通过 QPS；入参为空时忽略，原值为空按 0 处理。 */
     public synchronized void addPassQps(Long passQps) {
-        this.passQps += passQps;
+        if (passQps == null) {
+            return;
+        }
+        this.passQps = (this.passQps == null ? 0L : this.passQps) + passQps;
     }
 
-    /** 累加阻塞 QPS。 */
+    /** 累加阻塞 QPS；入参为空时忽略，原值为空按 0 处理。 */
     public synchronized void addBlockQps(Long blockQps) {
-        this.blockQps += blockQps;
+        if (blockQps == null) {
+            return;
+        }
+        this.blockQps = (this.blockQps == null ? 0L : this.blockQps) + blockQps;
     }
 
-    /** 累加异常 QPS。 */
+    /** 累加异常 QPS；入参为空时忽略，原值为空按 0 处理。 */
     public synchronized void addExceptionQps(Long exceptionQps) {
-        this.exceptionQps += exceptionQps;
+        if (exceptionQps == null) {
+            return;
+        }
+        this.exceptionQps = (this.exceptionQps == null ? 0L : this.exceptionQps) + exceptionQps;
     }
 
-    /** 累加聚合总条数。 */
+    /** 累加聚合总条数；原值为空按 0 处理。 */
     public synchronized void addCount(int count) {
-        this.count += count;
+        this.count = (this.count == null ? 0 : this.count) + count;
     }
 
-    /** 按 {@code avgRt * successQps} 累加总 RT，并累加成功 QPS。 */
+    /** 按 {@code avgRt * successQps} 累加总 RT，并累加成功 QPS；入参为空时忽略。 */
     public synchronized void addRtAndSuccessQps(double avgRt, Long successQps) {
-        this.rt += avgRt * successQps;
-        this.successQps += successQps;
+        if (successQps == null) {
+            return;
+        }
+        this.rt = (this.rt == null ? 0D : this.rt) + avgRt * successQps;
+        this.successQps = (this.successQps == null ? 0L : this.successQps) + successQps;
     }
 
     /**
      * 将 {@link #rt} 设置为 {@code avgRt * successQps}，成功 QPS 设置为指定值。
      *
      * @param avgRt      successQps 个请求的平均 RT
-     * @param successQps 成功 QPS
+     * @param successQps 成功 QPS，为空时总 RT 置为 0
      */
     public synchronized void setRtAndSuccessQps(double avgRt, Long successQps) {
-        this.rt = avgRt * successQps;
+        this.rt = successQps == null ? 0D : avgRt * successQps;
         this.successQps = successQps;
     }
 
@@ -119,77 +132,77 @@ public class MetricEntity extends BaseEntity {
     /** 设置资源名，并将其哈希码同步更新到 resourceCode。 */
     public void setResource(String resource) {
         this.resource = resource;
-        this.resourceCode = resource.hashCode();
+        this.resourceCode = Objects.hashCode(resource);
     }
 
     /** 获取通过 QPS。 */
-    public Long getPassQps() {
+    public synchronized Long getPassQps() {
         return passQps;
     }
 
     /** 设置通过 QPS。 */
-    public void setPassQps(Long passQps) {
+    public synchronized void setPassQps(Long passQps) {
         this.passQps = passQps;
     }
 
     /** 获取阻塞 QPS。 */
-    public Long getBlockQps() {
+    public synchronized Long getBlockQps() {
         return blockQps;
     }
 
     /** 设置阻塞 QPS。 */
-    public void setBlockQps(Long blockQps) {
+    public synchronized void setBlockQps(Long blockQps) {
         this.blockQps = blockQps;
     }
 
     /** 获取异常 QPS。 */
-    public Long getExceptionQps() {
+    public synchronized Long getExceptionQps() {
         return exceptionQps;
     }
 
     /** 设置异常 QPS。 */
-    public void setExceptionQps(Long exceptionQps) {
+    public synchronized void setExceptionQps(Long exceptionQps) {
         this.exceptionQps = exceptionQps;
     }
 
-    /** 获取全部成功请求的总 RT。 */
-    public double getRt() {
-        return rt;
+    /** 获取全部成功请求的总 RT，未设置时返回 0。 */
+    public synchronized double getRt() {
+        return rt == null ? 0D : rt;
     }
 
     /** 设置全部成功请求的总 RT。 */
-    public void setRt(double rt) {
+    public synchronized void setRt(double rt) {
         this.rt = rt;
     }
 
-    /** 获取本次聚合的总条数。 */
-    public int getCount() {
-        return count;
+    /** 获取本次聚合的总条数，未设置时返回 0。 */
+    public synchronized int getCount() {
+        return count == null ? 0 : count;
     }
 
     /** 设置本次聚合的总条数。 */
-    public void setCount(int count) {
+    public synchronized void setCount(int count) {
         this.count = count;
     }
 
-    /** 获取资源名的哈希码。 */
+    /** 获取资源名的哈希码，未设置时返回 0。 */
     public int getResourceCode() {
-        return resourceCode;
+        return resourceCode == null ? 0 : resourceCode;
     }
 
     /** 获取成功 QPS。 */
-    public Long getSuccessQps() {
+    public synchronized Long getSuccessQps() {
         return successQps;
     }
 
     /** 设置成功 QPS。 */
-    public void setSuccessQps(Long successQps) {
+    public synchronized void setSuccessQps(Long successQps) {
         this.successQps = successQps;
     }
 
     /** 拼接全部字段构建字符串。 */
     @Override
-    public String toString() {
+    public synchronized String toString() {
         return "MetricEntity{"
                 + "id=" + id
                 + ", gmtCreate=" + gmtCreate

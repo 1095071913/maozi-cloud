@@ -47,7 +47,11 @@ public class LocalRemoteResourceBeanPostProcessor implements InstantiationAwareB
      */
     @Override
     public void setBeanFactory(@Nonnull BeanFactory beanFactory) {
-        this.beanFactory = (ConfigurableListableBeanFactory) beanFactory;
+        if (!(beanFactory instanceof ConfigurableListableBeanFactory configurableBeanFactory)) {
+            throw new IllegalStateException(
+                    "BeanFactory is not ConfigurableListableBeanFactory: " + beanFactory.getClass().getName());
+        }
+        this.beanFactory = configurableBeanFactory;
     }
 
     /**
@@ -68,6 +72,10 @@ public class LocalRemoteResourceBeanPostProcessor implements InstantiationAwareB
     @Override
     public PropertyValues postProcessProperties(@Nonnull PropertyValues pvs, @Nonnull Object bean,
             @Nonnull String beanName) throws BeansException {
+
+        if (beanFactory == null) {
+            return pvs;
+        }
 
         ReflectionUtils.doWithFields(bean.getClass(), field -> {
             if (field.isAnnotationPresent(RemoteResource.class) && !Modifier.isStatic(field.getModifiers())) {

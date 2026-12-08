@@ -29,6 +29,14 @@ public enum PermissionTypeEnum implements BaseEnum {
 
     ;
 
+    /** 权限类型的数值编码 */
+    @Getter
+    private final Integer value;
+
+    /** 权限类型的中文描述 */
+    @Getter
+    private final String desc;
+
     /**
      * 构造方法
      *
@@ -42,14 +50,6 @@ public enum PermissionTypeEnum implements BaseEnum {
         this.desc = desc;
 
     }
-
-    /** 权限类型的数值编码 */
-    @Getter
-    private final Integer value;
-
-    /** 权限类型的中文描述 */
-    @Getter
-    private final String desc;
 
     /**
      * 输出枚举的字符串表示

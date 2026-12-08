@@ -9,8 +9,11 @@ import lombok.Data;
 
 import java.io.Serial;
 import java.io.Serializable;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * 客户端列表查询参数
@@ -53,8 +56,11 @@ public class ClientListParam implements OrderParam, Serializable {
     @Override
     public Map<String, Map<String, Boolean>> getOrderMainFieldsMap() {
         if (orderMainFieldsMap == null) {
-            orderMainFieldsMap = Map.of(QueryEnvironmentContext.defaultOrderKey,
-                    Map.of(CREATE_TIME_KEY, Boolean.TRUE));
+            // 兼顾表别名非空兜底与 Dubbo Hessian2 序列化（避免 Map.of 的 ImmutableCollections）
+            orderMainFieldsMap = new LinkedHashMap<>(1);
+            orderMainFieldsMap.put(
+                    Objects.requireNonNullElse(QueryEnvironmentContext.defaultOrderKey, ""),
+                    Collections.singletonMap(CREATE_TIME_KEY, Boolean.TRUE));
         }
         return orderMainFieldsMap;
     }

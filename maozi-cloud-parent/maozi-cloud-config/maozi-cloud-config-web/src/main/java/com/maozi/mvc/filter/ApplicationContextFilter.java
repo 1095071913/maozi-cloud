@@ -54,7 +54,7 @@ public class ApplicationContextFilter extends OncePerRequestFilter {
      * @throws IOException IO 异常
      */
     @Override
-    protected void doFilterInternal(HttpServletRequest request, @Nonnull HttpServletResponse response,
+    protected void doFilterInternal(@Nonnull HttpServletRequest request, @Nonnull HttpServletResponse response,
             @Nonnull FilterChain filterChain) throws ServletException, IOException {
 
         try {
@@ -78,7 +78,7 @@ public class ApplicationContextFilter extends OncePerRequestFilter {
             String traceId = Span.current().getSpanContext().getTraceId();
             if (TraceIdContext.TRACE_ID_VALUE.equals(traceId)) {
                 traceId = request.getHeader(TraceIdContext.KEY);
-                if (StringUtils.isEmpty(traceId)) {
+                if (StringUtils.isBlank(traceId)) {
                     traceId = UUID.randomUUID().toString();
                 }
                 TraceIdContext.CONTEXT.set(traceId);

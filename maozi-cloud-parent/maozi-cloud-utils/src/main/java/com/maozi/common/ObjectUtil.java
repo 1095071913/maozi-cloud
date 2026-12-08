@@ -27,7 +27,7 @@ public final class ObjectUtil {
      * @param bParam 对象 bParam
      * @return 相等返回 true
      */
-    public static Boolean equals(Object aParam, Object bParam) {
+    public static boolean equals(Object aParam, Object bParam) {
         return Objects.equals(aParam, bParam);
     }
 

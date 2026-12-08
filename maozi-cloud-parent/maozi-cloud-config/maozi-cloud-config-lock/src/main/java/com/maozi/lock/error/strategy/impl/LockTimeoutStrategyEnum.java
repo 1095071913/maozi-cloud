@@ -24,13 +24,18 @@ import java.util.concurrent.TimeUnit;
 public enum LockTimeoutStrategyEnum implements LockTimeoutHandler {
 
     /** 快速失败策略 */
-    FAIL_FAST() {
+    FAIL_FAST {
 
         /**
          * 直接抛出限流异常
+         *
+         * @param key 锁键
+         * @param waitTime 等待时间（秒）
+         * @param leaseTime 持有时间（秒）
+         * @param lock 锁实例
          */
         @Override
-        public void handle(String key, Long waitTime, Long leaseTime, Lock lock) {
+        public void handle(String key, long waitTime, long leaseTime, Lock lock) {
             ErrorCode errorCode = SystemErrorCode.CURRENT_LIMITING_ERROR;
             throw new BusinessResultException(errorCode).setHttpCode(errorCode.getCode());
         }
@@ -38,20 +43,25 @@ public enum LockTimeoutStrategyEnum implements LockTimeoutHandler {
     },
 
     /** 持续获取锁策略 */
-    KEEP_ACQUIRE() {
+    KEEP_ACQUIRE {
 
         /** 默认重试间隔 100ms */
-        private static final Long DEFAULT_INTERVAL = 100L;
+        private static final long DEFAULT_INTERVAL = 100L;
 
         /** 默认最大重试间隔 3 分钟（重试间隔超过该阈值后停止重试并抛出限流异常） */
-        private static final Long DEFAULT_MAX_INTERVAL = 3L * 60L * 1000L;
+        private static final long DEFAULT_MAX_INTERVAL = 3L * 60L * 1000L;
 
         /**
          * 以指数退避方式持续重试获取锁，重试间隔翻倍增长、超过上限后抛出限流异常；
          * 重试等待被中断时恢复中断标记并终止重试
+         *
+         * @param key 锁键
+         * @param waitTime 等待时间（秒）
+         * @param leaseTime 持有时间（秒）
+         * @param lock 锁实例
          */
         @Override
-        public void handle(String key, Long waitTime, Long leaseTime, Lock lock) {
+        public void handle(String key, long waitTime, long leaseTime, Lock lock) {
 
             // 初始重试间隔 100ms
             long interval = DEFAULT_INTERVAL;

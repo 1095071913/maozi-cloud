@@ -11,9 +11,6 @@ package com.maozi.common.constant;
  */
 public final class LogTag {
 
-    /** 私有构造器，防止常量类被实例化 */
-    private LogTag() {}
-
     /** 初始化耗时 */
     public static final String INIT_TIME = "InitTime";
 
@@ -55,5 +52,8 @@ public final class LogTag {
 
     /** 耗时单位后缀（毫秒） */
     public static final String RT_UNIT = "ms";
+
+    /** 私有构造器，防止常量类被实例化 */
+    private LogTag() {}
 
 }

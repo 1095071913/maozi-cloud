@@ -37,6 +37,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.Assert;
 import org.springframework.util.StringUtils;
 
+import java.net.URI;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
@@ -62,7 +64,6 @@ import java.util.Set;
  * @author maozi
  * @date 2026/11/08
  */
-
 @Service
 public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationService {
 
@@ -86,6 +87,9 @@ public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationS
 
     /** 批量注销时按用户数预估授权 ID 数量的放大系数 */
     private static final int AUTH_IDS_PER_USER = 8;
+
+    /** Base64 URL 编码器（无状态且线程安全，提取常量避免高频路径重复创建） */
+    private static final Base64.Encoder URL_ENCODER = Base64.getUrlEncoder().withoutPadding();
 
     /** 授权码类型的标识常量，值须与 {@link AuthTypeEnum#AUTHORIZATION_CODE} 的 auth 值保持一致
      * （switch case 标签要求编译期常量，无法直接引用枚举的运行时取值） */
@@ -133,22 +137,29 @@ public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationS
     }
 
     /**
-     * 构建受信任的 default typing，覆盖 SecurityJackson2Modules 内置的严格类白名单。
+     * 构建受信任的 default typing，收窄 {@link SecurityJackson2Modules} 内置严格白名单的放行范围。
      * <p>
      * 授权数据由服务端自行序列化写入 Redis（受信任来源），其 attributes 和 token claims 以
      * {@code Map<String, Object>} 形式存储，default typing 会对声明类型为 {@code Object} 的值
      * 强制写入类型信息（@class），即便实际值是 {@link Long}、{@link String} 等 final 类型。
-     * SecurityJackson2Modules 内置的 AllowlistTypeIdResolver 仅放行少数预定义类，对 JDK 包装类型
-     * 及业务对象会抛出 IllegalArgumentException。由于数据来源可信，这里按 Spring Security 官方
-     * 建议启用放开式的 default typing（{@code allowIfSubType(Object.class)}）彻底放行所有类型，
-     * 安全性依赖 Redis 不被外部篡改。
+     * 内置的 AllowlistTypeIdResolver 仅放行少数预定义类，对业务对象会抛出 IllegalArgumentException。
+     * 这里按实际存储内容的来源包前缀收窄放行范围（业务包、Spring Security、JDK 集合与时间类型），
+     * 在覆盖全部合法类型的同时保持最小权限安全边界。
      * </p>
      *
      * @return 配置好的 TypeResolverBuilder 实例
      */
     private static TypeResolverBuilder<?> trustedDefaultTyping() {
         PolymorphicTypeValidator typeValidator = BasicPolymorphicTypeValidator.builder()
-                .allowIfSubType(Object.class)
+                .allowIfSubType("com.maozi.")
+                .allowIfSubType("org.springframework.")
+                .allowIfSubType("java.util.")
+                .allowIfSubType("java.time.")
+                .allowIfSubType("java.lang.")
+                .allowIfSubType("java.math.")
+                .allowIfSubType(URL.class)
+                .allowIfSubType(URI.class)
+                .allowIfSubType(String[].class)
                 .build();
         return new ObjectMapper.DefaultTypeResolverBuilder(ObjectMapper.DefaultTyping.NON_FINAL, typeValidator)
                 .init(JsonTypeInfo.Id.CLASS, null)
@@ -179,20 +190,21 @@ public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationS
 
         removeExistingAuthorizations(registeredClientId, principalName, id);
 
-        OAuth2Authorization previous = findById(id);
-        if (previous != null) {
-            remove(previous);
-        }
+        // 同 ID 旧授权先行清理（按主键直接删除，无需重建授权对象）
+        removeById(id);
 
         Duration authorizationTtl = resolveAuthorizationTtl(data);
-        setValue(authKey, payload, authorizationTtl);
+
+        // 提前获取 String 操作句柄，主键与全部索引写入共用，避免循环内重复获取
+        ValueOperations<String, String> valueOperations = this.redisTemplate.opsForValue();
+        setValue(valueOperations, authKey, payload, authorizationTtl);
 
         for (TokenIndex index : data.indexes()) {
             String type = index.type();
             String value = index.value();
             String indexKey = indexKey(type, value);
             Duration ttl = resolveIndexTtl(data, type, value);
-            setValue(indexKey, id, ttl);
+            setValue(valueOperations, indexKey, id, ttl);
         }
 
         String principalIndexKey = principalIndexKey(registeredClientId, principalName);
@@ -211,12 +223,24 @@ public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationS
     @Override
     public void remove(OAuth2Authorization authorization) {
         Assert.notNull(authorization, "authorization cannot be null");
-        String id = authorization.getId();
-        OAuth2Authorization current = findById(id);
-        if (current == null) {
+        removeById(authorization.getId());
+    }
+
+    /**
+     * 按授权 ID 直接删除其在 Redis 中的主键、全部令牌索引键与主体索引记录
+     * <p>
+     * 直接读取主键载荷解析索引信息，无需查询客户端仓库重建授权对象，
+     * 消除"先 findById 再 remove"造成的重复读取与多余数据库访问。
+     * </p>
+     *
+     * @param id 授权ID
+     */
+    private void removeById(String id) {
+        String payload = this.redisTemplate.opsForValue().get(authorizationKey(id));
+        if (!StringUtils.hasText(payload)) {
             return;
         }
-        AuthorizationData data = AuthorizationData.from(current);
+        AuthorizationData data = read(payload);
         // 缓存令牌索引列表，避免同一方法内重复调用
         List<TokenIndex> indexes = data.indexes();
         // 列表大小已知：主键 1 个 + 全部令牌索引，按此指定初始容量避免扩容
@@ -300,10 +324,12 @@ public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationS
         List<String> types = CollectionUtil.newArrayList(fallbackTypes.length + 1);
         types.add(type);
         Collections.addAll(types, fallbackTypes);
-        // 提前获取 String 操作句柄，避免在循环内重复调用 opsForValue()
+        // 提前获取 String 操作句柄，并按令牌值单次编码供全部候选类型复用，
+        // 避免在循环内重复获取句柄与重复执行 Base64 编码
         ValueOperations<String, String> valueOperations = this.redisTemplate.opsForValue();
+        String encodedToken = encode(token);
         for (String candidateType : types) {
-            String id = valueOperations.get(indexKey(candidateType, token));
+            String id = valueOperations.get(indexKeyOfType(candidateType, encodedToken));
             if (StringUtils.hasText(id)) {
                 return findById(id);
             }
@@ -358,9 +384,8 @@ public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationS
      *
      * @param builder   OAuth2Authorization构建器
      * @param tokenData 令牌数据，包含令牌类型、值、签发时间、过期时间和元数据
-     * @param <T>       OAuth2令牌类型
      */
-    private <T extends OAuth2Token> void applyToken(OAuth2Authorization.Builder builder, TokenData<T> tokenData) {
+    private void applyToken(OAuth2Authorization.Builder builder, @Nullable TokenData tokenData) {
         // 缓存令牌值，避免同一方法内重复调用（同时兼容 tokenData 为 null 的场景）
         String tokenValue = tokenData != null ? tokenData.value() : null;
         if (tokenValue == null) {
@@ -372,71 +397,87 @@ public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationS
         Instant expiresAt = tokenData.expiresAt();
         Map<String, Object> tokenMetadata = tokenData.metadata();
 
-        if (tokenKind == TokenKindEnum.AUTHORIZATION_CODE) {
-            OAuth2AuthorizationCode token = new OAuth2AuthorizationCode(
-                    tokenValue, issuedAt, expiresAt);
-            builder.token(token, metadata -> metadata.putAll(tokenMetadata));
-            return;
-        }
-        if (tokenKind == TokenKindEnum.ACCESS_TOKEN) {
-            OAuth2AccessToken.TokenType tokenType = OAuth2AccessToken.TokenType.BEARER;
-            Set<String> tokenScopes = tokenData.scopes();
-            Set<String> scopes = tokenScopes != null ? tokenScopes : Collections.emptySet();
-            OAuth2AccessToken token = new OAuth2AccessToken(tokenType, tokenValue,
-                    issuedAt, expiresAt, scopes);
-            builder.token(token, metadata -> metadata.putAll(tokenMetadata));
-            return;
-        }
-        if (tokenKind == TokenKindEnum.OIDC_ID_TOKEN) {
-            @SuppressWarnings("unchecked")
-            Map<String, Object> claims = (Map<String, Object>) tokenMetadata
-                    .getOrDefault(OAuth2Authorization.Token.CLAIMS_METADATA_NAME, Collections.emptyMap());
-            OidcIdToken token = new OidcIdToken(tokenValue, issuedAt, expiresAt, claims);
-            builder.token(token, metadata -> metadata.putAll(tokenMetadata));
-            return;
-        }
-        if (tokenKind == TokenKindEnum.REFRESH_TOKEN) {
-            OAuth2RefreshToken token = new OAuth2RefreshToken(
-                    tokenValue, issuedAt, expiresAt);
-            builder.token(token, metadata -> metadata.putAll(tokenMetadata));
-            return;
-        }
-        if (tokenKind == TokenKindEnum.USER_CODE) {
-            OAuth2UserCode token = new OAuth2UserCode(tokenValue, issuedAt, expiresAt);
-            builder.token(token, metadata -> metadata.putAll(tokenMetadata));
-            return;
-        }
-        if (tokenKind == TokenKindEnum.DEVICE_CODE) {
-            OAuth2DeviceCode token = new OAuth2DeviceCode(
-                    tokenValue, issuedAt, expiresAt);
-            builder.token(token, metadata -> metadata.putAll(tokenMetadata));
+        switch (tokenKind) {
+            case AUTHORIZATION_CODE -> {
+                OAuth2AuthorizationCode token = new OAuth2AuthorizationCode(tokenValue, issuedAt, expiresAt);
+                builder.token(token, metadata -> metadata.putAll(tokenMetadata));
+            }
+            case ACCESS_TOKEN -> {
+                OAuth2AccessToken.TokenType tokenType = OAuth2AccessToken.TokenType.BEARER;
+                Set<String> tokenScopes = tokenData.scopes();
+                Set<String> scopes = tokenScopes != null ? tokenScopes : Collections.emptySet();
+                OAuth2AccessToken token = new OAuth2AccessToken(tokenType, tokenValue, issuedAt, expiresAt, scopes);
+                builder.token(token, metadata -> metadata.putAll(tokenMetadata));
+            }
+            case OIDC_ID_TOKEN -> {
+                @SuppressWarnings("unchecked")
+                Map<String, Object> claims = (Map<String, Object>) tokenMetadata
+                        .getOrDefault(OAuth2Authorization.Token.CLAIMS_METADATA_NAME, Collections.emptyMap());
+                OidcIdToken token = new OidcIdToken(tokenValue, issuedAt, expiresAt, claims);
+                builder.token(token, metadata -> metadata.putAll(tokenMetadata));
+            }
+            case REFRESH_TOKEN -> {
+                OAuth2RefreshToken token = new OAuth2RefreshToken(tokenValue, issuedAt, expiresAt);
+                builder.token(token, metadata -> metadata.putAll(tokenMetadata));
+            }
+            case USER_CODE -> {
+                OAuth2UserCode token = new OAuth2UserCode(tokenValue, issuedAt, expiresAt);
+                builder.token(token, metadata -> metadata.putAll(tokenMetadata));
+            }
+            case DEVICE_CODE -> {
+                OAuth2DeviceCode token = new OAuth2DeviceCode(tokenValue, issuedAt, expiresAt);
+                builder.token(token, metadata -> metadata.putAll(tokenMetadata));
+            }
+            default -> {
+                // 未知令牌类型不处理
+            }
         }
     }
 
     /**
      * 设置Redis键值对，支持可选的过期时间
+     * <p>
+     * ttl 为 null 表示无过期时间（正常落盘）；ttl 为零或负值表示令牌已过期，
+     * 此时绝不以无 TTL 方式落盘（会造成 Redis 键永久累积泄漏），
+     * 而是直接删除可能存在的旧键后跳过写入。
+     * </p>
      *
+     * @param valueOperations Redis String 操作句柄
      * @param key   Redis键
      * @param value Redis值
-     * @param ttl   过期时间，如果为null或非正数则不设置过期时间
+     * @param ttl   过期时间，null 表示永不过期，零或负值表示已过期（跳过写入）
      */
-    private void setValue(String key, String value, @Nullable Duration ttl) {
+    private void setValue(ValueOperations<String, String> valueOperations, String key, String value,
+            @Nullable Duration ttl) {
         if (ttl != null && !ttl.isNegative() && !ttl.isZero()) {
-            this.redisTemplate.opsForValue().set(key, value, ttl);
+            valueOperations.set(key, value, ttl);
             return;
         }
-        this.redisTemplate.opsForValue().set(key, value);
+        if (ttl == null) {
+            valueOperations.set(key, value);
+            return;
+        }
+        // 已过期的数据不落盘，同时清理可能残留的旧键
+        this.redisTemplate.delete(key);
     }
 
     /**
      * 为Redis键设置过期时间
+     * <p>
+     * ttl 为 null 表示不调整；ttl 为零或负值表示已过期，直接删除键，
+     * 避免刚写入的索引键因跳过过期设置而永久残留。
+     * </p>
      *
      * @param key Redis键
-     * @param ttl 过期时间，如果为null或非正数则不设置过期时间
+     * @param ttl 过期时间，null 表示不调整，零或负值表示已过期（删除键）
      */
     private void setTtl(String key, @Nullable Duration ttl) {
         if (ttl != null && !ttl.isNegative() && !ttl.isZero()) {
             this.redisTemplate.expire(key, ttl);
+            return;
+        }
+        if (ttl != null) {
+            this.redisTemplate.delete(key);
         }
     }
 
@@ -452,7 +493,7 @@ public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationS
      */
     private Duration resolveAuthorizationTtl(AuthorizationData data) {
         Instant maxExpiry = null;
-        for (TokenData<?> token : data.tokens()) {
+        for (TokenData token : data.tokens()) {
             if (token != null) {
                 Instant expiresAt = token.expiresAt();
                 // 令牌有过期时间，且（尚无记录，或晚于已记录的最晚过期时间）
@@ -483,7 +524,7 @@ public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationS
      * 若令牌已过期则返回零时长
      */
     private Duration resolveIndexTtl(AuthorizationData data, String type, String value) {
-        TokenData<?> token = switch (type) {
+        TokenData token = switch (type) {
             case AUTHORIZATION_CODE_TYPE -> data.authorizationCode();
             case OAuth2ParameterNames.ACCESS_TOKEN -> data.accessToken();
             case OIDC_ID_TOKEN_TYPE -> data.oidcIdToken();
@@ -521,7 +562,18 @@ public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationS
      * @return 令牌索引的Redis键（令牌值经过Base64编码）
      */
     private String indexKey(String type, String value) {
-        return INDEX_KEY_PREFIX + type + SymbolConstant.COLON + encode(value);
+        return indexKeyOfType(type, encode(value));
+    }
+
+    /**
+     * 按已编码的令牌值生成令牌索引的Redis键（供多类型查找时复用编码结果）
+     *
+     * @param type 令牌类型
+     * @param encodedValue 已 Base64 编码的令牌值
+     * @return 令牌索引的Redis键
+     */
+    private String indexKeyOfType(String type, String encodedValue) {
+        return INDEX_KEY_PREFIX + type + SymbolConstant.COLON + encodedValue;
     }
 
     /**
@@ -554,10 +606,7 @@ public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationS
         }
         for (String id : ids) {
             if (!Objects.equals(id, currentAuthorizationId)) {
-                OAuth2Authorization existing = findById(id);
-                if (existing != null) {
-                    remove(existing);
-                }
+                removeById(id);
             }
         }
     }
@@ -606,7 +655,8 @@ public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationS
 
         List<String> principalIndexKeys = CollectionUtil.newArrayList(clientUserSize);
         // 预估容量：每个用户可能持有多个授权 ID，按用户数放大预分配减少扩容 rehash
-        Set<String> allAuthIds = new HashSet<>(Math.max(AUTH_ID_MIN_CAPACITY, clientUserSize * AUTH_IDS_PER_USER));
+        Set<String> allAuthIds = CollectionUtil.newHashSet(
+                Math.max(AUTH_ID_MIN_CAPACITY, clientUserSize * AUTH_IDS_PER_USER));
         // 提前获取 Set 操作句柄，避免在循环内重复调用 opsForSet()
         SetOperations<String, String> setOperations = this.redisTemplate.opsForSet();
         for (ClientUserParam clientUser : clientUsers) {
@@ -641,7 +691,10 @@ public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationS
 
         // 3. 反序列化授权数据，提取令牌索引键（access_token、refresh_token等），
         // 与授权主键、主体索引键合并为待删除列表
-        List<String> keysToDelete = CollectionUtil.newArrayList(principalIndexKeys);
+        // （按 主体索引 + 主键 + 每个授权最多 7 个令牌索引 预分配容量，避免多次扩容拷贝）
+        List<String> keysToDelete = CollectionUtil.newArrayList(
+                principalIndexKeys.size() + authKeys.size() + allAuthIds.size() * AuthorizationData.MAX_INDEX_COUNT);
+        keysToDelete.addAll(principalIndexKeys);
         keysToDelete.addAll(authKeys);
         if (payloads != null) {
             for (String payload : payloads) {
@@ -696,7 +749,7 @@ public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationS
      * @return 编码后的字符串
      */
     private static String encode(String value) {
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(value.getBytes(StandardCharsets.UTF_8));
+        return URL_ENCODER.encodeToString(value.getBytes(StandardCharsets.UTF_8));
     }
 
     /**
@@ -740,7 +793,7 @@ public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationS
      * @author maozi
      * @date 2026/11/08
      */
-    private record TokenData<T extends OAuth2Token>(TokenKindEnum type, String value,
+    private record TokenData(TokenKindEnum type, String value,
             @Nullable Instant issuedAt, @Nullable Instant expiresAt,
             Map<String, Object> metadata, @Nullable Set<String> scopes) {
     }
@@ -758,12 +811,12 @@ public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationS
     private record AuthorizationData(String id, String registeredClientId, String principalName,
             String authorizationGrantType, Set<String> authorizedScopes,
             Map<String, Object> attributes, @Nullable String state,
-            @Nullable TokenData<OAuth2AuthorizationCode> authorizationCode,
-            @Nullable TokenData<OAuth2AccessToken> accessToken,
-            @Nullable TokenData<OidcIdToken> oidcIdToken,
-            @Nullable TokenData<OAuth2RefreshToken> refreshToken,
-            @Nullable TokenData<OAuth2UserCode> userCode,
-            @Nullable TokenData<OAuth2DeviceCode> deviceCode) {
+            @Nullable TokenData authorizationCode,
+            @Nullable TokenData accessToken,
+            @Nullable TokenData oidcIdToken,
+            @Nullable TokenData refreshToken,
+            @Nullable TokenData userCode,
+            @Nullable TokenData deviceCode) {
 
         /** 令牌索引上限：state 加 6 种令牌 */
         private static final int MAX_INDEX_COUNT = 7;
@@ -829,9 +882,9 @@ public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationS
          *
          * @return 令牌数据列表
          */
-        private List<TokenData<?>> tokens() {
+        private List<TokenData> tokens() {
             // 令牌数据上限固定为令牌种类数，按此指定初始容量避免扩容
-            List<TokenData<?>> tokens = CollectionUtil.newArrayList(TOKEN_KIND_COUNT);
+            List<TokenData> tokens = CollectionUtil.newArrayList(TOKEN_KIND_COUNT);
             if (this.authorizationCode != null) {
                 tokens.add(this.authorizationCode);
             }
@@ -860,7 +913,7 @@ public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationS
          * @param type    令牌类型标识
          * @param token   令牌数据
          */
-        private static void addIndex(List<TokenIndex> indexes, String type, @Nullable TokenData<?> token) {
+        private static void addIndex(List<TokenIndex> indexes, String type, @Nullable TokenData token) {
             if (token != null) {
                 String value = token.value();
                 if (StringUtils.hasText(value)) {
@@ -874,20 +927,17 @@ public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationS
          *
          * @param kind  令牌类型枚举
          * @param token OAuth2授权令牌，可为null
-         * @param <T>   OAuth2令牌类型
          * @return 转换后的TokenData记录，如果输入token为null则返回null
          */
-        private static <T extends OAuth2Token> TokenData<T> toTokenData(TokenKindEnum kind,
-                @Nullable OAuth2Authorization.Token<T> token) {
+        private static TokenData toTokenData(TokenKindEnum kind,
+                @Nullable OAuth2Authorization.Token<?> token) {
             if (token == null) {
                 return null;
             }
-            T authToken = token.getToken();
-            Set<String> scopes = null;
-            if (authToken instanceof OAuth2AccessToken accessToken) {
-                scopes = accessToken.getScopes();
-            }
-            return new TokenData<>(kind,
+            OAuth2Token authToken = token.getToken();
+            Set<String> scopes = authToken instanceof OAuth2AccessToken accessToken
+                    ? accessToken.getScopes() : null;
+            return new TokenData(kind,
                     authToken.getTokenValue(),
                     authToken.getIssuedAt(),
                     authToken.getExpiresAt(),

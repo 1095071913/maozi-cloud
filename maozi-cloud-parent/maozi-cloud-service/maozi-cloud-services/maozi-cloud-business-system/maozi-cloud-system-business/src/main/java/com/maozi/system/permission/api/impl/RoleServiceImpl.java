@@ -1,6 +1,8 @@
 package com.maozi.system.permission.api.impl;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.maozi.common.CollectionUtil;
 import com.maozi.service.api.impl.BaseServiceImpl;
 import com.maozi.system.constant.SystemServiceConstant;
 import com.maozi.system.permission.api.RolePermissionService;
@@ -12,6 +14,11 @@ import com.maozi.system.role.param.RoleSaveUpdateParam;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * 角色服务实现类
@@ -76,6 +83,27 @@ public class RoleServiceImpl extends BaseServiceImpl<RoleMapper, RoleDO> impleme
     }
 
     /**
+     * 批量查询存在的角色ID集合
+     *
+     * @param ids 待校验的角色ID集合，为空时返回空集合
+     * @return 数据库中实际存在的角色ID集合
+     */
+    @Override
+    public Set<Long> listExistingIds(Collection<Long> ids) {
+
+        if (CollectionUtil.isEmpty(ids)) {
+            return Collections.emptySet();
+        }
+
+        LambdaQueryWrapper<RoleDO> wrapper = Wrappers.<RoleDO>lambdaQuery()
+                .select(RoleDO::getId)
+                .in(RoleDO::getId, ids);
+
+        return super.list(wrapper).stream().map(RoleDO::getId).collect(Collectors.toSet());
+
+    }
+
+    /**
      * 保存或更新角色，并同步更新角色与权限的绑定关系
      *
      * @param id 角色ID，新增时为null
@@ -85,11 +113,11 @@ public class RoleServiceImpl extends BaseServiceImpl<RoleMapper, RoleDO> impleme
     @Transactional(rollbackFor = Exception.class)
     public Long adminSaveUpdate(Long id, RoleSaveUpdateParam param) {
 
-        id = super.saveUpdate(id, param);
+        Long roleId = super.saveUpdate(id, param);
 
-        rolePermissionService.updateBind(id, param.getBindPermissionIds(), param.getUnbindPermissionIds());
+        rolePermissionService.updateBind(roleId, param.getBindPermissionIds(), param.getUnbindPermissionIds());
 
-        return id;
+        return roleId;
 
     }
 

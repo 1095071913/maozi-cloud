@@ -20,6 +20,9 @@ import com.alibaba.csp.sentinel.util.StringUtil;
 import com.alibaba.csp.sentinel.util.TimeUtil;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -43,25 +46,29 @@ import java.util.stream.Collectors;
 public class InMemoryMetricsRepository implements MetricsRepository<MetricEntity> {
 
     /** 指标实体在内存缓存中的最长保留时间（毫秒）。 */
-    private static final long MAX_METRIC_LIVE_TIME_MS = 1000 * 60 * 5;
+    private static final long MAX_METRIC_LIVE_TIME_MS = 1000L * 60 * 5;
 
     /** 集合初始化的默认容量。 */
     private static final int INITIAL_CAPACITY = 16;
 
     /** 全部缓存指标，结构为 {@code app -> resource -> timestamp -> metric}。 */
-    private Map<String, Map<String, LinkedHashMap<Long, MetricEntity>>> allMetrics =
+    private final Map<String, Map<String, Map<Long, MetricEntity>>> allMetrics =
             new ConcurrentHashMap<>(INITIAL_CAPACITY);
 
     /** 保护 {@link #allMetrics} 访问的读写锁。 */
     private final ReentrantReadWriteLock readWriteLock = new ReentrantReadWriteLock();
 
     /**
-     * 按应用/资源/时间戳保存单个指标实体，入参为 null 或应用名为空时忽略，
+     * 按应用/资源/时间戳保存单个指标实体，入参为 null、时间戳为 null 或应用名为空时忽略，
      * 更新 Map 期间持有写锁。
      */
     @Override
     public void save(MetricEntity entity) {
         if (entity == null) {
+            return;
+        }
+        Date timestamp = entity.getTimestamp();
+        if (timestamp == null) {
             return;
         }
         // 缓存应用名，避免同一方法内重复调用
@@ -74,13 +81,14 @@ public class InMemoryMetricsRepository implements MetricsRepository<MetricEntity
         writeLock.lock();
         try {
             allMetrics.computeIfAbsent(app, e -> new HashMap<>(INITIAL_CAPACITY))
-                    .computeIfAbsent(entity.getResource(), e -> new LinkedHashMap<Long, MetricEntity>() {
+                    .computeIfAbsent(entity.getResource(), e -> new LinkedHashMap<Long, MetricEntity>(
+                            INITIAL_CAPACITY) {
                         /** 每次插入时淘汰超过 {@link #MAX_METRIC_LIVE_TIME_MS} 的旧指标。 */
                         @Override
                         protected boolean removeEldestEntry(Entry<Long, MetricEntity> eldest) {
                             return eldest.getKey() < TimeUtil.currentTimeMillis() - MAX_METRIC_LIVE_TIME_MS;
                         }
-                    }).put(entity.getTimestamp().getTime(), entity);
+                    }).put(timestamp.getTime(), entity);
         } finally {
             writeLock.unlock();
         }
@@ -122,11 +130,11 @@ public class InMemoryMetricsRepository implements MetricsRepository<MetricEntity
         Lock readLock = readWriteLock.readLock();
         readLock.lock();
         try {
-            Map<String, LinkedHashMap<Long, MetricEntity>> resourceMap = allMetrics.get(app);
+            Map<String, Map<Long, MetricEntity>> resourceMap = allMetrics.get(app);
             if (resourceMap == null) {
                 return results;
             }
-            LinkedHashMap<Long, MetricEntity> metricsMap = resourceMap.get(resource);
+            Map<Long, MetricEntity> metricsMap = resourceMap.get(resource);
             if (metricsMap == null) {
                 return results;
             }
@@ -149,22 +157,22 @@ public class InMemoryMetricsRepository implements MetricsRepository<MetricEntity
      */
     @Override
     public List<String> listResourcesOfApp(String app, long startTime, long endTime) {
-        List<String> results = new ArrayList<>();
         if (StringUtil.isBlank(app)) {
-            return results;
+            return Collections.emptyList();
         }
         // resource -> timestamp -> metric
-        Map<String, LinkedHashMap<Long, MetricEntity>> resourceMap = allMetrics.get(app);
+        Map<String, Map<Long, MetricEntity>> resourceMap = allMetrics.get(app);
         if (resourceMap == null) {
-            return results;
+            return Collections.emptyList();
         }
-        Map<String, MetricEntity> resourceCount = new ConcurrentHashMap<>(INITIAL_CAPACITY);
+        Map<String, MetricEntity> resourceCount;
 
         // 缓存读锁对象，加锁与解锁共用，避免同一方法内重复调用
         Lock readLock = readWriteLock.readLock();
         readLock.lock();
         try {
-            for (Entry<String, LinkedHashMap<Long, MetricEntity>> resourceMetrics : resourceMap.entrySet()) {
+            resourceCount = new HashMap<>((int) (resourceMap.size() / 0.75F + 1.0F));
+            for (Entry<String, Map<Long, MetricEntity>> resourceMetrics : resourceMap.entrySet()) {
                 // 缓存资源名，避免同一方法内重复调用
                 String resourceName = resourceMetrics.getKey();
                 // 同一资源的各时间点共用同一聚合实体，避免内层循环重复查表 resourceCount.get(resourceName)
@@ -187,22 +195,23 @@ public class InMemoryMetricsRepository implements MetricsRepository<MetricEntity
                     }
                 }
             }
-            // 按查询窗口内的阻塞 QPS 降序排列
-            return resourceCount.entrySet()
-                    .stream()
-                    .sorted((o1, o2) -> {
-                        MetricEntity e1 = o1.getValue();
-                        MetricEntity e2 = o2.getValue();
-                        int blockQpsComparison = e2.getBlockQps().compareTo(e1.getBlockQps());
-                        if (blockQpsComparison != 0) {
-                            return blockQpsComparison;
-                        }
-                        return e2.getPassQps().compareTo(e1.getPassQps());
-                    })
-                    .map(Entry::getKey)
-                    .collect(Collectors.toList());
         } finally {
             readLock.unlock();
         }
+        // 读锁释放后再排序与收集，缩短锁持有时间
+        Comparator<Long> nullSafeLongComparator = Comparator.nullsLast(Long::compareTo);
+        return resourceCount.entrySet()
+                .stream()
+                .sorted((o1, o2) -> {
+                    MetricEntity e1 = o1.getValue();
+                    MetricEntity e2 = o2.getValue();
+                    int blockQpsComparison = nullSafeLongComparator.compare(e2.getBlockQps(), e1.getBlockQps());
+                    if (blockQpsComparison != 0) {
+                        return blockQpsComparison;
+                    }
+                    return nullSafeLongComparator.compare(e2.getPassQps(), e1.getPassQps());
+                })
+                .map(Entry::getKey)
+                .collect(Collectors.toList());
     }
 }

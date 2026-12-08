@@ -19,6 +19,7 @@ import com.alibaba.csp.sentinel.command.vo.NodeVo;
 import com.alibaba.csp.sentinel.dashboard.domain.ResourceTreeNode;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -28,6 +29,9 @@ import java.util.List;
  * @date 2026/11/22
  */
 public class ResourceVO extends BaseResourceMetricsVO {
+    /** 资源树展平收集列表的默认初始容量。 */
+    private static final int INITIAL_LIST_CAPACITY = 16;
+
     /** 父树节点 id。 */
     private String parentTtId;
 
@@ -41,10 +45,10 @@ public class ResourceVO extends BaseResourceMetricsVO {
     public ResourceVO() {
     }
 
-    /** 将节点 VO 列表转换为资源 VO 列表，列表为 null 时返回 null。 */
+    /** 将节点 VO 列表转换为资源 VO 列表，列表为 null 或空时返回空列表。 */
     public static List<ResourceVO> fromNodeVoList(List<NodeVo> nodeVos) {
-        if (nodeVos == null) {
-            return null;
+        if (nodeVos == null || nodeVos.isEmpty()) {
+            return Collections.emptyList();
         }
         List<ResourceVO> list = new ArrayList<>(nodeVos.size());
         for (NodeVo nodeVo : nodeVos) {
@@ -68,14 +72,14 @@ public class ResourceVO extends BaseResourceMetricsVO {
     }
 
     /**
-     * 从指定根节点遍历资源树，将可见节点收集为 VO 列表，根节点为 null 时返回 null，
+     * 从指定根节点遍历资源树，将可见节点收集为 VO 列表，根节点为 null 时返回空列表，
      * 根节点本身不会被收集。
      */
     public static List<ResourceVO> fromResourceTreeNode(ResourceTreeNode root) {
         if (root == null) {
-            return null;
+            return Collections.emptyList();
         }
-        List<ResourceVO> list = new ArrayList<>();
+        List<ResourceVO> list = new ArrayList<>(INITIAL_LIST_CAPACITY);
         visit(root, list, false, true);
         return list;
     }
@@ -85,7 +89,7 @@ public class ResourceVO extends BaseResourceMetricsVO {
      */
     private static void visit(ResourceTreeNode node, List<ResourceVO> list, boolean parentVisible, boolean isRoot) {
         // 缓存节点可见性，避免同一方法内重复调用
-        boolean nodeVisible = node.isVisible();
+        boolean nodeVisible = Boolean.TRUE.equals(node.getVisible());
         boolean visible = !isRoot && (nodeVisible || parentVisible);
         if (visible) {
             ResourceVO vo = new ResourceVO();
@@ -105,8 +109,13 @@ public class ResourceVO extends BaseResourceMetricsVO {
             vo.visible = nodeVisible;
             list.add(vo);
         }
-        for (ResourceTreeNode child : node.getChildren()) {
-            visit(child, list, visible, false);
+        List<ResourceTreeNode> children = node.getChildren();
+        if (children != null) {
+            for (ResourceTreeNode child : children) {
+                if (child != null) {
+                    visit(child, list, visible, false);
+                }
+            }
         }
     }
 

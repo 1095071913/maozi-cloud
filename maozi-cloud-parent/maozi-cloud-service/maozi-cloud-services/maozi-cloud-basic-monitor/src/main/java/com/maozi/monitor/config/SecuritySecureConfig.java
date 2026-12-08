@@ -141,7 +141,7 @@ public class SecuritySecureConfig {
                     DispatcherType type = request.getDispatcherType();
                     return type != DispatcherType.ASYNC && type != DispatcherType.ERROR;
                 })
-                .authorizeHttpRequests((authorize) -> authorize
+                .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(this.adminServer.path(ASSETS_PATH_PATTERN)).permitAll()
                         // 放行登录页引用的 SBA 动态运行时资源，避免被记录为 saved request 导致登录后跳转异常
                         .requestMatchers(this.adminServer.path(SBA_SETTINGS_SCRIPT_PATH)).permitAll()
@@ -149,17 +149,17 @@ public class SecuritySecureConfig {
                         .requestMatchers(actuatorPath).permitAll()
                         .requestMatchers(loginPagePath).permitAll()
                         .anyRequest().authenticated())
-                .formLogin((formLogin) -> formLogin
+                .formLogin(formLogin -> formLogin
                         .loginPage(loginPagePath)
                         .successHandler(successHandler))
-                .logout((logout) -> logout
+                .logout(logout -> logout
                         .logoutUrl(logoutPagePath)
                         .logoutSuccessUrl(this.adminServer.path(LOGOUT_SUCCESS_PATH)))
                 .httpBasic(Customizer.withDefaults())
                 // 关闭 X-Frame-Options：管理后台"中间件管理"页以内嵌 iframe 打开监控台，
                 // Spring Security 默认下发的 DENY 会导致浏览器拒绝在 frame 中展示
-                .headers((headers) -> headers.frameOptions(HeadersConfigurer.FrameOptionsConfig::disable))
-                .csrf((csrf) -> csrf
+                .headers(headers -> headers.frameOptions(HeadersConfigurer.FrameOptionsConfig::disable))
+                .csrf(csrf -> csrf
                         .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
                         .csrfTokenRequestHandler(csrfRequestHandler)
                         .ignoringRequestMatchers(
@@ -169,7 +169,7 @@ public class SecuritySecureConfig {
                                         HttpMethod.DELETE.toString()),
                                 new AntPathRequestMatcher(actuatorPath),
                                 new AntPathRequestMatcher(logoutPagePath)))
-                .rememberMe((rememberMe) -> rememberMe
+                .rememberMe(rememberMe -> rememberMe
                         .key(UUID.randomUUID().toString())
                         .tokenValiditySeconds(REMEMBER_ME_TOKEN_VALIDITY_SECONDS));
 

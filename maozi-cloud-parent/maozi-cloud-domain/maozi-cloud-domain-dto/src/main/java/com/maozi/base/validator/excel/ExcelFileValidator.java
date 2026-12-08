@@ -25,14 +25,6 @@ public class ExcelFileValidator implements ConstraintValidator<ExcelFile, Multip
     private static final String CONTENT_TYPE_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
     /**
-     * 初始化校验器
-     *
-     * @param constraintAnnotation 注解实例
-     */
-    @Override
-    public void initialize(ExcelFile constraintAnnotation) {}
-
-    /**
      * 校验上传文件是否为 Excel 格式
      *
      * @param file 上传的文件

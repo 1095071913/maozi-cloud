@@ -19,7 +19,10 @@ import com.alibaba.csp.sentinel.dashboard.datasource.entity.MetricEntity;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
+import java.util.Date;
 import java.util.List;
+import java.util.Objects;
 import java.util.regex.Pattern;
 
 /**
@@ -35,6 +38,12 @@ public class MetricVO implements Comparable<MetricVO> {
 
     /** 指标行按分隔符切分后至少应包含的字段数量。 */
     private static final int METRIC_LINE_FIELD_COUNT = 7;
+
+    /** 按时间戳、应用名、资源名顺序比较的空安全比较器，与 {@link #equals(Object)} 口径一致。 */
+    private static final Comparator<MetricVO> METRIC_COMPARATOR = Comparator
+            .comparing(MetricVO::getTimestamp, Comparator.nullsLast(Long::compareTo))
+            .thenComparing(MetricVO::getApp, Comparator.nullsLast(String::compareTo))
+            .thenComparing(MetricVO::getResource, Comparator.nullsLast(String::compareTo));
 
     /** 监控指标记录 id。 */
     private Long id;
@@ -94,7 +103,7 @@ public class MetricVO implements Comparable<MetricVO> {
         List<MetricVO> list = new ArrayList<>(entities == null ? 0 : entities.size());
         if (entities != null) {
             for (MetricEntity entity : entities) {
-                if (identity.equals(entity.getResource())) {
+                if (entity != null && Objects.equals(identity, entity.getResource())) {
                     list.add(fromMetricEntity(entity));
                 }
             }
@@ -109,8 +118,10 @@ public class MetricVO implements Comparable<MetricVO> {
         MetricVO vo = new MetricVO();
         vo.id = entity.getId();
         vo.app = entity.getApp();
-        vo.timestamp = entity.getTimestamp().getTime();
-        vo.gmtCreate = entity.getGmtCreate().getTime();
+        Date timestamp = entity.getTimestamp();
+        vo.timestamp = timestamp == null ? null : timestamp.getTime();
+        Date gmtCreate = entity.getGmtCreate();
+        vo.gmtCreate = gmtCreate == null ? null : gmtCreate.getTime();
         vo.resource = entity.getResource();
         vo.passQps = entity.getPassQps();
         vo.blockQps = entity.getBlockQps();
@@ -269,10 +280,37 @@ public class MetricVO implements Comparable<MetricVO> {
         this.count = count;
     }
 
-    /** 按时间戳升序比较。 */
+    /** 按时间戳、应用名、资源名升序比较（空值排在末尾）。 */
     @Override
     public int compareTo(MetricVO o) {
-        return Long.compare(this.timestamp, o.timestamp);
+        if (this == o) {
+            return 0;
+        }
+        if (o == null) {
+            return -1;
+        }
+        return METRIC_COMPARATOR.compare(this, o);
+    }
+
+    /** 判断指定对象是否与本 VO 的时间戳、应用名和资源名相同。 */
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) {
+            return true;
+        }
+        if (o == null || getClass() != o.getClass()) {
+            return false;
+        }
+        MetricVO that = (MetricVO) o;
+        return Objects.equals(timestamp, that.timestamp)
+                && Objects.equals(app, that.app)
+                && Objects.equals(resource, that.resource);
+    }
+
+    /** 以时间戳、应用名和资源名计算哈希码。 */
+    @Override
+    public int hashCode() {
+        return Objects.hash(timestamp, app, resource);
     }
 
     /** 返回该 VO 的字符串表示。 */

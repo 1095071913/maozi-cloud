@@ -21,6 +21,8 @@ import com.alibaba.csp.sentinel.dashboard.discovery.AppInfo;
 import com.alibaba.csp.sentinel.dashboard.discovery.AppManagement;
 import com.alibaba.csp.sentinel.dashboard.discovery.MachineInfo;
 import com.alibaba.csp.sentinel.util.StringUtil;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -35,6 +37,9 @@ import java.util.Set;
  */
 @Component("flowRuleDefaultPublisher")
 public class FlowRuleApiPublisher implements DynamicRulePublisher<List<FlowRuleEntity>> {
+
+    /** 规则推送日志记录器。 */
+    private static final Logger LOGGER = LoggerFactory.getLogger(FlowRuleApiPublisher.class);
 
     /** 与机器 Sentinel 传输端点通信的客户端。 */
     private final SentinelApiClient sentinelApiClient;
@@ -52,7 +57,7 @@ public class FlowRuleApiPublisher implements DynamicRulePublisher<List<FlowRuleE
      * 应用名为空或 rules 为 {@code null} 时不做任何操作。
      */
     @Override
-    public void publish(String app, List<FlowRuleEntity> rules) throws Exception {
+    public void publish(String app, List<FlowRuleEntity> rules) {
         if (StringUtil.isBlank(app)) {
             return;
         }
@@ -67,11 +72,15 @@ public class FlowRuleApiPublisher implements DynamicRulePublisher<List<FlowRuleE
         Set<MachineInfo> set = appInfo.getMachines();
 
         for (MachineInfo machine : set) {
-            if (!machine.isHealthy()) {
+            Integer port = machine.getPort();
+            if (!machine.isHealthy() || port == null) {
                 continue;
             }
-            // TODO maozi 2026/11/21 解析推送结果
-            sentinelApiClient.setFlowRuleOfMachine(app, machine.getIp(), machine.getPort(), rules);
+            boolean pushed = sentinelApiClient.setFlowRuleOfMachine(app, machine.getIp(), port, rules);
+            if (!pushed) {
+                LOGGER.warn("Failed to push flow rules to machine {}:{} for app {}",
+                        machine.getIp(), port, app);
+            }
         }
     }
 }

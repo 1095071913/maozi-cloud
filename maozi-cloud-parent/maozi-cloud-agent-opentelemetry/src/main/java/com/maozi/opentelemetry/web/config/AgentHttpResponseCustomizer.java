@@ -7,6 +7,7 @@ import io.opentelemetry.javaagent.shaded.io.opentelemetry.api.trace.Span;
 import io.opentelemetry.javaagent.shaded.io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.javaagent.shaded.io.opentelemetry.context.Context;
 
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -22,7 +23,7 @@ public class AgentHttpResponseCustomizer implements HttpServerResponseCustomizer
     private static final String TRACE_ID_HEADER_KEY = "X-TraceId";
 
     /** 需要注入追踪 ID 的响应类型集合（网关转发的 Netty 响应；Set 类型保证 O(1) 查找） */
-    private static final Set<String> ADD_TRACEID_CLASS = Set.of(
+    private static final Set<String> TRACE_ID_RESPONSE_CLASSES = Set.of(
             "io.netty.handler.codec.http.DefaultHttpResponse",
             "io.netty.handler.codec.http.DefaultFullHttpResponse"
     );
@@ -39,15 +40,15 @@ public class AgentHttpResponseCustomizer implements HttpServerResponseCustomizer
     public <RESPONSE> void customize(Context context, RESPONSE response,
             HttpServerResponseMutator<RESPONSE> responseMutator) {
 
-        // 从当前上下文提取 Span 上下文，用于获取追踪 ID
-        SpanContext spanContext = Span.fromContext(context).getSpanContext();
-
-        // 网关未找到目标服务时的转发响应 = io.netty.handler.codec.http.DefaultFullHttpResponse
-        // 网关找到目标服务时的转发响应 = io.netty.handler.codec.http.DefaultHttpResponse
-        // 服务层的响应对象 = io.undertow.server.HttpServerExchange（不注入）
-        if (ADD_TRACEID_CLASS.contains(response.getClass().getName())) {
-            responseMutator.appendHeader(response, TRACE_ID_HEADER_KEY, spanContext.getTraceId());
+        // 响应为空或非网关 Netty 响应（如服务层的 io.undertow.server.HttpServerExchange）时直接跳过，
+        // 避免无谓提取 Span 上下文
+        if (Objects.isNull(response) || !TRACE_ID_RESPONSE_CLASSES.contains(response.getClass().getName())) {
+            return;
         }
+
+        // 从当前上下文提取 Span 上下文，写入追踪 ID 响应头
+        SpanContext spanContext = Span.fromContext(context).getSpanContext();
+        responseMutator.appendHeader(response, TRACE_ID_HEADER_KEY, spanContext.getTraceId());
 
     }
 

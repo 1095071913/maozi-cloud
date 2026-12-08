@@ -16,9 +16,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
-import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 /**
@@ -87,41 +88,55 @@ public class RolePermissionServiceImpl extends BaseServiceImpl<RolePermissionMap
 
         if (CollectionUtil.isNotEmpty(bindPermissionIds)) {
 
-            Consumer<Long> consumer = (permissionId) -> {
+            // 过滤入参中的 null 元素，避免无效绑定与非法 SQL 条件
+            Set<Long> validBindIds = bindPermissionIds.stream()
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.toSet());
 
-                // 入参中的 null 元素不参与绑定
-                if (ObjectUtil.isNull(permissionId)) {
-                    return;
+            if (!validBindIds.isEmpty()) {
+                // 批量查询该角色已绑定的权限 ID，避免循环逐条 count（N+1 SQL）
+                Set<Long> boundIds = super.list(Wrappers.<RolePermissionDO>lambdaQuery()
+                        .select(RolePermissionDO::getPermissionId)
+                        .eq(RolePermissionDO::getRoleId, roleId)
+                        .in(RolePermissionDO::getPermissionId, validBindIds))
+                        .stream()
+                        .map(RolePermissionDO::getPermissionId)
+                        .collect(Collectors.toSet());
+
+                List<Long> unboundCandidates = validBindIds.stream()
+                        .filter(permissionId -> !boundIds.contains(permissionId))
+                        .toList();
+
+                if (!unboundCandidates.isEmpty()) {
+                    // 批量校验待绑定权限真实存在，再一次性批量插入
+                    Set<Long> existingPermissionIds = permissionService.listExistingIds(unboundCandidates);
+                    List<RolePermissionDO> toSave = unboundCandidates.stream()
+                            .filter(existingPermissionIds::contains)
+                            .<RolePermissionDO>map(permissionId -> RolePermissionDO.builder()
+                                    .roleId(roleId)
+                                    .permissionId(permissionId)
+                                    .build())
+                            .toList();
+                    if (!toSave.isEmpty()) {
+                        super.saveBatch(toSave);
+                    }
                 }
-
-                RolePermissionDO domainSave =
-                        RolePermissionDO.builder().roleId(roleId).permissionId(permissionId).build();
-
-                // 绑定关系不存在且权限存在时才保存，避免重复绑定
-                if (super.count(Wrappers.lambdaQuery(domainSave)) < 1 && permissionService.has(permissionId)) {
-                    super.save(domainSave);
-                }
-
-            };
-
-            bindPermissionIds.forEach(consumer);
+            }
 
         }
 
         if (CollectionUtil.isNotEmpty(unbindPermissionIds)) {
 
-            Consumer<Long> consumer = (permissionId) -> {
+            // 过滤入参中的 null 元素：否则条件缺失权限维度可能误删该角色的全部权限绑定
+            Set<Long> validUnbindIds = unbindPermissionIds.stream()
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.toSet());
 
-                // 入参中的 null 元素不参与解绑：否则条件只剩角色ID，会删除该角色的全部权限绑定
-                if (ObjectUtil.isNull(permissionId)) {
-                    return;
-                }
-
-                super.remove(Wrappers.lambdaQuery(
-                        RolePermissionDO.builder().roleId(roleId).permissionId(permissionId).build()));
-            };
-
-            unbindPermissionIds.forEach(consumer);
+            if (!validUnbindIds.isEmpty()) {
+                super.remove(Wrappers.<RolePermissionDO>lambdaQuery()
+                        .eq(RolePermissionDO::getRoleId, roleId)
+                        .in(RolePermissionDO::getPermissionId, validUnbindIds));
+            }
 
         }
 
@@ -138,7 +153,7 @@ public class RolePermissionServiceImpl extends BaseServiceImpl<RolePermissionMap
 
         // 角色ID列表为空时不拼接 IN 条件，否则会生成非法 SQL
         if (CollectionUtil.isEmpty(roleIds)) {
-            return Set.of();
+            return Collections.emptySet();
         }
 
         LambdaQueryWrapper<RolePermissionDO> wrapper = Wrappers.lambdaQuery();
@@ -166,6 +181,7 @@ public class RolePermissionServiceImpl extends BaseServiceImpl<RolePermissionMap
 
         wrapper.eq(RolePermissionDO::getRoleId, roleId);
 
+        // 返回标准 ArrayList 以兼容 Dubbo Hessian2 序列化
         return super.list(wrapper).stream().map(RolePermissionDO::getPermissionId).collect(Collectors.toList());
 
     }
@@ -182,7 +198,7 @@ public class RolePermissionServiceImpl extends BaseServiceImpl<RolePermissionMap
         // 角色ID为空时删除条件为空，会演变为全表删除，必须先校验
         ObjectUtil.checkConditionThrowError(ObjectUtil.isNotNull(roleId), SystemErrorCode.PARAM_ERROR,
                 ROLE_ID_REQUIRED_MESSAGE);
-        super.remove(Wrappers.lambdaQuery(RolePermissionDO.builder().roleId(roleId).build()));
+        super.remove(Wrappers.<RolePermissionDO>lambdaQuery().eq(RolePermissionDO::getRoleId, roleId));
     }
 
 }

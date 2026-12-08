@@ -35,7 +35,7 @@ public class WriteLock implements Lock {
      * @return 是否成功获取锁
      */
     @Override
-    public boolean lock(String key, Long waitTime, Long leaseTime) {
+    public boolean lock(String key, long waitTime, long leaseTime) {
         try {
             return redissonClient.getReadWriteLock(key).writeLock().tryLock(waitTime, leaseTime, TimeUnit.SECONDS);
         } catch (InterruptedException ignored) {

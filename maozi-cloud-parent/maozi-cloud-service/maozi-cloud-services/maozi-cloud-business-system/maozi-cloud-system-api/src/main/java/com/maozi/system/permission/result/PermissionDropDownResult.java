@@ -7,9 +7,9 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
+import lombok.ToString;
 
 import java.io.Serial;
-import java.io.Serializable;
 
 /**
  * 权限下拉选择结果
@@ -25,7 +25,8 @@ import java.io.Serializable;
 @NoArgsConstructor
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = true)
-public class PermissionDropDownResult extends DropDownResult implements Serializable {
+@ToString(callSuper = true)
+public class PermissionDropDownResult extends DropDownResult {
 
     /** 序列化标识 */
     @Serial

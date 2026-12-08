@@ -17,13 +17,14 @@ package com.alibaba.csp.sentinel.dashboard.discovery;
 
 import com.alibaba.csp.sentinel.dashboard.config.DashboardConfig;
 
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 
 /**
  * 应用信息，包含应用名、应用类型及注册到该应用的机器集合。
@@ -33,14 +34,17 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public class AppInfo {
 
+    /** 机器映射表的默认初始容量。 */
+    private static final int INITIAL_CAPACITY = 16;
+
     /** 应用名。 */
-    private String app = "";
+    private String app;
 
     /** 应用类型。 */
-    private Integer appType = 0;
+    private Integer appType;
 
-    /** 注册到该应用的机器集合。 */
-    private final Set<MachineInfo> machines = ConcurrentHashMap.newKeySet();
+    /** 注册到该应用的机器映射表，使用并发 Map 原子更新 value，避免先删后加的空集合窗口。 */
+    private final ConcurrentMap<MachineInfo, MachineInfo> machines = new ConcurrentHashMap<>(INITIAL_CAPACITY);
 
     /** 默认构造方法。 */
     public AppInfo() {}
@@ -82,25 +86,28 @@ public class AppInfo {
      * @return 当前机器集合的副本
      */
     public Set<MachineInfo> getMachines() {
-        return new HashSet<>(machines);
+        return new HashSet<>(machines.values());
     }
 
     /** 返回包含应用名和机器集合的字符串表示。 */
     @Override
     public String toString() {
-        return "AppInfo{" + "app='" + app + "', machines=" + machines + '}';
+        return "AppInfo{" + "app='" + app + "', machines=" + machines.values() + '}';
     }
 
     /**
-     * 将机器加入本应用，先移除已存在的相同机器（按 app、ip、port 匹配）再添加。
+     * 将机器加入或原子更新到本应用（按 app、ip、port 匹配）。
      *
      * @param machineInfo 机器信息
-     * @return 添加成功返回 true
+     * @return 添加或更新成功返回 true，入参为 null 时返回 false
      */
-    public synchronized boolean addMachine(MachineInfo machineInfo) {
-        // 与 removeMachine 使用同一把锁："先移除再添加"需为原子操作，避免与并发移除交错导致机器状态错乱
-        machines.remove(machineInfo);
-        return machines.add(machineInfo);
+    public boolean addMachine(MachineInfo machineInfo) {
+        if (machineInfo == null) {
+            return false;
+        }
+        // 使用 ConcurrentMap.put 原子替换 value，避免单机心跳更新时出现瞬时空集合窗口
+        machines.put(machineInfo, machineInfo);
+        return true;
     }
 
     /**
@@ -110,16 +117,9 @@ public class AppInfo {
      * @param port 机器端口
      * @return 找到并移除返回 true，否则返回 false
      */
-    public synchronized boolean removeMachine(String ip, int port) {
-        Iterator<MachineInfo> iterator = machines.iterator();
-        while (iterator.hasNext()) {
-            MachineInfo machine = iterator.next();
-            if (Objects.equals(machine.getIp(), ip) && Objects.equals(machine.getPort(), port)) {
-                iterator.remove();
-                return true;
-            }
-        }
-        return false;
+    public boolean removeMachine(String ip, int port) {
+        return machines.values().removeIf(
+                machine -> Objects.equals(machine.getIp(), ip) && Objects.equals(machine.getPort(), port));
     }
 
     /**
@@ -130,7 +130,7 @@ public class AppInfo {
      * @return 匹配的机器，不存在时返回 Optional.empty()
      */
     public Optional<MachineInfo> getMachine(String ip, int port) {
-        return machines.stream()
+        return machines.values().stream()
                 .filter(machine -> Objects.equals(machine.getIp(), ip) && Objects.equals(machine.getPort(), port))
                 .findFirst();
     }
@@ -142,7 +142,7 @@ public class AppInfo {
      * @return 匹配的机器，不存在时返回 Optional.empty()
      */
     public Optional<MachineInfo> getMachine(String ip) {
-        return machines.stream()
+        return machines.values().stream()
                 .filter(machine -> Objects.equals(machine.getIp(), ip))
                 .findFirst();
     }
@@ -153,20 +153,16 @@ public class AppInfo {
      * 无健康机器时仅当全部机器中最新的心跳距当前时间在阈值内才视为存活。
      */
     private boolean heartbeatJudge(final int threshold) {
-        if (machines.isEmpty()) {
+        Collection<MachineInfo> machineValues = machines.values();
+        if (machineValues.isEmpty()) {
             return false;
         }
-        if (threshold > 0) {
-            long healthyCount = machines.stream()
-                    .filter(MachineInfo::isHealthy)
-                    .count();
-            if (healthyCount == 0) {
-                // 无健康机器时，退化为按最新心跳时间判断
-                return machines.stream()
-                        .max(Comparator.comparingLong(MachineInfo::getLastHeartbeat))
-                        .map(machine -> System.currentTimeMillis() - machine.getLastHeartbeat() < threshold)
-                        .orElse(false);
-            }
+        if (threshold > 0 && machineValues.stream().noneMatch(MachineInfo::isHealthy)) {
+            // 无健康机器时，退化为按最新心跳时间判断
+            return machineValues.stream()
+                    .max(Comparator.comparingLong(MachineInfo::getLastHeartbeat))
+                    .map(machine -> System.currentTimeMillis() - machine.getLastHeartbeat() < threshold)
+                    .orElse(false);
         }
         return true;
     }

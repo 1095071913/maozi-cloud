@@ -1,6 +1,5 @@
 package com.maozi.common.result.error.code;
 
-import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.io.Serial;
@@ -15,7 +14,6 @@ import java.io.Serializable;
  * @author maozi
  * @date 2026/11/08
  */
-@Data
 @NoArgsConstructor
 public class BaseErrorCode implements Serializable {
 

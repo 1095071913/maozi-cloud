@@ -6,9 +6,9 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
+import lombok.ToString;
 
 import java.io.Serial;
-import java.io.Serializable;
 
 /**
  * 配置下拉选择结果
@@ -26,7 +26,8 @@ import java.io.Serializable;
 @NoArgsConstructor
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = true)
-public class ConfigDropDownResult extends DropDownResult implements Serializable {
+@ToString(callSuper = true)
+public class ConfigDropDownResult extends DropDownResult {
     /** 序列化标识 */
     @Serial
     private static final long serialVersionUID = 1L;

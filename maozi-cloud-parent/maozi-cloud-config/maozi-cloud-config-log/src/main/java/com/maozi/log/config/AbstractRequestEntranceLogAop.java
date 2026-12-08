@@ -38,8 +38,11 @@ import java.util.Map;
  * @date 2026/11/08
  */
 @Slf4j
-@Order(value = Ordered.HIGHEST_PRECEDENCE + 1)
+@Order(AbstractRequestEntranceLogAop.ASPECT_ORDER)
 public abstract class AbstractRequestEntranceLogAop {
+
+    /** 切面执行顺序：排在最高优先级之后第 1 位，确保包覆业务切面（如分布式锁切面） */
+    protected static final int ASPECT_ORDER = Ordered.HIGHEST_PRECEDENCE + 1;
 
     /** 入口日志 Map 的初始容量 */
     private static final int LOG_MAP_INITIAL_CAPACITY = 16;
@@ -151,10 +154,10 @@ public abstract class AbstractRequestEntranceLogAop {
         // 判断结果是否为框架统一响应类型且请求失败（业务或系统错误）
         if (resultData instanceof AbstractBaseResult<?> result && !result.isSuccess()) {
 
-            // 获取错误详情，用于判断是业务错误还是系统错误
+            // 获取错误详情，判空防御避免非 ErrorResult 子类返回 null 时在 finally 中抛 NPE
             ErrorResult<?> errorResult = result.getErrorResult();
-            // 业务错误使用 warn 级别，系统错误使用 error 级别
-            if (errorResult.autoIdentifyHttpCode().isBusinessError()) {
+            // 业务错误使用 warn 级别，系统错误（含缺少 ErrorResult 详情的场景）使用 error 级别
+            if (ObjectUtil.isNotNull(errorResult) && errorResult.autoIdentifyHttpCode().isBusinessError()) {
                 log.warn(LogUtil.convertLog(logs));
             } else {
                 LogUtil.error(log, logs, ex);
@@ -224,6 +227,8 @@ public abstract class AbstractRequestEntranceLogAop {
      *
      * @param logs 当前已收集的日志字段 Map（可变，允许子类追加条目）
      */
-    protected void requestLog(Map<String, String> logs) {}
+    protected void requestLog(Map<String, String> logs) {
+        // 默认空实现，由子类按需覆写以追加自定义入口日志字段
+    }
 
 }

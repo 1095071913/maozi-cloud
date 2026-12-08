@@ -85,7 +85,7 @@ public final class VersionUtils {
                     .setMajorVersion(ver[0])
                     .setMinorVersion(ver[1])
                     .setFixVersion(ver[2]));
-        } catch (Exception ex) {
+        } catch (NumberFormatException ex) {
             // 解析异常时返回 empty
             return Optional.empty();
         }

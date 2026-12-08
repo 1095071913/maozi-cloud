@@ -4,7 +4,6 @@ import com.baomidou.mybatisplus.core.toolkit.ReflectionKit;
 import com.maozi.common.CollectionUtil;
 import com.maozi.common.constant.SymbolConstant;
 import jakarta.servlet.http.HttpServletRequest;
-import lombok.SneakyThrows;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
@@ -17,8 +16,8 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.util.StringUtils;
 
-import java.util.Arrays;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -42,15 +41,17 @@ public abstract class BaseGrantAuthenticationConverter<T extends BaseGrantAuthen
     protected static final String ACCESS_TOKEN_REQUEST_ERROR_URI =
             "https://datatracker.ietf.org/doc/html/rfc6749#section-5.2";
 
-    /** 当前泛型对应的Token令牌Class对象，用于反射创建Token实例 */
-    private Class<T> tokenClass = currentTokenClass();
+    /** 当前泛型对应的Token令牌Class对象，用于反射创建Token实例（构造时解析一次，final 保证安全发布） */
+    private final Class<T> tokenClass = currentTokenClass();
 
     /**
      * 通过反射获取当前子类的泛型Token类型
      *
      * @return 泛型Token的Class对象
      */
+    @SuppressWarnings("unchecked")
     private Class<T> currentTokenClass() {
+        // 泛型实参类型即子类声明的 Token 类型，强转安全
         return (Class<T>) ReflectionKit.getSuperClassGenericType(this.getClass(),
                 BaseGrantAuthenticationConverter.class, 0);
     }
@@ -70,7 +71,9 @@ public abstract class BaseGrantAuthenticationConverter<T extends BaseGrantAuthen
      *
      * @param request HTTP请求对象
      */
-    public void checkParams(HttpServletRequest request) {}
+    public void checkParams(HttpServletRequest request) {
+        // 默认空实现，由需要校验请求参数的子类按需重写
+    }
 
     /**
      * 设置Token结果
@@ -82,7 +85,9 @@ public abstract class BaseGrantAuthenticationConverter<T extends BaseGrantAuthen
      * @param request HTTP请求对象
      * @param token   已创建的认证Token对象
      */
-    public void setTokenResult(HttpServletRequest request, T token) {}
+    public void setTokenResult(HttpServletRequest request, T token) {
+        // 默认空实现，由需要补充 Token 属性的子类按需重写
+    }
 
     /**
      * 将HTTP请求转换为认证对象
@@ -96,7 +101,6 @@ public abstract class BaseGrantAuthenticationConverter<T extends BaseGrantAuthen
      * @throws OAuth2AuthenticationException 当参数校验失败时抛出
      */
     @Override
-    @SneakyThrows
     public Authentication convert(HttpServletRequest request) {
 
         // 缓存当前转换器支持的授权类型，避免同一方法内重复调用
@@ -113,18 +117,18 @@ public abstract class BaseGrantAuthenticationConverter<T extends BaseGrantAuthen
         // 获取请求中的参数
         MultiValueMap<String, String> parameters = getParameters(request);
 
-        // scope 为可选参数；缓存是否携带 scope 的判断结果，避免同一方法内重复调用
-        String scope = parameters.getFirst(OAuth2ParameterNames.SCOPE);
+        // scope 为可选参数；单次读取值列表完成非空与唯一性校验，避免重复查询同一键
+        List<String> scopeValues = parameters.get(OAuth2ParameterNames.SCOPE);
+        String scope = scopeValues == null || scopeValues.isEmpty() ? null : scopeValues.get(0);
         boolean hasScope = StringUtils.hasText(scope);
-        if (hasScope
-                && parameters.get(OAuth2ParameterNames.SCOPE).size() != 1) {
+        if (hasScope && scopeValues.size() != 1) {
             throw new OAuth2AuthenticationException(new OAuth2Error(OAuth2ErrorCodes.INVALID_REQUEST,
                     "OAuth 2.0 Parameter: " + OAuth2ParameterNames.SCOPE, ACCESS_TOKEN_REQUEST_ERROR_URI));
         }
         Set<String> requestedScopes = null;
         if (hasScope) {
             requestedScopes = new HashSet<>(
-                    Arrays.asList(StringUtils.delimitedListToStringArray(scope, SymbolConstant.COMMA)));
+                    List.of(StringUtils.delimitedListToStringArray(scope, SymbolConstant.COMMA)));
         }
 
         // 参数检查
@@ -139,13 +143,32 @@ public abstract class BaseGrantAuthenticationConverter<T extends BaseGrantAuthen
             }
         });
 
-        T token = tokenClass.getDeclaredConstructor(AuthorizationGrantType.class,
-                Authentication.class, Set.class, Map.class)
-                .newInstance(new AuthorizationGrantType(supportedGrantType), clientPrincipal,
-                requestedScopes, additionalParameters);
+        T token = createToken(supportedGrantType, clientPrincipal, requestedScopes, additionalParameters);
         setTokenResult(request, token);
 
         return token;
+    }
+
+    /**
+     * 反射创建当前泛型对应的认证令牌实例
+     *
+     * @param grantType 授权类型
+     * @param clientPrincipal 客户端认证信息
+     * @param requestedScopes 请求的授权范围，可为 null
+     * @param additionalParameters 附加参数
+     * @return 认证令牌实例
+     * @throws IllegalStateException 反射创建令牌实例失败（构造器缺失或访问受限）时抛出
+     */
+    private T createToken(String grantType, Authentication clientPrincipal, Set<String> requestedScopes,
+            Map<String, Object> additionalParameters) {
+        try {
+            return tokenClass.getDeclaredConstructor(AuthorizationGrantType.class,
+                    Authentication.class, Set.class, Map.class)
+                    .newInstance(new AuthorizationGrantType(grantType), clientPrincipal,
+                            requestedScopes, additionalParameters);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("创建自定义授权认证令牌失败: " + tokenClass.getName(), e);
+        }
     }
 
     /**

@@ -44,7 +44,8 @@ public class OauthTokenServiceImpl implements OauthTokenService {
      * 内省访问令牌
      *
      * @param token 访问令牌
-     * @return 内省声明集合；令牌无效（授权记录不存在、已失效或客户端未注册）时返回 active=false
+     * @return 内省声明集合；令牌无效（授权记录不存在、已失效或客户端未注册）时
+     * 返回 active=false
      */
     @Override
     public Map<String, Object> introspect(String token) {

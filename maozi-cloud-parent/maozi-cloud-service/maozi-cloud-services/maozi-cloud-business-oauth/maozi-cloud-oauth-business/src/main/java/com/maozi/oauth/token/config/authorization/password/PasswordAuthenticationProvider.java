@@ -1,7 +1,6 @@
 package com.maozi.oauth.token.config.authorization.password;
 
 import com.maozi.oauth.token.config.authorization.base.BaseGrantAuthenticationProvider;
-import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.oauth2.core.endpoint.OAuth2ParameterNames;
 import org.springframework.stereotype.Component;
@@ -20,7 +19,6 @@ import java.util.Map;
  * @date 2026/11/08
  */
 @Component
-@RequiredArgsConstructor
 public class PasswordAuthenticationProvider extends BaseGrantAuthenticationProvider<PasswordAuthenticationToken> {
 
     /**
@@ -38,6 +36,7 @@ public class PasswordAuthenticationProvider extends BaseGrantAuthenticationProvi
 
         // 从附加参数中取出用户名和密码
         Map<String, Object> additionalParameters = authentication.getAdditionalParameters();
+        // 基类构造已兜底为空 Map，此处可直接读取
         String username = (String) additionalParameters.get(OAuth2ParameterNames.USERNAME);
         String password = (String) additionalParameters.get(OAuth2ParameterNames.PASSWORD);
 

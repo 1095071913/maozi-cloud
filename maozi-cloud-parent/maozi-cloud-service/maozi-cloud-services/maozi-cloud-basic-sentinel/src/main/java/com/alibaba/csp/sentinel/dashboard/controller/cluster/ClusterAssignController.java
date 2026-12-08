@@ -46,78 +46,106 @@ import java.util.Set;
 public class ClusterAssignController {
 
     /** 日志记录器。 */
-    private static final Logger logger = LoggerFactory.getLogger(ClusterAssignController.class);
+    private static final Logger LOGGER = LoggerFactory.getLogger(ClusterAssignController.class);
+
+    /** 应用名称为空时的错误提示。 */
+    private static final String APP_EMPTY_MSG = "app cannot be null or empty";
+
+    /** 请求体非法时的错误提示。 */
+    private static final String BAD_REQUEST_BODY_MSG = "bad request body";
 
     /** 为机器应用或解绑集群角色分配的服务。 */
     private final ClusterAssignService clusterAssignService;
 
-    /** 注入集群分配服务。 */
+    /**
+     * 注入集群分配服务。
+     *
+     * @param clusterAssignService 集群角色分配服务
+     */
     public ClusterAssignController(ClusterAssignService clusterAssignService) {
         this.clusterAssignService = clusterAssignService;
     }
 
-    /** 将全量集群分配（server 映射及剩余 client 列表）应用到应用的全部机器。 */
+    /**
+     * 将全量集群分配（server 映射及剩余 client 列表）应用到应用的全部机器。
+     *
+     * @param app           应用名称
+     * @param assignRequest 全量集群分配请求
+     * @return 集群分配执行结果
+     */
     @PostMapping("/all_server/{app}")
     public Result<ClusterAppAssignResultVO> apiAssignAllClusterServersOfApp(@PathVariable String app,
             @RequestBody ClusterAppFullAssignRequest assignRequest) {
         if (StringUtil.isEmpty(app)) {
-            return Result.ofFail(Result.CODE_ERROR, "app cannot be null or empty");
+            return Result.ofFail(Result.CODE_ERROR, APP_EMPTY_MSG);
         }
         if (assignRequest == null) {
-            return Result.ofFail(Result.CODE_ERROR, "bad request body");
+            return Result.ofFail(Result.CODE_ERROR, BAD_REQUEST_BODY_MSG);
         }
         // 缓存集群分配映射与剩余机器列表，避免同一方法内重复调用
         List<ClusterAppAssignMap> clusterMap = assignRequest.getClusterMap();
         Set<String> remainingList = assignRequest.getRemainingList();
         if (clusterMap == null || remainingList == null) {
-            return Result.ofFail(Result.CODE_ERROR, "bad request body");
+            return Result.ofFail(Result.CODE_ERROR, BAD_REQUEST_BODY_MSG);
         }
         try {
             return Result.ofSuccess(clusterAssignService.applyAssignToApp(app, clusterMap, remainingList));
         } catch (Exception e) {
-            logger.error("Error when assigning full cluster servers for app: {}", app, e);
+            LOGGER.error("Error when assigning full cluster servers for app: {}", app, e);
             return Result.ofFail(Result.CODE_ERROR, e.getMessage());
         }
     }
 
-    /** 应用单个集群 server 的分配，将其 clusterMap 条目包装为列表处理。 */
+    /**
+     * 应用单个集群 server 的分配，将其 clusterMap 条目包装为列表处理。
+     *
+     * @param app           应用名称
+     * @param assignRequest 单个集群 server 分配请求
+     * @return 集群分配执行结果
+     */
     @PostMapping("/single_server/{app}")
     public Result<ClusterAppAssignResultVO> apiAssignSingleClusterServersOfApp(@PathVariable String app,
             @RequestBody ClusterAppSingleServerAssignRequest assignRequest) {
         if (StringUtil.isEmpty(app)) {
-            return Result.ofFail(Result.CODE_ERROR, "app cannot be null or empty");
+            return Result.ofFail(Result.CODE_ERROR, APP_EMPTY_MSG);
         }
         if (assignRequest == null) {
-            return Result.ofFail(Result.CODE_ERROR, "bad request body");
+            return Result.ofFail(Result.CODE_ERROR, BAD_REQUEST_BODY_MSG);
         }
         // 缓存集群分配映射，避免同一方法内重复调用
         ClusterAppAssignMap clusterMap = assignRequest.getClusterMap();
         if (clusterMap == null) {
-            return Result.ofFail(Result.CODE_ERROR, "bad request body");
+            return Result.ofFail(Result.CODE_ERROR, BAD_REQUEST_BODY_MSG);
         }
         try {
             return Result.ofSuccess(clusterAssignService.applyAssignToApp(app, Collections.singletonList(clusterMap),
                     assignRequest.getRemainingList()));
         } catch (Exception e) {
-            logger.error("Error when assigning single cluster servers for app: {}", app, e);
+            LOGGER.error("Error when assigning single cluster servers for app: {}", app, e);
             return Result.ofFail(Result.CODE_ERROR, e.getMessage());
         }
     }
 
-    /** 按指定机器 id 解绑应用对应的集群 server。 */
+    /**
+     * 按指定机器 id 解绑应用对应的集群 server。
+     *
+     * @param app        应用名称
+     * @param machineIds 待解绑机器 ID 集合
+     * @return 集群解绑执行结果
+     */
     @PostMapping("/unbind_server/{app}")
     public Result<ClusterAppAssignResultVO> apiUnbindClusterServersOfApp(@PathVariable String app,
             @RequestBody Set<String> machineIds) {
         if (StringUtil.isEmpty(app)) {
-            return Result.ofFail(Result.CODE_ERROR, "app cannot be null or empty");
+            return Result.ofFail(Result.CODE_ERROR, APP_EMPTY_MSG);
         }
         if (machineIds == null || machineIds.isEmpty()) {
-            return Result.ofFail(Result.CODE_ERROR, "bad request body");
+            return Result.ofFail(Result.CODE_ERROR, BAD_REQUEST_BODY_MSG);
         }
         try {
             return Result.ofSuccess(clusterAssignService.unbindClusterServers(app, machineIds));
         } catch (Exception e) {
-            logger.error("Error when unbinding cluster server {} for app <{}>", machineIds, app, e);
+            LOGGER.error("Error when unbinding cluster server {} for app <{}>", machineIds, app, e);
             return Result.ofFail(Result.CODE_ERROR, e.getMessage());
         }
     }

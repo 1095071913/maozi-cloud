@@ -111,7 +111,7 @@ public class DatabaseInitBeanFactoryPostProcessor implements BeanFactoryPostProc
                 }
             }
 
-        } catch (Exception e) {
+        } catch (SQLException e) {
             throw new IllegalStateException("数据库初始化失败: " + dbName, e);
         }
 

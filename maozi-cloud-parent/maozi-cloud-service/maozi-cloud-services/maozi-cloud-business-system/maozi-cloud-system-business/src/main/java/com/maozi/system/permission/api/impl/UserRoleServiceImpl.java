@@ -16,7 +16,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.function.Consumer;
+import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -85,38 +86,52 @@ public class UserRoleServiceImpl extends BaseServiceImpl<UserRoleMapper, UserRol
 
         if (CollectionUtil.isNotEmpty(bindRoleIds)) {
 
-            Consumer<Long> consumer = (roleId) -> {
+            // 过滤 null 元素并去重（入参为 List，可能含重复角色 ID）
+            Set<Long> validBindIds = bindRoleIds.stream()
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.toSet());
 
-                // 入参中的 null 元素不参与绑定
-                if (ObjectUtil.isNull(roleId)) {
-                    return;
+            if (!validBindIds.isEmpty()) {
+                // 批量查询该用户已绑定的角色 ID，避免循环逐条 count（N+1 SQL）
+                Set<Long> boundIds = super.list(Wrappers.<UserRoleDO>lambdaQuery()
+                        .select(UserRoleDO::getRoleId)
+                        .eq(UserRoleDO::getUserId, userId)
+                        .in(UserRoleDO::getRoleId, validBindIds))
+                        .stream()
+                        .map(UserRoleDO::getRoleId)
+                        .collect(Collectors.toSet());
+
+                List<Long> unboundCandidates = validBindIds.stream()
+                        .filter(roleId -> !boundIds.contains(roleId))
+                        .toList();
+
+                if (!unboundCandidates.isEmpty()) {
+                    // 批量校验待绑定角色真实存在，再一次性批量插入
+                    Set<Long> existingRoleIds = roleService.listExistingIds(unboundCandidates);
+                    List<UserRoleDO> toSave = unboundCandidates.stream()
+                            .filter(existingRoleIds::contains)
+                            .<UserRoleDO>map(roleId -> UserRoleDO.builder().userId(userId).roleId(roleId).build())
+                            .toList();
+                    if (!toSave.isEmpty()) {
+                        super.saveBatch(toSave);
+                    }
                 }
-
-                UserRoleDO domainSave = UserRoleDO.builder().userId(userId).roleId(roleId).build();
-                // 绑定关系不存在且角色存在时才保存，避免重复绑定
-                if (super.count(Wrappers.lambdaQuery(domainSave)) < 1 && roleService.has(roleId)) {
-                    super.save(domainSave);
-                }
-
-            };
-
-            bindRoleIds.forEach(consumer);
+            }
 
         }
 
         if (CollectionUtil.isNotEmpty(unbindRoleIds)) {
 
-            Consumer<Long> consumer = (roleId) -> {
+            // 过滤 null 元素：否则条件缺失角色维度可能误删该用户的全部角色绑定
+            Set<Long> validUnbindIds = unbindRoleIds.stream()
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.toSet());
 
-                // 入参中的 null 元素不参与解绑：否则条件只剩用户ID，会删除该用户的全部角色绑定
-                if (ObjectUtil.isNull(roleId)) {
-                    return;
-                }
-
-                super.remove(Wrappers.lambdaQuery(UserRoleDO.builder().userId(userId).roleId(roleId).build()));
-            };
-
-            unbindRoleIds.forEach(consumer);
+            if (!validUnbindIds.isEmpty()) {
+                super.remove(Wrappers.<UserRoleDO>lambdaQuery()
+                        .eq(UserRoleDO::getUserId, userId)
+                        .in(UserRoleDO::getRoleId, validUnbindIds));
+            }
 
         }
 
@@ -135,6 +150,7 @@ public class UserRoleServiceImpl extends BaseServiceImpl<UserRoleMapper, UserRol
         wrapper.select(UserRoleDO::getRoleId);
         wrapper.eq(UserRoleDO::getUserId, userId);
 
+        // 返回标准 ArrayList 以兼容 Dubbo Hessian2 序列化
         return super.list(wrapper).stream().map(UserRoleDO::getRoleId).collect(Collectors.toList());
 
     }
@@ -172,6 +188,7 @@ public class UserRoleServiceImpl extends BaseServiceImpl<UserRoleMapper, UserRol
         wrapper.select(UserRoleDO::getUserId);
         wrapper.eq(UserRoleDO::getRoleId, roleId);
 
+        // 返回标准 ArrayList 以兼容 Dubbo Hessian2 序列化
         return super.list(wrapper).stream().map(UserRoleDO::getUserId).collect(Collectors.toList());
 
     }
@@ -188,7 +205,7 @@ public class UserRoleServiceImpl extends BaseServiceImpl<UserRoleMapper, UserRol
         // 用户ID为空时删除条件为空，会演变为全表删除，必须先校验
         ObjectUtil.checkConditionThrowError(ObjectUtil.isNotNull(userId), SystemErrorCode.PARAM_ERROR,
                 USER_ID_REQUIRED_MESSAGE);
-        super.remove(Wrappers.lambdaQuery(UserRoleDO.builder().userId(userId).build()));
+        super.remove(Wrappers.<UserRoleDO>lambdaQuery().eq(UserRoleDO::getUserId, userId));
     }
 
 }

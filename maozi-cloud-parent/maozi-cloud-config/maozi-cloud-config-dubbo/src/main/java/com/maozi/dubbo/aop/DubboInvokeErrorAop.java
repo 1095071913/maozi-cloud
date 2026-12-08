@@ -23,9 +23,8 @@ import java.util.regex.Pattern;
 /**
  * 远程调用异常处理切面
  * <p>
- * 拦截 RPC 接口层方法（匹配 {@code api.rpc} 包），抛出异常时记录错误日志
- * 并返回统一的错误结果，避免异常向上层传播；按包路径第 6 段是否为 {@code impl}
- * 重抛异常的防御分支在当前切点下不可达。
+ * 拦截 RPC 接口层方法（匹配 {@code api.rpc} 包），抛出 {@link Exception} 时记录错误日志
+ * 并返回统一的错误结果，避免常规异常向上层传播；JVM {@link Error} 不拦截、原样上抛。
  * </p>
  *
  * @author maozi
@@ -36,14 +35,8 @@ import java.util.regex.Pattern;
 @Component
 public class DubboInvokeErrorAop {
 
-    /** impl 包名标识，用于区分接口调用和实现调用 */
-    private static final String IMPL = "impl";
-
     /** 服务名在包路径中的段下标：com.maozi.{服务名}.{模块名}.{层级}.rpc.{类名} */
     private static final int SERVICE_NAME_SEGMENT_INDEX = 2;
-
-    /** 层级段（rpc/impl）在包路径中的段下标：com.maozi.{服务名}.{模块名}.{层级}.rpc.{类名} */
-    private static final int RPC_SEGMENT_INDEX = 5;
 
     /** 包名分隔符切分模式（预编译） */
     private static final Pattern DOT_SPLIT_PATTERN = Pattern.compile("\\.");
@@ -65,36 +58,28 @@ public class DubboInvokeErrorAop {
      *
      * @param proceedingJoinPoint AOP 连接点
      * @return 调用结果，异常时返回错误结果
-     * @throws Throwable 非接口层调用时向上抛出原始异常
+     * @throws Throwable 包路径不符合约定或发生 JVM Error 时向上抛出原始异常
      */
     @Around(POINT)
     public Object doAround(ProceedingJoinPoint proceedingJoinPoint) throws Throwable {
 
-        // 尝试执行目标方法，如果正常返回则直接返回结果
+        // 尝试执行目标方法，如果正常返回则直接返回结果；仅捕获 Exception，避免吞掉 JVM Error
         try {
             return proceedingJoinPoint.proceed();
-        } catch (Throwable e) {
+        } catch (Exception e) {
 
             // 缓存方法签名信息与类全限定名，避免同一方法内重复调用
             Signature signature = proceedingJoinPoint.getSignature();
             String declaringTypeName = signature.getDeclaringTypeName();
 
-            // 解析被调用类的全限定名，按 "." 分割以提取包路径中的各段信息
+            // 解析被调用类的全限定名，按 "." 分割以提取包路径中的服务名
             // 包路径格式约定为：com.maozi.{服务名}.{模块名}.{层级}.rpc.{类名}
             String[] remoteInvokeClassSplit = DOT_SPLIT_PATTERN
                     .split(declaringTypeName);
 
-            // 包路径段数不足（切点调整或类移动后无法按约定解析）时
+            // 包路径段数不足（切点调整或类移动后无法按约定解析服务名）时
             // 直接抛出原始异常，避免数组越界
-            if (remoteInvokeClassSplit.length <= RPC_SEGMENT_INDEX) {
-                throw e;
-            }
-
-            // 判断是否为接口层调用：按层级段下标取值，对应包路径中 api 下的子包名。
-            // 当前切点限定的子包名恒为 "rpc"，下方条件恒不成立；
-            // 若未来切点扩展到 api.impl 包，此处可让实现层内部调用的异常继续向上抛出
-            if (IMPL.equals(remoteInvokeClassSplit[RPC_SEGMENT_INDEX])) {
-                // impl 层的调用直接抛出原始异常（当前切点下不可达，见类注释说明）
+            if (remoteInvokeClassSplit.length <= SERVICE_NAME_SEGMENT_INDEX) {
                 throw e;
             }
 

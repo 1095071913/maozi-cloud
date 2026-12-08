@@ -38,7 +38,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 
@@ -53,8 +53,17 @@ import java.util.List;
 @RequestMapping("/degrade")
 public class DegradeController {
 
+    /** 合法 TCP/UDP 端口的最大值。 */
+    private static final int MAX_PORT = 65535;
+
+    /** 慢调用比例及异常比例阈值的最大合法值。 */
+    private static final double MAX_RATIO_THRESHOLD = 1.0D;
+
+    /** 发布降级规则失败时的日志模板。 */
+    private static final String PUBLISH_FAILED_LOG = "Publish degrade rules failed, app={}";
+
     /** 日志记录器。 */
-    private static final Logger logger = LoggerFactory.getLogger(DegradeController.class);
+    private static final Logger LOGGER = LoggerFactory.getLogger(DegradeController.class);
 
     /** 存储降级规则实体的内存仓储。 */
     private final RuleRepository<DegradeRuleEntity, Long> repository;
@@ -65,7 +74,14 @@ public class DegradeController {
     /** 向指定应用推送降级规则的发布者。 */
     private final DynamicRulePublisher<List<DegradeRuleEntity>> rulePublisher;
 
-    /** 注入规则仓储、应用管理、规则提供者与发布者。 */
+    /**
+     * 注入规则仓储、应用管理、规则提供者与发布者。
+     *
+     * @param repository    降级规则内存仓储
+     * @param appManagement 应用与机器管理服务
+     * @param ruleProvider  动态降级规则提供者
+     * @param rulePublisher 动态降级规则发布者
+     */
     public DegradeController(RuleRepository<DegradeRuleEntity, Long> repository, AppManagement appManagement,
             @Qualifier("degradeRuleNacosProvider") DynamicRuleProvider<List<DegradeRuleEntity>> ruleProvider,
             @Qualifier("degradeRuleNacosPublisher") DynamicRulePublisher<List<DegradeRuleEntity>> rulePublisher) {
@@ -77,6 +93,11 @@ public class DegradeController {
 
     /**
      * 从 Nacos 拉取应用的降级规则，为每条规则补充指定机器信息后持久化到仓储并返回。
+     *
+     * @param app  应用名称
+     * @param ip   机器 IP
+     * @param port 机器端口
+     * @return 降级规则实体列表结果
      */
     @GetMapping("/rules.json")
     @AuthAction(PrivilegeTypeEnum.READ_RULE)
@@ -90,6 +111,9 @@ public class DegradeController {
         if (port == null) {
             return Result.ofFail(Result.CODE_ERROR, "port can't be null");
         }
+        if (port <= 0 || port > MAX_PORT) {
+            return Result.ofFail(Result.CODE_ERROR, "port should be in (0, 65535]");
+        }
         if (!appManagement.isValidMachineOfApp(app, ip)) {
             return Result.ofFail(Result.CODE_ERROR, "given ip does not belong to given app");
         }
@@ -98,7 +122,7 @@ public class DegradeController {
 
             // 规则提供者未返回数据时按空规则集处理，避免遍历 null 抛 NPE
             if (rules == null) {
-                rules = new ArrayList<>();
+                rules = Collections.emptyList();
             }
 
             for (DegradeRuleEntity entity : rules) {
@@ -109,12 +133,17 @@ public class DegradeController {
             rules = repository.saveAll(rules);
             return Result.ofSuccess(rules);
         } catch (Exception e) {
-            logger.error("Error when querying degrade rules", e);
+            LOGGER.error("Error when querying degrade rules", e);
             return Result.ofThrowable(Result.CODE_ERROR, e);
         }
     }
 
-    /** 校验通过后新增降级规则，并将应用的规则推送至 Nacos。 */
+    /**
+     * 校验通过后新增降级规则，并将应用的规则推送至 Nacos。
+     *
+     * @param entity 待新增的降级规则实体
+     * @return 新增后的降级规则实体结果
+     */
     @PostMapping("/rule")
     @AuthAction(PrivilegeTypeEnum.WRITE_RULE)
     public Result<DegradeRuleEntity> apiAddRule(@RequestBody DegradeRuleEntity entity) {
@@ -126,24 +155,31 @@ public class DegradeController {
         // 新增规则由仓储重新生成 id，忽略请求体携带的 id，避免误覆盖已有规则
         entity.setId(null);
         entity.setGmtCreateAndModified(new Date());
+        DegradeRuleEntity saved;
         try {
-            entity = repository.save(entity);
-            if (entity == null) {
+            saved = repository.save(entity);
+            if (saved == null) {
                 return Result.ofFail(Result.CODE_ERROR, "Failed to save degrade rule");
             }
         } catch (Exception e) {
-            logger.error("Failed to add new degrade rule, app={}, ip={}", entity.getApp(), entity.getIp(), e);
+            LOGGER.error("Failed to add new degrade rule, app={}, ip={}", entity.getApp(), entity.getIp(), e);
             return Result.ofThrowable(Result.CODE_ERROR, e);
         }
         // 缓存应用名，规则推送与失败日志共用，避免同一方法内重复调用
-        String app = entity.getApp();
+        String app = saved.getApp();
         if (!publishRules(app)) {
-            logger.warn("Publish degrade rules failed, app={}", app);
+            LOGGER.warn(PUBLISH_FAILED_LOG, app);
         }
-        return Result.ofSuccess(entity);
+        return Result.ofSuccess(saved);
     }
 
-    /** 更新指定 id 的规则（app/ip/port/id/gmtCreate 沿用旧实体），并推送应用的规则。 */
+    /**
+     * 更新指定 id 的规则（app/ip/port/id/gmtCreate 沿用旧实体），并推送应用的规则。
+     *
+     * @param id     规则 ID
+     * @param entity 待更新的降级规则实体
+     * @return 更新后的降级规则实体结果
+     */
     @PutMapping("/rule/{id}")
     @AuthAction(PrivilegeTypeEnum.WRITE_RULE)
     public Result<DegradeRuleEntity> apiUpdateRule(@PathVariable("id") Long id,
@@ -172,24 +208,30 @@ public class DegradeController {
 
         entity.setGmtCreate(oldEntity.getGmtCreate());
         entity.setGmtModified(new Date());
+        DegradeRuleEntity saved;
         try {
-            entity = repository.save(entity);
-            if (entity == null) {
+            saved = repository.save(entity);
+            if (saved == null) {
                 return Result.ofFail(Result.CODE_ERROR, "Failed to save degrade rule");
             }
         } catch (Exception e) {
-            logger.error("Failed to save degrade rule, id={}, rule={}", id, entity, e);
+            LOGGER.error("Failed to save degrade rule, id={}, rule={}", id, entity, e);
             return Result.ofThrowable(Result.CODE_ERROR, e);
         }
         // 缓存应用名，规则推送与失败日志共用，避免同一方法内重复调用
-        String app = entity.getApp();
+        String app = saved.getApp();
         if (!publishRules(app)) {
-            logger.warn("Publish degrade rules failed, app={}", app);
+            LOGGER.warn(PUBLISH_FAILED_LOG, app);
         }
-        return Result.ofSuccess(entity);
+        return Result.ofSuccess(saved);
     }
 
-    /** 删除指定 id 的规则并推送应用的规则；id 不存在时直接成功返回（数据为 null）。 */
+    /**
+     * 删除指定 id 的规则并推送应用的规则；id 不存在时直接成功返回（数据为 null）。
+     *
+     * @param id 规则 ID
+     * @return 删除的规则 ID 结果
+     */
     @DeleteMapping("/rule/{id}")
     @AuthAction(PrivilegeTypeEnum.DELETE_RULE)
     public Result<Long> delete(@PathVariable("id") Long id) {
@@ -205,31 +247,40 @@ public class DegradeController {
         try {
             repository.delete(id);
         } catch (Exception e) {
-            logger.error("Failed to delete degrade rule, id={}", id, e);
+            LOGGER.error("Failed to delete degrade rule, id={}", id, e);
             return Result.ofThrowable(Result.CODE_ERROR, e);
         }
         // 缓存应用名，规则推送与失败日志共用，避免同一方法内重复调用
         String app = oldEntity.getApp();
         if (!publishRules(app)) {
-            logger.warn("Publish degrade rules failed, app={}", app);
+            LOGGER.warn(PUBLISH_FAILED_LOG, app);
         }
         return Result.ofSuccess(id);
     }
 
-    /** 将应用在本地的全部规则推送至 Nacos；出错时返回 false。 */
+    /**
+     * 将应用在本地的全部规则推送至 Nacos；出错时返回 false。
+     *
+     * @param app 应用名称
+     * @return 推送成功返回 true，失败返回 false
+     */
     private boolean publishRules(String app) {
         try {
             List<DegradeRuleEntity> rules = repository.findAllByApp(app);
             rulePublisher.publish(app, rules);
             return true;
         } catch (Exception e) {
-            logger.error("Error when publishing degrade rules to Nacos, app={}", app, e);
+            LOGGER.error("Error when publishing degrade rules to Nacos, app={}", app, e);
             return false;
         }
     }
 
     /**
      * 先通过公共校验器校验机器字段，再校验降级规则特有字段；返回首个错误结果，校验通过返回 null。
+     *
+     * @param entity 待校验的降级规则实体
+     * @param <R>    结果数据类型
+     * @return 错误结果，校验通过返回 null
      */
     private <R> Result<R> checkEntityInternal(DegradeRuleEntity entity) {
         Result<R> baseResult = RuleEntityValidator.checkBaseFields(entity, appManagement);
@@ -272,10 +323,10 @@ public class DegradeController {
                 return Result.ofFail(Result.CODE_ERROR,
                         "SlowRatioThreshold is required for slow request ratio strategy");
             }
-            if (slowRatio < 0 || slowRatio > 1) {
+            if (slowRatio < 0 || slowRatio > MAX_RATIO_THRESHOLD) {
                 return Result.ofFail(Result.CODE_ERROR, "SlowRatioThreshold should be in range: [0.0, 1.0]");
             }
-        } else if (strategy == RuleConstant.DEGRADE_GRADE_EXCEPTION_RATIO && threshold > 1) {
+        } else if (strategy == RuleConstant.DEGRADE_GRADE_EXCEPTION_RATIO && threshold > MAX_RATIO_THRESHOLD) {
             return Result.ofFail(Result.CODE_ERROR, "Ratio threshold should be in range: [0.0, 1.0]");
         }
         return null;

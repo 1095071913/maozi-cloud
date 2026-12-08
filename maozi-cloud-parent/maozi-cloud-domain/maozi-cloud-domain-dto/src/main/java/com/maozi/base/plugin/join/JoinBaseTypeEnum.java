@@ -25,6 +25,12 @@ public enum JoinBaseTypeEnum {
 
     ;
 
+    /** 关联类型标识 */
+    private final String type;
+
+    /** 关联类型名称 */
+    private final String name;
+
     /**
      * 按关联类型标识和名称构造枚举实例
      *
@@ -38,13 +44,5 @@ public enum JoinBaseTypeEnum {
         this.name = name;
 
     }
-
-    /** 关联类型标识 */
-    @Getter
-    private final String type;
-
-    /** 关联类型名称 */
-    @Getter
-    private final String name;
 
 }

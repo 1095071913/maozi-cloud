@@ -18,7 +18,7 @@ public class Application extends BaseApplication {
      * @param args 启动参数，由命令行传入
      */
     public static void main(String[] args) {
-        applicationRun(args);
+        BaseApplication.applicationRun(args);
     }
 
 }

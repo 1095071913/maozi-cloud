@@ -43,7 +43,7 @@ public class AuthenticationEntryPoint implements org.springframework.security.we
         // 从异常链第二层提取 BusinessResultException，否则回退为默认认证错误码
         ErrorResult<?> errorResult;
         Throwable cause = ObjectUtil.isNotNull(causeException) ? causeException.getCause() : null;
-        if (ObjectUtil.isNotNull(cause) && cause instanceof BusinessResultException businessResultException) {
+        if (cause instanceof BusinessResultException businessResultException) {
 
             errorResult = businessResultException.getErrorResult().autoIdentifyHttpCode();
             if (errorResult.isSystemError()) {

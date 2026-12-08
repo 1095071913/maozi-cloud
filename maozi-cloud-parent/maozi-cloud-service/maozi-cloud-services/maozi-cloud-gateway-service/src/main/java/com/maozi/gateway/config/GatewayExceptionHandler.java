@@ -96,11 +96,10 @@ public class GatewayExceptionHandler implements ErrorWebExceptionHandler {
      * 以传入的异常处理结果构造 JSON 格式的错误响应返回给客户端。
      * </p>
      *
-     * @param request 服务端请求对象
      * @param result 异常处理结果
      * @return 包含错误信息的 ServerResponse
      */
-    protected Mono<ServerResponse> renderErrorResponse(ServerRequest request, ErrorResult<?> result) {
+    protected Mono<ServerResponse> renderErrorResponse(ErrorResult<?> result) {
         return ServerResponse.status(result.getHttpCode()).contentType(MediaType.APPLICATION_JSON)
                 .body(BodyInserters.fromValue(result));
     }
@@ -212,8 +211,10 @@ public class GatewayExceptionHandler implements ErrorWebExceptionHandler {
             LogUtil.error(log, logs, e);
 
         } finally {
-            // 无论构建日志或记录日志是否异常，都清理 MDC 上下文，防止线程复用导致数据泄漏
-            MDC.remove(TraceIdContext.MDC_TRACE_ID_KEY);
+            // 仅清理本方法写入的自定义 traceId，避免在 OTel 已接管 MDC 时误清其 trace_id
+            if (Objects.nonNull(traceId)) {
+                MDC.remove(TraceIdContext.MDC_TRACE_ID_KEY);
+            }
         }
 
         // 如果响应已提交（已发送给客户端），则无法修改，直接返回异常
@@ -223,10 +224,10 @@ public class GatewayExceptionHandler implements ErrorWebExceptionHandler {
 
         // 创建新的 ServerRequest 并路由到错误响应处理器
         ServerRequest newRequest = ServerRequest.create(exchange, this.messageReaders);
-        return RouterFunctions.route(RequestPredicates.all(), (req) -> renderErrorResponse(req, result))
+        return RouterFunctions.route(RequestPredicates.all(), req -> renderErrorResponse(result))
                 .route(newRequest)
-                .switchIfEmpty(Mono.error(e)).flatMap((handler) -> handler.handle(newRequest))
-                .flatMap((response) -> write(exchange, response));
+                .switchIfEmpty(Mono.error(e)).flatMap(handler -> handler.handle(newRequest))
+                .flatMap(response -> write(exchange, response));
     }
 
 }

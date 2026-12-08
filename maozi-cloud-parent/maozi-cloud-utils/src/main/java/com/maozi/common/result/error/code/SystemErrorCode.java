@@ -13,9 +13,6 @@ package com.maozi.common.result.error.code;
  */
 public final class SystemErrorCode extends BaseErrorCode {
 
-    /** 私有构造器，防止常量类被实例化（错误码以静态常量形式提供，无需实例） */
-    private SystemErrorCode() {}
-
     /** 业务异常默认码 */
     public static final Integer BUSINESS_ERROR_DEFAULT_CODE = 400;
 
@@ -96,5 +93,8 @@ public final class SystemErrorCode extends BaseErrorCode {
 
     /** 资源已存在 */
     public static final ErrorCode DATA_EXIST_ERROR = new ErrorCode(100002, "资源已存在");
+
+    /** 私有构造器，防止常量类被实例化（错误码以静态常量形式提供，无需实例） */
+    private SystemErrorCode() {}
 
 }

@@ -1,7 +1,6 @@
 package com.maozi.common.context;
 
 import jakarta.annotation.Resource;
-import lombok.Data;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.context.annotation.ScopedProxyMode;
@@ -19,7 +18,6 @@ import org.springframework.stereotype.Component;
  * @author maozi
  * @date 2026/11/08
  */
-@Data
 @Component(ApplicationEnvironmentContext.CLASS_NAME)
 @RefreshScope(proxyMode = ScopedProxyMode.NO)
 public class ApplicationEnvironmentContext {

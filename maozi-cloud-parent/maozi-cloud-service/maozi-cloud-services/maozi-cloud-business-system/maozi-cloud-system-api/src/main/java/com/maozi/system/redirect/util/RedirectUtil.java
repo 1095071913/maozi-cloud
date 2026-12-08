@@ -17,11 +17,11 @@ import jakarta.servlet.http.HttpServletResponse;
  */
 public final class RedirectUtil {
 
-    /** 私有构造器，防止工具类被实例化 */
-    private RedirectUtil() {}
-
     /** 重定向指示响应头名称 */
     public static final String REDIRECT_KEY = "X-Redirect";
+
+    /** 私有构造器，防止工具类被实例化 */
+    private RedirectUtil() {}
 
     /**
      * 设置重定向指示响应头

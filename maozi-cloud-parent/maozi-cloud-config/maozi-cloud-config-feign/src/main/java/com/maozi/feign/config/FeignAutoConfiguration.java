@@ -1,5 +1,6 @@
 package com.maozi.feign.config;
 
+import com.maozi.common.context.ApplicationEnvironmentContext;
 import org.springframework.cloud.openfeign.EnableFeignClients;
 import org.springframework.context.annotation.Configuration;
 
@@ -15,5 +16,5 @@ import org.springframework.context.annotation.Configuration;
  * @date 2026/11/08
  */
 @Configuration
-@EnableFeignClients(basePackages = "com.maozi.*.*.api.rest")
+@EnableFeignClients(basePackages = ApplicationEnvironmentContext.PACKAGE_PREFIX + ".*.*.api.rest")
 public class FeignAutoConfiguration {}

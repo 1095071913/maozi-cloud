@@ -22,6 +22,6 @@ public interface RpcUserInfoService {
      * @return 系统用户信息结果
      * @throws com.maozi.common.result.error.exception.BusinessResultException 用户不存在时抛出
      */
-    AbstractBaseResult<SystemUserDTO> getResult(Long id, String ... columns);
+    AbstractBaseResult<SystemUserDTO> getResult(Long id, String... columns);
 
 }

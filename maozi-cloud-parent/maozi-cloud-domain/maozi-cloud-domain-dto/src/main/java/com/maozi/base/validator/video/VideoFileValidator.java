@@ -24,14 +24,6 @@ public class VideoFileValidator implements ConstraintValidator<VideoFile, Multip
     private static final String VIDEO_CONTENT_TYPE_PREFIX = "video/";
 
     /**
-     * 初始化校验器
-     *
-     * @param constraintAnnotation 注解实例
-     */
-    @Override
-    public void initialize(VideoFile constraintAnnotation) {}
-
-    /**
      * 校验上传文件是否为视频格式
      *
      * @param file 上传的文件

@@ -6,8 +6,10 @@ import com.fasterxml.jackson.databind.JavaType;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.type.TypeFactory;
 import com.maozi.db.handler.JacksonTypeHandler;
-import com.maozi.oauth.client.api.impl.ClientServiceImpl;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.jackson2.SecurityJackson2Modules;
+import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
+import org.springframework.security.oauth2.server.authorization.jackson2.OAuth2AuthorizationServerJackson2Module;
 
 import java.lang.reflect.Field;
 
@@ -25,8 +27,21 @@ import java.lang.reflect.Field;
 @Slf4j
 public class Oauth2SettingsTypeHandler extends JacksonTypeHandler {
 
-    /** OAuth2专用的ObjectMapper，复用ClientServiceImpl中已注册安全模块的实例 */
-    private static final ObjectMapper OAUTH2_OBJECT_MAPPER = ClientServiceImpl.OAUTH_OBJECT_MAPPER;
+    /** OAuth2专用的ObjectMapper，注册Spring Security OAuth2安全模块，仅供本处理器使用 */
+    private static final ObjectMapper OAUTH2_OBJECT_MAPPER = createOauthObjectMapper();
+
+    /**
+     * 创建注册了 Spring Security OAuth2 Jackson 模块的 ObjectMapper
+     *
+     * @return 配置好的 ObjectMapper 实例
+     */
+    private static ObjectMapper createOauthObjectMapper() {
+        ObjectMapper objectMapper = new ObjectMapper();
+        objectMapper.registerModule(new OAuth2AuthorizationServerJackson2Module());
+        objectMapper.registerModules(
+                SecurityJackson2Modules.getModules(RegisteredClientRepository.class.getClassLoader()));
+        return objectMapper;
+    }
 
     /**
      * 构造方法，仅指定类型

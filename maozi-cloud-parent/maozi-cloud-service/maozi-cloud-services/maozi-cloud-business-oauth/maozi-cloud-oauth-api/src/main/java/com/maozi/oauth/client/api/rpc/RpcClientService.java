@@ -2,6 +2,7 @@ package com.maozi.oauth.client.api.rpc;
 
 import com.maozi.base.result.DropDownResult;
 import com.maozi.common.result.AbstractBaseResult;
+import com.maozi.common.result.error.exception.BusinessResultException;
 import com.maozi.oauth.client.dto.ClientDTO;
 import com.maozi.oauth.client.param.ClientSaveUpdateParam;
 
@@ -33,7 +34,7 @@ public interface RpcClientService {
      *
      * @param id 客户端唯一标识 ID
      * @return 空结果
-     * @throws com.maozi.common.result.error.exception.BusinessResultException 客户端不存在或已禁用时抛出
+     * @throws BusinessResultException 客户端不存在或已禁用时抛出
      */
     AbstractBaseResult<Void> checkAvailableResult(Long id);
 

@@ -110,7 +110,7 @@ public class GrayReactiveLoadBalancerClientFilter extends ReactiveLoadBalancerCl
         ServerWebExchangeUtils.addOriginalRequestUrl(exchange, url);
 
         // 使用灰度负载均衡器选择服务实例
-        return this.choose(exchange).doOnNext((response) -> {
+        return this.choose(exchange).doOnNext(response -> {
 
             // 如果没有可用的服务实例，抛出 NotFoundException
             if (!response.hasServer()) {

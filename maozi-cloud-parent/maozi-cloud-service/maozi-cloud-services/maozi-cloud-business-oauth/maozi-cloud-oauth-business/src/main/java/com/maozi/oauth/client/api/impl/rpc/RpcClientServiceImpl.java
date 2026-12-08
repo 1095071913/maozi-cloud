@@ -32,7 +32,7 @@ public class RpcClientServiceImpl extends BaseDbDtoServiceResultImpl<ClientServi
     public AbstractBaseResult<ClientDTO> aiSaveResult(ClientSaveUpdateParam param) {
         // adminSaveUpdate 返回的是客户端主键ID（非 OAuth 协议中的 client_id）
         Long clientPrimaryId = service.adminSaveUpdate(null, param);
-        return super.getByIdResult(clientPrimaryId, getColumns(ClientDTO.class));
+        return super.getByIdResult(clientPrimaryId, super.getColumns(ClientDTO.class));
     }
 
 }

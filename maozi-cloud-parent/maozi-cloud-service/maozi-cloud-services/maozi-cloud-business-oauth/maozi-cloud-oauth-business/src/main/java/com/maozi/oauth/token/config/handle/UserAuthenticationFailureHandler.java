@@ -1,6 +1,5 @@
 package com.maozi.oauth.token.config.handle;
 
-import com.maozi.common.ObjectUtil;
 import com.maozi.common.ResultUtil;
 import com.maozi.common.WebUtil;
 import com.maozi.common.result.error.ErrorResult;
@@ -10,6 +9,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.web.authentication.AuthenticationFailureHandler;
 
 /**
  * 用户认证失败处理器
@@ -22,8 +22,7 @@ import org.springframework.security.core.AuthenticationException;
  * @date 2026/11/08
  */
 @Slf4j
-public class UserAuthenticationFailureHandler implements
-        org.springframework.security.web.authentication.AuthenticationFailureHandler {
+public class UserAuthenticationFailureHandler implements AuthenticationFailureHandler {
 
     /**
      * 处理用户认证失败
@@ -44,10 +43,10 @@ public class UserAuthenticationFailureHandler implements
         Throwable causeException = authException.getCause();
 
         // 从异常链第二层提取 BusinessResultException，否则回退为默认认证错误码
-        Throwable cause = ObjectUtil.isNotNull(causeException) ? causeException.getCause() : null;
+        Throwable cause = causeException == null ? null : causeException.getCause();
 
         ErrorResult<?> errorResult;
-        if (ObjectUtil.isNotNull(cause) && cause instanceof BusinessResultException businessResultException) {
+        if (cause instanceof BusinessResultException businessResultException) {
 
             errorResult = businessResultException.getErrorResult().autoIdentifyHttpCode();
             if (errorResult.isSystemError()) {

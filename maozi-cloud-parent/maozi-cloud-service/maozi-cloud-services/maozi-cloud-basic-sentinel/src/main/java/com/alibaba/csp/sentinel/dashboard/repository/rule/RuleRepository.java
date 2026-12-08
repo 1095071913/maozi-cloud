@@ -22,10 +22,12 @@ import java.util.List;
 /**
  * 规则的存储与查询接口。
  *
+ * @param <T> 规则实体类型
+ * @param <I> 规则主键类型
  * @author leyou
  * @date 2026/11/22
  */
-public interface RuleRepository<T, ID> {
+public interface RuleRepository<T, I> {
 
     /**
      * 保存给定的规则实体。
@@ -49,7 +51,7 @@ public interface RuleRepository<T, ID> {
      * @param id 待删除实体的 id
      * @return 被删除的实体，id 不存在时返回 {@code null}
      */
-    T delete(ID id);
+    T delete(I id);
 
     /**
      * 查询指定 id 的规则。
@@ -57,7 +59,7 @@ public interface RuleRepository<T, ID> {
      * @param id 实体 id
      * @return 对应 id 的实体，不存在时返回 {@code null}
      */
-    T findById(ID id);
+    T findById(I id);
 
     /**
      * 查询绑定到指定机器的全部规则。

@@ -15,6 +15,7 @@ import com.maozi.common.context.VersionContext;
 import com.maozi.common.enums.EnvironmentTypeEnum;
 import com.maozi.common.enums.LogCommonTypeEnum;
 import com.maozi.snailjob.job.config.context.SnailJobParamContext;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.Signature;
@@ -38,10 +39,14 @@ import java.util.Objects;
  * @author maozi
  * @date 2026/11/08
  */
+@Slf4j
 @Aspect
 @Component
-@Order(value = Ordered.HIGHEST_PRECEDENCE + 1)
+@Order(SnailJobEntranceLogAop.ASPECT_ORDER)
 public class SnailJobEntranceLogAop {
+
+    /** 切面执行顺序：排在最高优先级之后第 1 位，与其余入口日志切面保持一致 */
+    static final int ASPECT_ORDER = Ordered.HIGHEST_PRECEDENCE + 1;
 
     /** 入口日志 Map 的初始容量 */
     private static final int LOG_MAP_INITIAL_CAPACITY = 16;
@@ -131,6 +136,9 @@ public class SnailJobEntranceLogAop {
                     SnailJobLog.REMOTE.info(logMessage);
                 }
 
+            } catch (Exception logEx) {
+                // 远程日志上报异常不得覆盖原始任务异常，仅降级输出本地日志
+                log.warn("Output snail-job entrance log failed", logEx);
             } finally {
                 // 清理线程上下文与任务参数，防止线程池复用导致数据泄漏
                 SnailJobParamContext.clearJobParams();

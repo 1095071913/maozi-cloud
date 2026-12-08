@@ -71,7 +71,11 @@ public class DefaultLoginAuthenticationFilter implements LoginAuthenticationFilt
     /** 用于校验登录请求的认证服务。 */
     private final AuthService<HttpServletRequest> authService;
 
-    /** 使用指定的认证服务构建过滤器。 */
+    /**
+     * 使用指定的认证服务构建过滤器。
+     *
+     * @param authService 用于校验登录请求的认证服务
+     */
     public DefaultLoginAuthenticationFilter(AuthService<HttpServletRequest> authService) {
         this.authService = authService;
     }
@@ -134,5 +138,7 @@ public class DefaultLoginAuthenticationFilter implements LoginAuthenticationFilt
 
     /** {@inheritDoc} 空实现：无需释放资源。 */
     @Override
-    public void destroy() {}
+    public void destroy() {
+        // 过滤器无额外持有资源，销毁时无需执行释放逻辑
+    }
 }

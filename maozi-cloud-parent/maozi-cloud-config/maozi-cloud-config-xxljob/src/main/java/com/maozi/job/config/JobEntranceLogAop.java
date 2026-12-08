@@ -38,8 +38,11 @@ import java.util.Map;
 @Slf4j
 @Aspect
 @Component
-@Order(value = Ordered.HIGHEST_PRECEDENCE + 1)
+@Order(JobEntranceLogAop.ASPECT_ORDER)
 public class JobEntranceLogAop {
+
+    /** 切面执行顺序：排在最高优先级之后第 1 位，与其余入口日志切面保持一致 */
+    static final int ASPECT_ORDER = Ordered.HIGHEST_PRECEDENCE + 1;
 
     /** 入口日志 Map 的初始容量 */
     private static final int LOG_MAP_INITIAL_CAPACITY = 16;
@@ -111,6 +114,9 @@ public class JobEntranceLogAop {
                 // 按执行结果以 info/error 级别输出日志
                 LogUtil.log(log, ObjectUtil.isNotNull(ex), logs, ex);
 
+            } catch (Exception logEx) {
+                // 日志输出异常不得覆盖原始任务异常，仅降级记录
+                log.warn("Output xxl-job entrance log failed", logEx);
             } finally {
                 // 清理线程上下文，防止线程池复用导致数据泄漏
                 AbstractRequestContextHolder.clearContext();

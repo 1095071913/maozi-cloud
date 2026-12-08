@@ -34,16 +34,22 @@ import java.lang.annotation.Target;
 public @interface AuthAction {
 
     /**
+     * 获取访问目标接口所需的权限类型。
+     *
      * @return 所需的权限类型
      */
     AuthService.PrivilegeTypeEnum value();
 
     /**
+     * 获取携带授权目标（应用名）的请求参数名称。
+     *
      * @return 携带授权目标（应用名）的请求参数名，默认 "app"
      */
     String targetName() default "app";
 
     /**
+     * 获取权限不足时返回给调用方的提示消息。
+     *
      * @return 权限不足时的提示消息
      */
     String message() default "Permission denied";

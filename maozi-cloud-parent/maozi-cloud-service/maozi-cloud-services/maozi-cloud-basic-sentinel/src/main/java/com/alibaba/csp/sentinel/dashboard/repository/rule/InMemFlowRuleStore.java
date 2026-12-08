@@ -31,12 +31,12 @@ import java.util.concurrent.atomic.AtomicLong;
 public class InMemFlowRuleStore extends AbstractInMemoryRuleRepository<FlowRuleEntity> {
 
     /** 存储实体的静态 id 生成器。 */
-    private static AtomicLong ids = new AtomicLong(0);
+    private static final AtomicLong IDS = new AtomicLong(0);
 
     /** 使用静态计数器生成下一个自增 id。 */
     @Override
     protected long nextId() {
-        return ids.incrementAndGet();
+        return IDS.incrementAndGet();
     }
 
     /**

@@ -46,7 +46,7 @@ public class FlowRuleEntity extends BaseRuleEntity {
     private Integer maxQueueingTimeMs;
 
     /** 是否集群流控模式。 */
-    private boolean clusterMode;
+    private Boolean clusterMode;
     /** 集群流控相关配置。 */
     private ClusterFlowConfig clusterConfig;
 
@@ -168,9 +168,9 @@ public class FlowRuleEntity extends BaseRuleEntity {
         this.maxQueueingTimeMs = maxQueueingTimeMs;
     }
 
-    /** 是否集群流控模式。 */
+    /** 是否集群流控模式，未设置时返回 false。 */
     public boolean isClusterMode() {
-        return clusterMode;
+        return Boolean.TRUE.equals(clusterMode);
     }
 
     /** 设置是否集群流控模式并返回当前对象。 */
@@ -191,18 +191,23 @@ public class FlowRuleEntity extends BaseRuleEntity {
     }
 
     /**
-     * 转换为 {@link FlowRule}，controlBehavior、warmUpPeriodSec、maxQueueingTimeMs
-     * 仅在非空时设置。
+     * 转换为 {@link FlowRule}，数值类包装字段仅在非空时设置，避免自动拆箱 NPE。
      */
     @Override
     public FlowRule toRule() {
         FlowRule flowRule = new FlowRule();
-        flowRule.setCount(this.count);
-        flowRule.setGrade(this.grade);
+        if (this.count != null) {
+            flowRule.setCount(this.count);
+        }
+        if (this.grade != null) {
+            flowRule.setGrade(this.grade);
+        }
         flowRule.setResource(this.resource);
         flowRule.setLimitApp(this.limitApp);
         flowRule.setRefResource(this.refResource);
-        flowRule.setStrategy(this.strategy);
+        if (this.strategy != null) {
+            flowRule.setStrategy(this.strategy);
+        }
         if (this.controlBehavior != null) {
             flowRule.setControlBehavior(controlBehavior);
         }
@@ -212,7 +217,7 @@ public class FlowRuleEntity extends BaseRuleEntity {
         if (this.maxQueueingTimeMs != null) {
             flowRule.setMaxQueueingTimeMs(maxQueueingTimeMs);
         }
-        flowRule.setClusterMode(clusterMode);
+        flowRule.setClusterMode(Boolean.TRUE.equals(clusterMode));
         flowRule.setClusterConfig(clusterConfig);
         return flowRule;
     }

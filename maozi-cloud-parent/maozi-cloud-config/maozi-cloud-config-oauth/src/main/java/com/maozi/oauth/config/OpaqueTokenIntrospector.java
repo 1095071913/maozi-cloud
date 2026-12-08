@@ -37,6 +37,9 @@ import java.util.stream.Collectors;
 public class OpaqueTokenIntrospector
         implements org.springframework.security.oauth2.server.resource.introspection.OpaqueTokenIntrospector {
 
+    /** 令牌不活跃异常提示文案 */
+    private static final String TOKEN_NOT_ACTIVE_MESSAGE = "Token is not active";
+
     /** 令牌内省服务（授权服务器进程为本地实现，资源服务器进程为远程实现） */
     @Resource(name = "oauthTokenService")
     private OauthTokenService oauthTokenService;
@@ -88,14 +91,14 @@ public class OpaqueTokenIntrospector
 
         // 内省未返回声明（远程调用返回 null）时无法判断令牌状态，按令牌无效处理
         if (Objects.isNull(claims)) {
-            throw new BadOpaqueTokenException("Token is not active");
+            throw new BadOpaqueTokenException(TOKEN_NOT_ACTIVE_MESSAGE);
         }
 
-        // 检查令牌是否处于活跃状态；active 可能并非 Boolean 类型，不做强转，按布尔值或字符串 "true" 判断
+        // 检查令牌是否处于活跃状态；active 可能为 Boolean 或字符串 "true"，统一按字符串解析避免强转异常
         Object activeValue = claims.get(OAuth2TokenIntrospectionClaimNames.ACTIVE);
-        boolean active = Boolean.TRUE.equals(activeValue) || "true".equalsIgnoreCase(String.valueOf(activeValue));
+        boolean active = Boolean.parseBoolean(String.valueOf(activeValue));
         if (!active) {
-            throw new BadOpaqueTokenException("Token is not active");
+            throw new BadOpaqueTokenException(TOKEN_NOT_ACTIVE_MESSAGE);
         }
 
         Set<GrantedAuthority> authorities = extractAuthorities(claims);

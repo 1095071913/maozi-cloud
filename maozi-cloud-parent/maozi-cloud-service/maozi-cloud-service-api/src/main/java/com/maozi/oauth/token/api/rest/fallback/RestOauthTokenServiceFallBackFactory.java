@@ -2,7 +2,6 @@ package com.maozi.oauth.token.api.rest.fallback;
 
 import com.maozi.common.JacksonUtil;
 import com.maozi.common.ResultUtil;
-import com.maozi.common.result.AbstractBaseResult;
 import com.maozi.common.result.error.ErrorResult;
 import com.maozi.common.result.error.code.SystemErrorCode;
 import com.maozi.common.result.error.exception.BusinessResultException;
@@ -10,7 +9,6 @@ import com.maozi.oauth.token.api.rest.RestOauthTokenService;
 import org.springframework.cloud.openfeign.FallbackFactory;
 import org.springframework.stereotype.Component;
 
-import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -32,6 +30,7 @@ public class RestOauthTokenServiceFallBackFactory implements FallbackFactory<Res
      * @return 降级的 OAuth 令牌服务实例
      */
     @Override
+    @SuppressWarnings({"rawtypes", "unchecked"})
     public RestOauthTokenService create(Throwable e) {
 
         // 尝试将异常消息按服务端返回的 ErrorResult JSON 解析
@@ -46,22 +45,9 @@ public class RestOauthTokenServiceFallBackFactory implements FallbackFactory<Res
             result = ResultUtil.error(SystemErrorCode.SYSTEM_ERROR);
         }
 
-        // 匿名内部类引用需为最终变量
+        // Lambda 引用需为最终变量，降级时直接返回解析出的错误结果
         final ErrorResult finalResult = result;
-        return new RestOauthTokenService() {
-
-            /**
-             * 降级处理，直接返回解析出的错误结果
-             *
-             * @param token 待内省的令牌字符串
-             * @return 降级错误结果
-             */
-            @Override
-            public AbstractBaseResult<Map<String, Object>> introspectResult(String token) {
-                return finalResult;
-            }
-
-        };
+        return token -> finalResult;
     }
 
 }

@@ -2,11 +2,13 @@ package com.maozi.service.config;
 
 import com.maozi.common.constant.SymbolConstant;
 import jakarta.annotation.Nonnull;
+import jakarta.annotation.PostConstruct;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.security.SecurityProperties;
 import org.springframework.core.annotation.Order;
@@ -14,6 +16,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -28,8 +32,11 @@ import java.util.List;
  * @date 2026/11/08
  */
 @Component
-@Order(SecurityProperties.DEFAULT_FILTER_ORDER - 1)
+@Order(StripFirstPathFilter.STRIP_PATH_FILTER_ORDER)
 public class StripFirstPathFilter extends OncePerRequestFilter {
+
+    /** 过滤器执行顺序：早于 Spring Security 过滤链，确保路径裁剪在鉴权前完成 */
+    static final int STRIP_PATH_FILTER_ORDER = SecurityProperties.DEFAULT_FILTER_ORDER - 1;
 
     /** 默认不裁剪的路径前缀（框架端点），可通过配置覆盖 */
     private static final String DEFAULT_EXCLUDED_PREFIXES =
@@ -42,6 +49,29 @@ public class StripFirstPathFilter extends OncePerRequestFilter {
     /** 自定义排除的前缀列表，逗号分隔 */
     @Value("${application.path-strip.excluded-prefixes:" + DEFAULT_EXCLUDED_PREFIXES + "}")
     private List<String> excludedPrefixes;
+
+    /** 规范化后的不可变排除前缀列表（均以斜杠开头且已去空白），避免每次请求重复拼接字符串 */
+    private List<String> normalizedExcludedPrefixes = Collections.emptyList();
+
+    /**
+     * 启动时一次性规范化排除前缀列表，过滤空项并补齐前导斜杠
+     */
+    @PostConstruct
+    private void initExcludedPrefixes() {
+        if (excludedPrefixes == null || excludedPrefixes.isEmpty()) {
+            normalizedExcludedPrefixes = Collections.emptyList();
+            return;
+        }
+        List<String> normalized = new ArrayList<>(excludedPrefixes.size());
+        for (String prefix : excludedPrefixes) {
+            if (StringUtils.isBlank(prefix)) {
+                continue;
+            }
+            String trimmed = prefix.trim();
+            normalized.add(trimmed.startsWith(SymbolConstant.SLASH) ? trimmed : SymbolConstant.SLASH + trimmed);
+        }
+        normalizedExcludedPrefixes = List.copyOf(normalized);
+    }
 
     /**
      * 包装请求并继续过滤器链
@@ -79,8 +109,8 @@ public class StripFirstPathFilter extends OncePerRequestFilter {
             return;
         }
 
-        // 用包装器替换请求，使后续 DispatcherServlet 解析到裁剪后的路径
-        filterChain.doFilter(new StrippedRequestWrapper(request, contextPath, pathWithinApp), response);
+        // 用包装器替换请求，透传已读取的 requestUri 避免重复调用，使后续 DispatcherServlet 解析到裁剪后的路径
+        filterChain.doFilter(new StrippedRequestWrapper(request, contextPath, requestUri, pathWithinApp), response);
 
     }
 
@@ -101,11 +131,11 @@ public class StripFirstPathFilter extends OncePerRequestFilter {
             return false;
         }
 
-        // 遍历排除前缀，命中则不裁剪
-        for (String prefix : excludedPrefixes) {
-            String normalized = prefix.startsWith(SymbolConstant.SLASH) ? prefix : SymbolConstant.SLASH + prefix;
-            // 匹配 /prefix 本身或 /prefix/... 子路径
-            if (pathWithinApp.equals(normalized) || pathWithinApp.startsWith(normalized + SymbolConstant.SLASH)) {
+        // 遍历已规范化的排除前缀，命中 /prefix 本身或 /prefix/... 子路径则不裁剪
+        for (String normalized : normalizedExcludedPrefixes) {
+            if (pathWithinApp.equals(normalized)
+                    || (pathWithinApp.startsWith(normalized)
+                    && pathWithinApp.charAt(normalized.length()) == SymbolConstant.SLASH_CHAR)) {
                 return false;
             }
         }
@@ -142,13 +172,15 @@ public class StripFirstPathFilter extends OncePerRequestFilter {
         /**
          * 构造方法
          *
-         * @param request       原始请求
-         * @param contextPath   应用上下文路径
-         * @param pathWithinApp 应用内相对路径（contextPath 之后的部分）
+         * @param request            原始请求
+         * @param contextPath        应用上下文路径
+         * @param originalRequestUri 原始请求 URI（外层已获取，避免重复调用）
+         * @param pathWithinApp      应用内相对路径（contextPath 之后的部分）
          */
-        StrippedRequestWrapper(HttpServletRequest request, String contextPath, String pathWithinApp) {
+        StrippedRequestWrapper(HttpServletRequest request, String contextPath, String originalRequestUri,
+                String pathWithinApp) {
             super(request);
-            this.originalRequestUri = request.getRequestURI();
+            this.originalRequestUri = originalRequestUri;
             this.originalRequestUrl = request.getRequestURL();
             String stripped = stripFirstSegment(pathWithinApp);
             this.newRequestUri = contextPath + stripped;

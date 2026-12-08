@@ -12,6 +12,7 @@ import org.springframework.security.oauth2.server.authorization.authentication.O
 import org.springframework.security.oauth2.server.authorization.authentication.OAuth2TokenRevocationAuthenticationToken;
 import org.springframework.stereotype.Service;
 import org.springframework.util.Assert;
+import org.springframework.util.StringUtils;
 
 /**
  * 令牌撤销认证提供者
@@ -26,6 +27,22 @@ import org.springframework.util.Assert;
  */
 @Service
 public final class TokenRevocationAuthenticationProvider implements AuthenticationProvider {
+
+    /** 授权码令牌类型（不可变值对象，提取常量避免每次查找重复创建） */
+    private static final OAuth2TokenType CODE_TOKEN_TYPE = new OAuth2TokenType(OAuth2ParameterNames.CODE);
+
+    /** state 令牌类型 */
+    private static final OAuth2TokenType STATE_TOKEN_TYPE = new OAuth2TokenType(OAuth2ParameterNames.STATE);
+
+    /** 用户码令牌类型（设备授权流程） */
+    private static final OAuth2TokenType USER_CODE_TOKEN_TYPE = new OAuth2TokenType(OAuth2ParameterNames.USER_CODE);
+
+    /** 设备码令牌类型（设备授权流程） */
+    private static final OAuth2TokenType DEVICE_CODE_TOKEN_TYPE =
+            new OAuth2TokenType(OAuth2ParameterNames.DEVICE_CODE);
+
+    /** OIDC ID 令牌类型 */
+    private static final OAuth2TokenType ID_TOKEN_TOKEN_TYPE = new OAuth2TokenType(OidcParameterNames.ID_TOKEN);
 
     /** 委托的默认令牌撤销认证处理器 */
     private final OAuth2TokenRevocationAuthenticationProvider delegate;
@@ -97,30 +114,18 @@ public final class TokenRevocationAuthenticationProvider implements Authenticati
      */
     @Nullable
     private OAuth2TokenType resolveTokenType(@Nullable String tokenTypeHint) {
-        if (!org.springframework.util.StringUtils.hasText(tokenTypeHint)) {
+        if (!StringUtils.hasText(tokenTypeHint)) {
             return null;
         }
-        if (OAuth2ParameterNames.ACCESS_TOKEN.equals(tokenTypeHint)) {
-            return OAuth2TokenType.ACCESS_TOKEN;
-        }
-        if (OAuth2ParameterNames.REFRESH_TOKEN.equals(tokenTypeHint)) {
-            return OAuth2TokenType.REFRESH_TOKEN;
-        }
-        if (OAuth2ParameterNames.CODE.equals(tokenTypeHint)) {
-            return new OAuth2TokenType(OAuth2ParameterNames.CODE);
-        }
-        if (OAuth2ParameterNames.STATE.equals(tokenTypeHint)) {
-            return new OAuth2TokenType(OAuth2ParameterNames.STATE);
-        }
-        if (OAuth2ParameterNames.USER_CODE.equals(tokenTypeHint)) {
-            return new OAuth2TokenType(OAuth2ParameterNames.USER_CODE);
-        }
-        if (OAuth2ParameterNames.DEVICE_CODE.equals(tokenTypeHint)) {
-            return new OAuth2TokenType(OAuth2ParameterNames.DEVICE_CODE);
-        }
-        if (OidcParameterNames.ID_TOKEN.equals(tokenTypeHint)) {
-            return new OAuth2TokenType(OidcParameterNames.ID_TOKEN);
-        }
-        return null;
+        return switch (tokenTypeHint) {
+            case OAuth2ParameterNames.ACCESS_TOKEN -> OAuth2TokenType.ACCESS_TOKEN;
+            case OAuth2ParameterNames.REFRESH_TOKEN -> OAuth2TokenType.REFRESH_TOKEN;
+            case OAuth2ParameterNames.CODE -> CODE_TOKEN_TYPE;
+            case OAuth2ParameterNames.STATE -> STATE_TOKEN_TYPE;
+            case OAuth2ParameterNames.USER_CODE -> USER_CODE_TOKEN_TYPE;
+            case OAuth2ParameterNames.DEVICE_CODE -> DEVICE_CODE_TOKEN_TYPE;
+            case OidcParameterNames.ID_TOKEN -> ID_TOKEN_TOKEN_TYPE;
+            default -> null;
+        };
     }
 }

@@ -27,6 +27,9 @@ import java.util.Map;
 @Component
 public class StoreClassDbScan implements ApplicationRunner {
 
+    /** 表名到实体类映射表初始容量 */
+    private static final int STORE_CLASS_MAP_INITIAL_CAPACITY = 64;
+
     /**
      * 应用启动时执行数据库实体类扫描
      *
@@ -35,7 +38,7 @@ public class StoreClassDbScan implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) {
 
-        Map<String, Class<?>> storeClassDbMap = CollectionUtil.newHashMap();
+        Map<String, Class<?>> storeClassDbMap = CollectionUtil.newHashMap(STORE_CLASS_MAP_INITIAL_CAPACITY);
 
         // 聚合服务（maozi-cloud-all-service）扫描全包，普通服务仅扫描自身项目子包
         String subPath =

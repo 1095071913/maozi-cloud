@@ -93,17 +93,17 @@ public class NacosConfigInitializer implements ConfigInitializer {
             // 两个地址引用同一属性，占位符只拼接一次
             String projectNacosServerPlaceholder =
                     PLACEHOLDER_PREFIX + PROJECT_NACOS_SERVER_KEY + PLACEHOLDER_SUFFIX;
-            properties.put(NACOS_CONFIG_SERVER_KEY, projectNacosServerPlaceholder);
-            properties.put(NACOS_DISCOVERY_SERVER_KEY, projectNacosServerPlaceholder);
+            properties.setProperty(NACOS_CONFIG_SERVER_KEY, projectNacosServerPlaceholder);
+            properties.setProperty(NACOS_DISCOVERY_SERVER_KEY, projectNacosServerPlaceholder);
         } else {
             // 否则写入默认占位符：优先取环境变量 APPLICATION_NACOS_SERVER，
             // 缺省使用内置 Nacos 服务地址
-            properties.put(NACOS_CONFIG_SERVER_KEY, PROJECT_NACOS_SERVER_VALUE);
-            properties.put(NACOS_DISCOVERY_SERVER_KEY, PROJECT_NACOS_SERVER_VALUE);
+            properties.setProperty(NACOS_CONFIG_SERVER_KEY, PROJECT_NACOS_SERVER_VALUE);
+            properties.setProperty(NACOS_DISCOVERY_SERVER_KEY, PROJECT_NACOS_SERVER_VALUE);
         }
 
-        properties.put(NACOS_CONFIG_NAMESPACE_KEY, PROJECT_NACOS_NAMESPACE_VALUE);
-        properties.put(NACOS_DISCOVERY_NAMESPACE_KEY, PROJECT_NACOS_NAMESPACE_VALUE);
+        properties.setProperty(NACOS_CONFIG_NAMESPACE_KEY, PROJECT_NACOS_NAMESPACE_VALUE);
+        properties.setProperty(NACOS_DISCOVERY_NAMESPACE_KEY, PROJECT_NACOS_NAMESPACE_VALUE);
 
         // 启动前将 Nacos 客户端日志压至 WARN，屏蔽 logback 初始化前的 INFO 刷屏（不影响运行期配置）
         if (LoggerFactory.getILoggerFactory() instanceof LoggerContext loggerContext) {

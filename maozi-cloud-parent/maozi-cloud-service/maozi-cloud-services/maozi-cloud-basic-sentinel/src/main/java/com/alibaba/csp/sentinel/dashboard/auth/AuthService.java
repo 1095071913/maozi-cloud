@@ -20,6 +20,7 @@ import java.io.Serializable;
 /**
  * 认证与授权服务接口。
  *
+ * @param <R> 请求类型
  * @author Carpenter Lee
  * @date 2026/11/22
  * @since 1.5.0

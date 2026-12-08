@@ -157,11 +157,10 @@ public class RestErrorHandler {
      * 返回请求数据过大错误响应。
      * </p>
      *
-     * @param e MaxUploadSizeExceededException 上传文件大小超限异常
      * @return 标准错误响应，包含 REQUEST_EXCESSIVE_ERROR 错误码
      */
     @ExceptionHandler(MaxUploadSizeExceededException.class)
-    public Object handleMaxUploadSizeExceededException(MaxUploadSizeExceededException e) {
+    public Object handleMaxUploadSizeExceededException() {
         return ResultUtil.error(SystemErrorCode.REQUEST_EXCESSIVE_ERROR);
     }
 

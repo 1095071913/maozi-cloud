@@ -56,10 +56,10 @@ public class AuthorityRuleEntity extends AbstractRuleEntity<AuthorityRule> {
         return new AuthorityRuleEntity(app, ip, port, rule);
     }
 
-    /** 获取规则的控制策略（白名单 0 / 黑名单 1），该字段不参与 JSON 序列化。 */
+    /** 获取规则的控制策略（白名单 0 / 黑名单 1），规则为空时返回 null，不参与 JSON 序列化。 */
     @JsonIgnore
     @JSONField(serialize = false)
-    public int getStrategy() {
-        return rule.getStrategy();
+    public Integer getStrategy() {
+        return rule != null ? rule.getStrategy() : null;
     }
 }

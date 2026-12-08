@@ -11,6 +11,7 @@ import org.springframework.security.oauth2.core.OAuth2AccessToken;
 import org.springframework.security.oauth2.core.OAuth2RefreshToken;
 import org.springframework.security.oauth2.core.oidc.endpoint.OidcParameterNames;
 import org.springframework.security.oauth2.server.authorization.authentication.OAuth2AccessTokenAuthenticationToken;
+import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -25,8 +26,7 @@ import java.time.Instant;
  * @author maozi
  * @date 2026/11/08
  */
-public class UserAuthenticationSuccessHandler
-        implements org.springframework.security.web.authentication.AuthenticationSuccessHandler {
+public class UserAuthenticationSuccessHandler implements AuthenticationSuccessHandler {
 
     /**
      * 处理用户认证成功事件

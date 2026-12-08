@@ -7,6 +7,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import com.aizuda.snailjob.client.common.appender.SnailLogbackAppender;
 import com.aizuda.snailjob.client.starter.EnableSnailJob;
 import jakarta.annotation.PostConstruct;
+import org.apache.fory.logging.LogLevel;
 import org.slf4j.ILoggerFactory;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Configuration;
@@ -47,7 +48,7 @@ public class SnailJobConfig {
     static {
         // 将 Fory 日志切换至 SLF4J 并压至 ERROR，避免绕过 Logback 输出框架内部噪音
         org.apache.fory.logging.LoggerFactory.useSlf4jLogging(true);
-        org.apache.fory.logging.LoggerFactory.setLogLevel(org.apache.fory.logging.LogLevel.ERROR_LEVEL);
+        org.apache.fory.logging.LoggerFactory.setLogLevel(LogLevel.ERROR_LEVEL);
         // SLF4J 通道下同步由 Logback 级别兜底
         if (LoggerFactory.getILoggerFactory() instanceof LoggerContext loggerContext) {
             loggerContext.getLogger(FORY_LOGGER_NAME).setLevel(Level.ERROR);

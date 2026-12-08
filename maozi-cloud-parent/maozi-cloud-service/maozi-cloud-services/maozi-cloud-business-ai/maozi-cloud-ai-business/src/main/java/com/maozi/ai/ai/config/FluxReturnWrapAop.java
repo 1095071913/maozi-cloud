@@ -44,7 +44,7 @@ public class FluxReturnWrapAop {
         Object result = proceedingJoinPoint.proceed();
 
         // 返回值已经是 Flux 则原样返回
-        if (result instanceof Flux) {
+        if (result instanceof Flux<?>) {
             return result;
         }
 

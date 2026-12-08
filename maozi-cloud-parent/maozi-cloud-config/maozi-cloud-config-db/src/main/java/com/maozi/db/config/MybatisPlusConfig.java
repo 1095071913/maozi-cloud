@@ -5,7 +5,6 @@ import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.handler.TenantLineHandler;
 import com.baomidou.mybatisplus.extension.plugins.inner.PaginationInnerInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.inner.TenantLineInnerInterceptor;
-import com.maozi.common.constant.SymbolConstant;
 import com.maozi.db.constant.TableColumnName;
 import net.sf.jsqlparser.expression.LongValue;
 import org.springframework.beans.factory.annotation.Value;
@@ -51,12 +50,12 @@ public class MybatisPlusConfig {
             /**
              * 获取租户 ID
              *
-             * @return 租户 ID 值（尚未接入真实租户上下文：当前以空字符串构造 LongValue，
-             *         一旦被调用即抛出 IllegalArgumentException；默认未配置租户表时不会被调用）
+             * @return 租户 ID 值（尚未接入真实租户上下文，未配置租户表时不会被调用）
+             * @throws UnsupportedOperationException 尚未接入租户上下文时调用抛出
              */
             @Override
             public LongValue getTenantId() {
-                return new LongValue(SymbolConstant.EMPTY);
+                throw new UnsupportedOperationException("尚未接入租户上下文，无法解析租户 ID");
             }
 
             /**

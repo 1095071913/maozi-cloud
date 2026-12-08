@@ -16,6 +16,7 @@ import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.reflect.MethodSignature;
+import org.springframework.aop.support.AopUtils;
 import org.springframework.context.expression.MethodBasedEvaluationContext;
 import org.springframework.core.DefaultParameterNameDiscoverer;
 import org.springframework.core.Ordered;
@@ -30,6 +31,7 @@ import org.springframework.util.ObjectUtils;
 
 import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
@@ -47,8 +49,11 @@ import java.util.Objects;
 @Slf4j
 @Aspect
 @Component
-@Order(value = Ordered.HIGHEST_PRECEDENCE + 2)
+@Order(LockAop.ASPECT_ORDER)
 public class LockAop {
+
+    /** 切面执行顺序：排在请求入口日志切面（HIGHEST_PRECEDENCE + 1）之后，保证锁异常可被入口日志捕获 */
+    static final int ASPECT_ORDER = Ordered.HIGHEST_PRECEDENCE + 2;
 
     /** SpEL 表达式解析器 */
     private final ExpressionParser parser = new SpelExpressionParser();
@@ -78,7 +83,7 @@ public class LockAop {
         LockTypeEnum type = annotation.type();
 
         // 解析业务键名称（来自 SpEL 表达式或 @LockKey 注解的参数）
-        String businessKeyName = getKeyName(joinPoint, annotation);
+        String businessKeyName = getKeyName(joinPoint, signature, annotation);
 
         // 缓存注解配置的锁名称，避免同一方法内重复调用
         String annotationName = annotation.name();
@@ -86,7 +91,7 @@ public class LockAop {
         // 确定锁名称：如果注解指定了名称则使用指定名称，
         // 否则使用 "类名.方法名" 作为默认锁名称
         String lockName = StringUtils.isNotEmpty(annotationName) ? annotationName
-                : signature.getDeclaringTypeName() + SymbolConstant.DOT + signature.getMethod().getName();
+                : signature.getDeclaringTypeName() + SymbolConstant.DOT + signature.getName();
 
         // 拼接锁键名：锁名称_业务键名
         // （服务名与 lock 前缀由 LockTypeEnum 统一追加，这里不再拼接，避免生成双前缀的锁键）
@@ -161,13 +166,11 @@ public class LockAop {
      * 获取完整的锁键名称
      *
      * @param joinPoint AOP 连接点
+     * @param signature 目标方法签名
      * @param lock 锁注解实例
      * @return 拼接后的锁键名称
-     * @throws Exception 反射操作异常
      */
-    private String getKeyName(JoinPoint joinPoint, Lock lock) throws Exception {
-
-        MethodSignature signature = (MethodSignature) joinPoint.getSignature();
+    private String getKeyName(JoinPoint joinPoint, MethodSignature signature, Lock lock) {
 
         Method method = signature.getMethod();
 
@@ -175,20 +178,17 @@ public class LockAop {
 
         Object[] args = joinPoint.getArgs();
 
-        // 如果方法声明在接口上，直接使用接口方法（method 变量即 signature.getMethod() 的结果，直接复用）；
-        // 否则从目标类获取实际方法，确保获取到正确的参数注解
-        method = method.getDeclaringClass().isInterface()
-                ? method
-                : target.getClass().getDeclaredMethod(signature.getName(),
-                        method.getParameterTypes());
+        // 解析目标类上最具体的方法（兼容接口代理、CGLIB 代理及父类继承方法，避免 getDeclaredMethod 漏查或抛异常）
+        if (Objects.nonNull(target)) {
+            method = AopUtils.getMostSpecificMethod(method, target.getClass());
+        }
 
-        List<String> keyList = CollectionUtil.newArrayList();
-
-        // 收集通过 SpEL 表达式定义的锁键（来自 @Lock 注解的 keys 属性）
-        keyList.addAll(getSpelDefinitionKey(target, lock.keys(), method, args));
-
-        // 收集通过 @LockKey 注解标记的参数值作为锁键
-        keyList.addAll(getParameterKey(method.getParameters(), args));
+        // 分别收集 SpEL 锁键与 @LockKey 参数锁键，按实际总大小预分配容量避免扩容
+        List<String> spelKeys = getSpelDefinitionKey(target, lock.keys(), method, args);
+        List<String> parameterKeys = getParameterKey(method.getParameters(), args);
+        List<String> keyList = CollectionUtil.newArrayList(spelKeys.size() + parameterKeys.size());
+        keyList.addAll(spelKeys);
+        keyList.addAll(parameterKeys);
 
         // 每个业务键前后各拼接 "_"，键之间不加分隔符，形如 "_key1__key2_"
         // （分隔符为空、前缀 "_"、后缀 "_"）
@@ -207,6 +207,11 @@ public class LockAop {
      */
     private List<String> getSpelDefinitionKey(Object rootObject, String[] definitionKeys, Method method,
             Object[] parameterValues) {
+
+        // 未配置 SpEL 表达式时快速返回，避免无谓创建列表与求值上下文
+        if (definitionKeys.length == 0) {
+            return Collections.emptyList();
+        }
 
         List<String> definitionKeyList = CollectionUtil.newArrayList(definitionKeys.length);
 

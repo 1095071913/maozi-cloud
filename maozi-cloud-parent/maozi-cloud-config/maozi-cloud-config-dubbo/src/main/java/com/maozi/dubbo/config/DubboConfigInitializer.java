@@ -57,7 +57,7 @@ public class DubboConfigInitializer implements ConfigInitializer {
                 (existing, incoming) -> incoming + SymbolConstant.COMMA + existing
         );
 
-        properties.put(LOGGING_LEVEL_PREFIX + WELCOME_LOGO_LOGGER, LOG_LEVEL_OFF);
+        properties.setProperty(LOGGING_LEVEL_PREFIX + WELCOME_LOGO_LOGGER, LOG_LEVEL_OFF);
 
         BaseApplication.addBannerFilter(BANNER_FLAG);
 

@@ -20,11 +20,9 @@ import org.springframework.core.annotation.AnnotationUtils;
 import org.springframework.stereotype.Component;
 
 import java.lang.reflect.Method;
-import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -44,8 +42,8 @@ import java.util.concurrent.TimeUnit;
 @Component
 public class ExecutorMethodScanner implements Scanner, ApplicationContextAware {
 
-    /** AOP 代理类名标记（CGLIB/ByteBuddy 生成的代理类名中包含该标记） */
-    private static final String AOP_PROXY_CLASS_NAME_MARKER = "$$";
+    /** 重试执行器结果列表默认初始容量 */
+    private static final int DEFAULT_RETRYER_CAPACITY = 16;
 
     /** 统一重试执行器的执行方法名 */
     private static final String EXECUTOR_METHOD_NAME = "doExecute";
@@ -72,7 +70,7 @@ public class ExecutorMethodScanner implements Scanner, ApplicationContextAware {
      */
     @Override
     public List<RetryerInfo> doScan() {
-        List<RetryerInfo> retryerInfoList = CollectionUtil.newArrayList();
+        List<RetryerInfo> retryerInfoList = CollectionUtil.newArrayList(DEFAULT_RETRYER_CAPACITY);
         String[] beanDefinitionNames = applicationContext.getBeanNamesForType(Object.class, false, true);
 
         // 缓存统一重试处理器类名，避免在遍历全部 Spring Bean 时重复获取
@@ -80,45 +78,49 @@ public class ExecutorMethodScanner implements Scanner, ApplicationContextAware {
 
         for (String beanDefinitionName : beanDefinitionNames) {
             Object bean = applicationContext.getBean(beanDefinitionName);
-            ExecutorMethodRegister annotation = bean.getClass().getAnnotation(ExecutorMethodRegister.class);
-            if (Objects.nonNull(annotation)) {
-                RetryerInfo retryerInfo = resolvingRetryable(annotation, bean);
-                Optional.ofNullable(retryerInfo).ifPresent(newRetryerInfo -> {
+            ExecutorMethodRegister annotation = AnnotationUtils.findAnnotation(
+                    AopUtils.getTargetClass(bean), ExecutorMethodRegister.class);
+            if (Objects.isNull(annotation)) {
+                continue;
+            }
 
-                    // 扫描到自定义统一重试处理器时，为所有 @RetryTask 方法绑定该处理器
-                    if (retryExecutorTaskClassName.equals(newRetryerInfo.getExecutorClassName())) {
+            RetryerInfo retryerInfo = resolvingRetryable(annotation, bean);
+            if (Objects.isNull(retryerInfo)) {
+                continue;
+            }
 
-                        for (String retryBeanDefinitionName : beanDefinitionNames) {
-                            Object beanObj = applicationContext.getBean(retryBeanDefinitionName);
-                            Class<?> clazz = beanObj.getClass();
-
-                            // 类名含 AOP 代理标记说明是 AOP 代理类，
-                            // 取目标原始类以确保能扫描到方法上的注解
-                            if (clazz.getName().contains(AOP_PROXY_CLASS_NAME_MARKER)) {
-                                clazz = AopUtils.getTargetClass(beanObj);
-                            }
-
-                            for (Method method : clazz.getDeclaredMethods()) {
-                                RetryTask retryTask = AnnotationUtils.findAnnotation(method, RetryTask.class);
-                                if (Objects.nonNull(retryTask)) {
-
-                                    RetryerInfo copyRetryerInfo = copyRetryerInfo(retryTask, newRetryerInfo);
-
-                                    retryerInfoList.add(copyRetryerInfo);
-
-                                }
-                            }
-                        }
-
-                    } else {
-                        retryerInfoList.add(newRetryerInfo);
-                    }
-
-                });
+            // 扫描到自定义统一重试处理器时，为所有 @RetryTask 方法绑定该处理器
+            if (retryExecutorTaskClassName.equals(retryerInfo.getExecutorClassName())) {
+                scanRetryTaskMethods(beanDefinitionNames, retryerInfo, retryerInfoList);
+            } else {
+                retryerInfoList.add(retryerInfo);
             }
         }
 
         return retryerInfoList;
+    }
+
+    /**
+     * 扫描容器中全部 Bean 上标注了 {@link RetryTask} 的方法并克隆注册信息
+     *
+     * @param beanDefinitionNames 容器内全部 Bean 名称数组
+     * @param templateRetryerInfo 统一重试处理器模板信息
+     * @param retryerInfoList 收集注册信息的目标列表
+     */
+    private void scanRetryTaskMethods(String[] beanDefinitionNames, RetryerInfo templateRetryerInfo,
+            List<RetryerInfo> retryerInfoList) {
+        for (String retryBeanDefinitionName : beanDefinitionNames) {
+            Object beanObj = applicationContext.getBean(retryBeanDefinitionName);
+            // 统一通过 AopUtils.getTargetClass 解析目标原始类，同时兼容 CGLIB 与 JDK 动态代理
+            Class<?> clazz = AopUtils.getTargetClass(beanObj);
+
+            for (Method method : clazz.getDeclaredMethods()) {
+                RetryTask retryTask = AnnotationUtils.findAnnotation(method, RetryTask.class);
+                if (Objects.nonNull(retryTask)) {
+                    retryerInfoList.add(copyRetryerInfo(retryTask, templateRetryerInfo));
+                }
+            }
+        }
     }
 
     /**
@@ -173,36 +175,39 @@ public class ExecutorMethodScanner implements Scanner, ApplicationContextAware {
      */
     private RetryerInfo resolvingRetryable(ExecutorMethodRegister retryable, Object executor) {
 
-        // 缓存执行器类型（可能为代理类），构造重试信息与异常日志共用，避免同一方法内重复调用
-        Class<? extends ExecutorMethod> executorClass = (Class<? extends ExecutorMethod>) executor.getClass();
+        if (!(executor instanceof ExecutorMethod)) {
+            SnailJobLog.LOCAL.error("Bean annotated with @ExecutorMethodRegister does not implement ExecutorMethod: {}",
+                    executor.getClass().getName());
+            return null;
+        }
+
+        // 已校验 executor 实现 ExecutorMethod，安全转换为其子类型 Class
+        Class<? extends ExecutorMethod> executorClass = executor.getClass().asSubclass(ExecutorMethod.class);
 
         try {
             Class<?> executorNotProxy = AopUtils.getTargetClass(executor);
             String executorClassName = executorNotProxy.getName();
             Class<? extends IdempotentIdGenerate> idempotentIdGenerate = retryable.idempotentId();
-            Method executorMethodName = executorNotProxy.getMethod(EXECUTOR_METHOD_NAME, Object.class);
+            Method executorMethod = executorNotProxy.getMethod(EXECUTOR_METHOD_NAME, Object.class);
             Class<? extends RetryCompleteCallback> retryCompleteCallback = retryable.retryCompleteCallback();
             boolean async = retryable.async();
             long timeout = retryable.timeout();
             TimeUnit unit = retryable.unit();
             boolean forceReport = retryable.forceReport();
 
-            // 复用不可变空列表用于构造 include/exclude 集合，避免同一方法内重复调用
-            List<Class<? extends Throwable>> emptyExceptions = Collections.emptyList();
-
             return new RetryerInfo(retryable.scene(),
                     executorClassName,
-                    new HashSet<>(emptyExceptions),
-                    new HashSet<>(emptyExceptions),
+                    new HashSet<>(0),
+                    new HashSet<>(0),
                     executor,
-                    executorMethodName,
+                    executorMethod,
                     RetryType.ONLY_REMOTE,
                     UNIFIED_HANDLER_LOCAL_RETRY_TIMES,
                     UNIFIED_HANDLER_LOCAL_RETRY_INTERVAL,
                     idempotentIdGenerate,
                     retryable.bizNo(),
                     executorClass,
-                    Boolean.TRUE,
+                    true,
                     retryCompleteCallback,
                     async,
                     forceReport,

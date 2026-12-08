@@ -18,10 +18,18 @@ import lombok.Getter;
 @Schema(description = "重定向类型", type = "integer")
 public enum RedirectTypeEnum implements BaseEnum {
 
-    /** 重定向到登陆页 */
-    LOGIN(0, "登陆页"),
+    /** 重定向到登录页 */
+    LOGIN(0, "登录页"),
 
     ;
+
+    /** 枚举的整型值，通过 X-Redirect 响应头传递给前端（不落库存储） */
+    @Getter
+    private final Integer value;
+
+    /** 枚举的中文描述，用于展示和日志输出 */
+    @Getter
+    private final String desc;
 
     /**
      * 枚举构造方法
@@ -37,18 +45,10 @@ public enum RedirectTypeEnum implements BaseEnum {
 
     }
 
-    /** 枚举的整型值，通过 X-Redirect 响应头传递给前端（不落库存储） */
-    @Getter
-    private final Integer value;
-
-    /** 枚举的中文描述，用于展示和日志输出 */
-    @Getter
-    private final String desc;
-
     /**
      * 输出枚举的字符串表示
      *
-     * @return 格式为 "值.描述" 的字符串，例如 "0.登陆页"
+     * @return 格式为 "值.描述" 的字符串，例如 "0.登录页"
      */
     @Override
     public String toString() {

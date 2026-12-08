@@ -37,7 +37,9 @@ public class MybatisPlusLog implements Log {
      *
      * @param clazz 类名（MyBatis 内部传入）
      */
-    public MybatisPlusLog(String clazz) {}
+    public MybatisPlusLog(String clazz) {
+        // MyBatis 按反射契约要求提供单 String 参数构造方法，当前实现无需记录日志器类名
+    }
 
     /**
      * 是否启用 debug 级别
@@ -120,34 +122,33 @@ public class MybatisPlusLog implements Log {
 
         // 处理 SQL 准备语句：提取 SQL 模板（包含 ? 占位符）
         if (preparing) {
-            s = s.replace(PREPARING_PREFIX, SymbolConstant.EMPTY);
-            sqlLog.append(s);
+            String preparingSql = s.replace(PREPARING_PREFIX, SymbolConstant.EMPTY);
+            sqlLog.append(preparingSql);
 
         // 处理 SQL 参数：将参数值替换到 SQL 模板中的 ? 占位符位置（与准备语句互斥）
         } else {
 
-            s = s.replace(PARAMETERS_PREFIX, SymbolConstant.EMPTY);
+            String parameterLine = s.replace(PARAMETERS_PREFIX, SymbolConstant.EMPTY);
 
-            if (StringUtils.isNotEmpty(s)) {
+            if (StringUtils.isNotEmpty(parameterLine)) {
 
                 // 参数格式为 "value(Type),value(Type),..." 按 "),"(右括号+逗号) 拆分
-                String[] params = PARAM_SPLIT_PATTERN.split(s);
+                String[] params = PARAM_SPLIT_PATTERN.split(parameterLine);
 
                 for (String param : params) {
 
                     // 提取参数值部分（"(" 之前的字符串），并加上单引号包裹；
                     // 参数为 null 或不含 "(类型)" 后缀时无法按括号截取，直接保留原值
                     int typeIndex = param.indexOf(SymbolConstant.LEFT_PARENTHESIS);
-                    if (typeIndex != -1) {
-                        param = SymbolConstant.SINGLE_QUOTE + param.substring(0, typeIndex)
-                                + SymbolConstant.SINGLE_QUOTE;
-                    }
+                    String formattedParam = typeIndex != -1
+                            ? SymbolConstant.SINGLE_QUOTE + param.substring(0, typeIndex)
+                                    + SymbolConstant.SINGLE_QUOTE
+                            : param;
 
                     // 在 SQL 模板中找到第一个 "?" 占位符，用参数值替换
                     int index = sqlLog.indexOf(SymbolConstant.QUESTION_MARK);
                     if (index != -1) {
-                        sqlLog.replace(index, index + 1, param);
-
+                        sqlLog.replace(index, index + 1, formattedParam);
                     }
 
                 }
@@ -167,7 +168,9 @@ public class MybatisPlusLog implements Log {
      * @param s 日志内容
      */
     @Override
-    public void trace(String s) {}
+    public void trace(String s) {
+        // 仅收集 debug 级别的 SQL 日志，trace 级别不处理
+    }
 
     /**
      * warn 日志（空实现）
@@ -175,6 +178,8 @@ public class MybatisPlusLog implements Log {
      * @param s 日志内容
      */
     @Override
-    public void warn(String s) {}
+    public void warn(String s) {
+        // 仅收集 debug 级别的 SQL 日志，warn 级别不处理
+    }
 
 }

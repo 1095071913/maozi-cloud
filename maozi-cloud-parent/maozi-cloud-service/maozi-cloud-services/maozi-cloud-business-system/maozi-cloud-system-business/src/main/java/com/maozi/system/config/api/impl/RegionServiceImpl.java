@@ -4,7 +4,6 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.maozi.base.result.DropDownResult;
 import com.maozi.service.api.impl.BaseServiceImpl;
-import com.maozi.system.config.api.RegionService;
 import com.maozi.system.config.domain.RegionDO;
 import com.maozi.system.config.mapper.RegionMapper;
 import org.springframework.stereotype.Service;
@@ -21,7 +20,7 @@ import java.util.List;
  * @date 2026/11/08
  */
 @Service
-public class RegionServiceImpl extends BaseServiceImpl<RegionMapper, RegionDO> implements RegionService {
+public class RegionServiceImpl extends BaseServiceImpl<RegionMapper, RegionDO> {
 
     /** 资源名称，用于日志和异常信息中标识当前操作的资源类型 */
     private static final String RESOURCE_NAME = "地区";

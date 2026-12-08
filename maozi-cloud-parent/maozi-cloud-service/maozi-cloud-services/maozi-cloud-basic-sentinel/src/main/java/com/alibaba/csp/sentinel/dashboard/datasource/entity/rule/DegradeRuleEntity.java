@@ -151,17 +151,22 @@ public class DegradeRuleEntity extends BaseRuleEntity {
     }
 
     /**
-     * 转换为 {@link DegradeRule}，minRequestAmount、slowRatioThreshold、statIntervalMs
-     * 仅在非空时设置。
+     * 转换为 {@link DegradeRule}，数值类包装字段仅在非空时设置，避免自动拆箱 NPE。
      */
     @Override
     public DegradeRule toRule() {
         DegradeRule rule = new DegradeRule();
         rule.setResource(resource);
         rule.setLimitApp(limitApp);
-        rule.setCount(count);
-        rule.setTimeWindow(timeWindow);
-        rule.setGrade(grade);
+        if (count != null) {
+            rule.setCount(count);
+        }
+        if (timeWindow != null) {
+            rule.setTimeWindow(timeWindow);
+        }
+        if (grade != null) {
+            rule.setGrade(grade);
+        }
         if (minRequestAmount != null) {
             rule.setMinRequestAmount(minRequestAmount);
         }

@@ -1,8 +1,5 @@
 package com.maozi.ai.ai.constant;
 
-import java.io.Serial;
-import java.io.Serializable;
-
 /**
  * 对话消息元数据常量
  * <p>
@@ -12,18 +9,15 @@ import java.io.Serializable;
  * @author pengjinlong
  * @date 2026/8/23
  */
-public final class ChatMessageConstant implements Serializable {
-
-    /** 常量类私有构造，禁止实例化 */
-    private ChatMessageConstant() {}
-    /** 序列化标识 */
-    @Serial
-    private static final long serialVersionUID = 1L;
+public final class ChatMessageConstant {
 
     /** 消息 ID（雪花 ID）在消息元数据中的 key */
     public static final String ID = "messageId";
 
     /** 消息写入时刻毫秒时间戳在消息元数据中的 key */
     public static final String CREATE_TIME = "createTime";
+
+    /** 常量类私有构造，禁止实例化 */
+    private ChatMessageConstant() {}
 
 }

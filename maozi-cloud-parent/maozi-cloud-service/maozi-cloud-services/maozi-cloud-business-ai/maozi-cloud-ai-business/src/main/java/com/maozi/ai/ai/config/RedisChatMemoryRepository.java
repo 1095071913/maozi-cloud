@@ -27,6 +27,7 @@ import org.springframework.data.redis.core.ZSetOperations;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -44,10 +45,6 @@ import java.util.Set;
 @Component
 public class RedisChatMemoryRepository implements ChatMemoryRepository {
 
-    /** Redis 客户端，用于读写会话记忆的消息主体与索引 key */
-    @Resource
-    private StringRedisTemplate redisClient;
-
     /** 会话记忆消息主体 key 前缀 */
     private static final String AI_CHAT_MEMORY_KEY = RedisUtil.REDIS_KEY_PREFIX + "chat:memory:";
 
@@ -64,6 +61,10 @@ public class RedisChatMemoryRepository implements ChatMemoryRepository {
     /** ZSET score 边界偏移量：将"不含等于该时间戳"的开区间
      * 转换为 ZRANGEBYSCORE 的闭区间起点 */
     private static final long SCORE_EXCLUSIVE_OFFSET = 1L;
+
+    /** Redis 客户端，用于读写会话记忆的消息主体与索引 key */
+    @Resource
+    private StringRedisTemplate redisClient;
 
     /**
      * 查询全部会话 ID
@@ -158,13 +159,13 @@ public class RedisChatMemoryRepository implements ChatMemoryRepository {
         Set<String> messageIds = redisClient.boundZSetOps(aiChatMemoryKey + indexKeySuffix)
                 .rangeByScore(minScore, Double.POSITIVE_INFINITY);
         if (CollectionUtil.isEmpty(messageIds)) {
-            return CollectionUtil.newArrayList();
+            return List.of();
         }
 
         // 从消息主体 HASH 中批量取出消息 JSON
         List<String> messages = redisClient.<String, String>boundHashOps(aiChatMemoryKey).multiGet(messageIds);
         if (CollectionUtil.isEmpty(messages)) {
-            return CollectionUtil.newArrayList();
+            return List.of();
         }
 
         return messages.stream()
@@ -198,7 +199,7 @@ public class RedisChatMemoryRepository implements ChatMemoryRepository {
             return;
         }
 
-        // 缓存消息条数，消息主体与两个索引按消息条数预留容量，避免重复调用 size() 与写入扩容
+        // 缓存消息条数，按条数预留容量，避免重复调用 size() 与写入扩容
         int messageCount = messages.size();
         Map<String, String> messageMap = CollectionUtil.newHashMap(messageCount);
         Set<ZSetOperations.TypedTuple<String>> orderTuples = CollectionUtil.newHashSet(messageCount);
@@ -224,7 +225,8 @@ public class RedisChatMemoryRepository implements ChatMemoryRepository {
 
             messageMap.put(messageId, Objects.requireNonNull(messageToJson(message)));
 
-            // 缓存写入时间戳分值与不可变 ZSET 索引条目，顺序索引与用户对话记录索引共用，避免同一方法内重复构造
+            // 缓存写入时间戳分值与不可变 ZSET 索引条目，
+            // 顺序索引与用户对话记录索引共用，避免同一方法内重复构造
             double createTimeScore = Double.parseDouble(createTime);
             ZSetOperations.TypedTuple<String> messageTuple = ZSetOperations.TypedTuple.of(messageId, createTimeScore);
             orderTuples.add(messageTuple);
@@ -290,7 +292,7 @@ public class RedisChatMemoryRepository implements ChatMemoryRepository {
     private String messageToJson(Message message) {
 
         ChatMessage chatMessage = CglibUtil.copy(message, ChatMessage.class);
-        chatMessage.setMessageType(message.getMessageType().getValue().toLowerCase());
+        chatMessage.setMessageType(message.getMessageType().getValue().toLowerCase(Locale.ROOT));
         chatMessage.setTextContent(message.getText());
 
         // AI 消息补充工具调用信息
@@ -317,7 +319,8 @@ public class RedisChatMemoryRepository implements ChatMemoryRepository {
      *
      * @param json 消息 JSON
      * @return 消息对象
-     * @throws BusinessResultException 消息数据非法（反序列化为空或消息类型缺失、无法识别）时抛出
+     * @throws BusinessResultException 消息数据非法
+     * （反序列化为空或消息类型缺失、无法识别）时抛出
      */
     private Message jsonToMessage(String json) {
 
@@ -331,7 +334,7 @@ public class RedisChatMemoryRepository implements ChatMemoryRepository {
             throw new BusinessResultException(SystemErrorCode.SYSTEM_ERROR).setExceptionMessage("消息类型缺失");
         }
 
-        // 按消息类型还原为对应的消息对象；类型值无法识别时枚举查找抛出 IllegalArgumentException，
+        // 按消息类型还原为对应的消息对象；类型值无法识别时枚举查找抛出异常，
         // 在此统一转换为业务异常并保留原因，与上方数据非法的提示方式保持一致
         MessageType messageType;
         try {
@@ -358,7 +361,8 @@ public class RedisChatMemoryRepository implements ChatMemoryRepository {
             case TOOL -> {
                 return new ToolResponseMessage(chatMessage.getToolResponses(), chatMessage.getMetadata());
             }
-            default -> throw new BusinessResultException(SystemErrorCode.SYSTEM_ERROR).setExceptionMessage("AI消息转换失败");
+            default -> throw new BusinessResultException(SystemErrorCode.SYSTEM_ERROR)
+                    .setExceptionMessage("AI消息转换失败");
         }
 
     }

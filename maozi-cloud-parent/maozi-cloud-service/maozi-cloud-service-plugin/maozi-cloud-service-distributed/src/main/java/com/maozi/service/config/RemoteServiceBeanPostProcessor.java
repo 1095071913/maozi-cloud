@@ -2,9 +2,9 @@ package com.maozi.service.config;
 
 import com.maozi.common.context.ApplicationEnvironmentContext;
 import com.maozi.service.api.annotation.RemoteService;
+import jakarta.annotation.Nonnull;
 import org.apache.dubbo.config.ServiceConfig;
 import org.apache.dubbo.config.bootstrap.DubboBootstrap;
-import org.jetbrains.annotations.NotNull;
 import org.springframework.beans.BeansException;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.beans.factory.config.BeanDefinition;
@@ -63,13 +63,15 @@ public class RemoteServiceBeanPostProcessor
      * @param registry Bean 定义注册表
      */
     @Override
-    public void postProcessBeanDefinitionRegistry(@NotNull BeanDefinitionRegistry registry) throws BeansException {
+    public void postProcessBeanDefinitionRegistry(@Nonnull BeanDefinitionRegistry registry) throws BeansException {
         ClassPathScanningCandidateComponentProvider scanner = new ClassPathScanningCandidateComponentProvider(false);
         scanner.addIncludeFilter(new AnnotationTypeFilter(RemoteService.class));
         for (BeanDefinition candidate : scanner.findCandidateComponents(ApplicationEnvironmentContext.PACKAGE_PREFIX)) {
             // 不参与按类型自动装配，避免与业务层 @Service（如 ClientServiceImpl）形成多余装配候选
             candidate.setAutowireCandidate(false);
-            BeanDefinitionReaderUtils.registerWithGeneratedName((AbstractBeanDefinition) candidate, registry);
+            if (candidate instanceof AbstractBeanDefinition abstractBeanDefinition) {
+                BeanDefinitionReaderUtils.registerWithGeneratedName(abstractBeanDefinition, registry);
+            }
         }
     }
 
@@ -79,8 +81,10 @@ public class RemoteServiceBeanPostProcessor
      * @param beanFactory Bean 工厂（未使用）
      */
     @Override
-    public void postProcessBeanFactory(@NotNull ConfigurableListableBeanFactory beanFactory) throws BeansException {
+    public void postProcessBeanFactory(@Nonnull ConfigurableListableBeanFactory beanFactory) throws BeansException {
+        // 仅需在 BeanDefinition 注册阶段扫描并注册，BeanFactory 阶段无需处理
     }
+
     // ==================== 阶段二：暴露 @RemoteService Bean 为 Dubbo 服务 ====================
 
     /**
@@ -106,7 +110,7 @@ public class RemoteServiceBeanPostProcessor
      * @param applicationContext Spring 应用上下文
      */
     @Override
-    public void setApplicationContext(@NotNull ApplicationContext applicationContext) throws BeansException {
+    public void setApplicationContext(@Nonnull ApplicationContext applicationContext) throws BeansException {
         this.applicationContext = applicationContext;
     }
 
@@ -116,16 +120,12 @@ public class RemoteServiceBeanPostProcessor
      * 此时的 {@code bean} 已经是 AOP 代理后的最终实例，Dubbo 调用方法时会经过所有切面。
      * </p>
      *
-     * Dubbo {@code ServiceConfig} 未提供带泛型的构造方式，原始类型无法避免，
-     * 此处抑制 {@code unchecked/rawtypes} 告警。
-     *
      * @param bean      Spring 容器中的 bean 实例（已含 AOP 代理），作为服务实现引用
      * @param beanClass 去除 CGLIB 增强后的真实实现类
      */
-    @SuppressWarnings({"unchecked", "rawtypes"})
     private void exportService(Object bean, Class<?> beanClass) {
         Class<?> interfaceClass = resolveServiceInterface(beanClass);
-        ServiceConfig service = new ServiceConfig();
+        ServiceConfig<Object> service = new ServiceConfig<>();
         service.setInterface(interfaceClass);
         service.setRef(bean);
         DubboBootstrap.getInstance().service(service);

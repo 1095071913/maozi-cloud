@@ -16,7 +16,6 @@
 package com.alibaba.csp.sentinel.dashboard.controller.v2;
 
 import com.alibaba.csp.sentinel.dashboard.auth.AuthAction;
-import com.alibaba.csp.sentinel.dashboard.auth.AuthService;
 import com.alibaba.csp.sentinel.dashboard.auth.AuthService.PrivilegeTypeEnum;
 import com.alibaba.csp.sentinel.dashboard.controller.AbstractFlowRuleController;
 import com.alibaba.csp.sentinel.dashboard.controller.RuleEntityValidator;
@@ -52,7 +51,13 @@ import java.util.List;
 @RequestMapping(value = "/v2/flow")
 public class FlowControllerV2 extends AbstractFlowRuleController {
 
-    /** 注入规则仓储、规则提供者与发布者。 */
+    /**
+     * 注入规则仓储、规则提供者与发布者。
+     *
+     * @param repository    流控规则内存仓储
+     * @param ruleProvider  动态流控规则提供者
+     * @param rulePublisher 动态流控规则发布者
+     */
     public FlowControllerV2(AbstractInMemoryRuleRepository<FlowRuleEntity> repository,
             @Qualifier("flowRuleNacosProvider") DynamicRuleProvider<List<FlowRuleEntity>> ruleProvider,
             @Qualifier("flowRuleNacosPublisher") DynamicRulePublisher<List<FlowRuleEntity>> rulePublisher) {
@@ -61,6 +66,9 @@ public class FlowControllerV2 extends AbstractFlowRuleController {
 
     /**
      * 从 Nacos 拉取应用的流控规则，用集群流控 id 还原实体 id 后持久化并返回。
+     *
+     * @param app 应用名称
+     * @return 流控规则实体列表结果
      */
     @GetMapping("/rules")
     @AuthAction(PrivilegeTypeEnum.READ_RULE)
@@ -86,6 +94,10 @@ public class FlowControllerV2 extends AbstractFlowRuleController {
     /**
      * 内联校验请求体与应用名（v2 规则不携带机器信息），再通过公共校验器校验
      * 流控规则特有字段；返回首个错误结果，校验通过返回 null。
+     *
+     * @param entity 待校验的流控规则实体
+     * @param <R>    结果数据类型
+     * @return 错误结果，校验通过返回 null
      */
     @Override
     protected <R> Result<R> checkEntityInternal(FlowRuleEntity entity) {
@@ -98,18 +110,27 @@ public class FlowControllerV2 extends AbstractFlowRuleController {
         return RuleEntityValidator.checkFlowRuleFields(entity);
     }
 
-    /** 校验通过后新增流控规则（重置 id 以便生成），并推送应用的规则。 */
+    /**
+     * 校验通过后新增流控规则（重置 id 以便生成），并推送应用的规则。
+     *
+     * @param entity 待新增的流控规则实体
+     * @return 新增后的流控规则实体结果
+     */
     @PostMapping("/rule")
-    @AuthAction(AuthService.PrivilegeTypeEnum.WRITE_RULE)
+    @AuthAction(PrivilegeTypeEnum.WRITE_RULE)
     public Result<FlowRuleEntity> apiAddFlowRule(@RequestBody FlowRuleEntity entity) {
         return super.addFlowRule(entity);
     }
 
     /**
      * 更新指定 id 的规则（app/ip/port/gmtCreate 沿用旧实体），并推送应用的规则。
+     *
+     * @param id     规则 ID
+     * @param entity 待更新的流控规则实体
+     * @return 更新后的流控规则实体结果
      */
     @PutMapping("/rule/{id}")
-    @AuthAction(AuthService.PrivilegeTypeEnum.WRITE_RULE)
+    @AuthAction(PrivilegeTypeEnum.WRITE_RULE)
     public Result<FlowRuleEntity> apiUpdateFlowRule(@PathVariable("id") Long id,
             @RequestBody FlowRuleEntity entity) {
         if (id == null || id <= 0) {
@@ -137,7 +158,12 @@ public class FlowControllerV2 extends AbstractFlowRuleController {
         return super.saveAndPublish(entity);
     }
 
-    /** 删除指定 id 的规则并推送应用的规则；id 不存在时直接成功返回（数据为 null）。 */
+    /**
+     * 删除指定 id 的规则并推送应用的规则；id 不存在时直接成功返回（数据为 null）。
+     *
+     * @param id 规则 ID
+     * @return 删除的规则 ID 结果
+     */
     @DeleteMapping("/rule/{id}")
     @AuthAction(PrivilegeTypeEnum.DELETE_RULE)
     public Result<Long> apiDeleteRule(@PathVariable("id") Long id) {

@@ -154,7 +154,8 @@ public class ChatConversationServiceImpl
             throw new BusinessResultException("标题不能大于" + TITLE_MAX_LENGTH + "字符");
         }
 
-        // 仅更新标题；更新条件限定会话 ID 与归属用户，归属用户取值与列表、删除接口一致
+        // 仅更新标题；更新条件限定会话 ID 与归属用户，
+        // 归属用户取值与列表、删除接口保持一致
         LambdaUpdateWrapper<ChatConversationDO> wrapper = Wrappers.lambdaUpdate();
         wrapper.eq(ChatConversationDO::getId, conversationId);
         wrapper.eq(ChatConversationDO::getUserId, CurrentUserInfoContext.CONTEXT.get(CurrentUserInfoDTO::getUserId));
@@ -175,13 +176,13 @@ public class ChatConversationServiceImpl
      * @param conversationId 会话 ID
      */
     @Transactional(rollbackFor = Exception.class)
-    public void adminRemove(String conversationId) {
+    public void adminRemove(Long conversationId) {
 
         LambdaQueryWrapper<ChatConversationDO> wrapper = Wrappers.lambdaQuery();
         wrapper.eq(ChatConversationDO::getId, conversationId);
         wrapper.eq(ChatConversationDO::getUserId, CurrentUserInfoContext.CONTEXT.get(CurrentUserInfoDTO::getUserId));
         if (super.remove(wrapper)) {
-            chatMemory.clear(conversationId);
+            chatMemory.clear(conversationId.toString());
         }
     }
 

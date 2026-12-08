@@ -60,73 +60,73 @@ public class ParamFlowRuleEntity extends AbstractRuleEntity<ParamFlowRule> {
         return new ParamFlowRuleEntity(app, ip, port, rule);
     }
 
-    /** 获取规则的阈值类型（不参与 JSON 序列化）。 */
+    /** 获取规则的阈值类型（不参与 JSON 序列化），规则为空时返回 null。 */
     @JsonIgnore
     @JSONField(serialize = false)
-    public int getGrade() {
-        return rule.getGrade();
+    public Integer getGrade() {
+        return rule != null ? rule.getGrade() : null;
     }
 
-    /** 获取规则作用的参数下标（不参与 JSON 序列化）。 */
+    /** 获取规则作用的参数下标（不参与 JSON 序列化），规则为空时返回 null。 */
     @JsonIgnore
     @JSONField(serialize = false)
     public Integer getParamIdx() {
-        return rule.getParamIdx();
+        return rule != null ? rule.getParamIdx() : null;
     }
 
-    /** 获取规则的限流阈值（不参与 JSON 序列化）。 */
+    /** 获取规则的限流阈值（不参与 JSON 序列化），规则为空时返回 null。 */
     @JsonIgnore
     @JSONField(serialize = false)
-    public double getCount() {
-        return rule.getCount();
+    public Double getCount() {
+        return rule != null ? rule.getCount() : null;
     }
 
-    /** 获取规则的热点参数例外项列表（不参与 JSON 序列化）。 */
+    /** 获取规则的热点参数例外项列表（不参与 JSON 序列化），规则为空时返回 null。 */
     @JsonIgnore
     @JSONField(serialize = false)
     public List<ParamFlowItem> getParamFlowItemList() {
-        return rule.getParamFlowItemList();
+        return rule != null ? rule.getParamFlowItemList() : null;
     }
 
-    /** 获取规则的流控效果（不参与 JSON 序列化）。 */
+    /** 获取规则的流控效果（不参与 JSON 序列化），规则为空时返回 null。 */
     @JsonIgnore
     @JSONField(serialize = false)
-    public int getControlBehavior() {
-        return rule.getControlBehavior();
+    public Integer getControlBehavior() {
+        return rule != null ? rule.getControlBehavior() : null;
     }
 
-    /** 获取规则的最大排队超时时间（不参与 JSON 序列化）。 */
+    /** 获取规则的最大排队超时时间（不参与 JSON 序列化），规则为空时返回 null。 */
     @JsonIgnore
     @JSONField(serialize = false)
-    public int getMaxQueueingTimeMs() {
-        return rule.getMaxQueueingTimeMs();
+    public Integer getMaxQueueingTimeMs() {
+        return rule != null ? rule.getMaxQueueingTimeMs() : null;
     }
 
-    /** 获取规则的突发增量数（不参与 JSON 序列化）。 */
+    /** 获取规则的突发增量数（不参与 JSON 序列化），规则为空时返回 null。 */
     @JsonIgnore
     @JSONField(serialize = false)
-    public int getBurstCount() {
-        return rule.getBurstCount();
+    public Integer getBurstCount() {
+        return rule != null ? rule.getBurstCount() : null;
     }
 
-    /** 获取规则的统计时长，单位秒（不参与 JSON 序列化）。 */
+    /** 获取规则的统计时长，单位秒（不参与 JSON 序列化），规则为空时返回 0。 */
     @JsonIgnore
     @JSONField(serialize = false)
     public long getDurationInSec() {
-        return rule.getDurationInSec();
+        return rule != null ? rule.getDurationInSec() : 0L;
     }
 
-    /** 规则是否集群流控模式（不参与 JSON 序列化）。 */
+    /** 规则是否集群流控模式（不参与 JSON 序列化），规则为空时返回 false。 */
     @JsonIgnore
     @JSONField(serialize = false)
     public boolean isClusterMode() {
-        return rule.isClusterMode();
+        return rule != null && rule.isClusterMode();
     }
 
-    /** 获取规则的集群流控配置（不参与 JSON 序列化）。 */
+    /** 获取规则的集群流控配置（不参与 JSON 序列化），规则为空时返回 null。 */
     @JsonIgnore
     @JSONField(serialize = false)
     public ParamFlowClusterConfig getClusterConfig() {
-        return rule.getClusterConfig();
+        return rule != null ? rule.getClusterConfig() : null;
     }
 }

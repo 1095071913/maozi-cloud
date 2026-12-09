@@ -24,6 +24,12 @@
 			<artifactId>commons-pool2</artifactId>
 		</dependency>
 
+		<!-- Micrometer 指标核心库，用于注册 Lettuce 连接池监控指标（版本由 spring-boot-dependencies 统一管理） -->
+		<dependency>
+			<groupId>io.micrometer</groupId>
+			<artifactId>micrometer-core</artifactId>
+		</dependency>
+
 		<!-- 项目通用工具类库 -->
 		<dependency>
 			<groupId>com.maozi</groupId>

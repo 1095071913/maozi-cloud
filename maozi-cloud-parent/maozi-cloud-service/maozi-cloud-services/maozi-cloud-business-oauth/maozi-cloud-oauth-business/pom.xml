@@ -60,6 +60,14 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-oauth2-authorization-server</artifactId>
+            <exclusions>
+                <!-- 排除传递引入的默认 Tomcat：Web 容器统一由 maozi-cloud-config-web 中的 Undertow 提供，
+                     若 Tomcat 残留在 classpath 上，Spring Boot 自动装配会优先选择 Tomcat 而非 Undertow -->
+                <exclusion>
+                    <groupId>org.springframework.boot</groupId>
+                    <artifactId>spring-boot-starter-tomcat</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
 
     </dependencies>

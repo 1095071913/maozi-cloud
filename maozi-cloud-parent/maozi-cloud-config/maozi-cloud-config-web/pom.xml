@@ -38,6 +38,12 @@
 		</dependency>
 		<!-- Spring Boot End -->
 
+		<!-- Micrometer 指标核心库，用于注册 Undertow 线程池监控指标（版本由 spring-boot-dependencies 统一管理） -->
+		<dependency>
+			<groupId>io.micrometer</groupId>
+			<artifactId>micrometer-core</artifactId>
+		</dependency>
+
 		<!-- Micrometer Tracing OTel 桥接，引入 OpenTelemetry API 用于读取当前链路 traceId -->
 		<dependency>
 			<groupId>io.micrometer</groupId>

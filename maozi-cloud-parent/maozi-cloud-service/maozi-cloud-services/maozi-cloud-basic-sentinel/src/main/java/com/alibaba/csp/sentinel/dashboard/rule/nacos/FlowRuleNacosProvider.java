@@ -41,16 +41,25 @@ public class FlowRuleNacosProvider implements DynamicRuleProvider<List<FlowRuleE
     /** Nacos 连接配置，提供规则配置所在分组。 */
     private final NacosProperties nacosProperties;
 
-    /** 使用给定的配置服务与 Nacos 配置创建提供者。 */
+    /**
+     * 使用给定的配置服务与 Nacos 配置创建提供者。
+     *
+     * @param configService   Nacos 配置服务
+     * @param nacosProperties Nacos 连接配置属性
+     */
     public FlowRuleNacosProvider(ConfigService configService, NacosProperties nacosProperties) {
         this.configService = configService;
         this.nacosProperties = nacosProperties;
     }
 
     /**
-     * 从配置分组中的 Nacos 配置 {@code appName + FLOW_DATA_ID_POSTFIX}
-     * 加载应用的流控规则，解析 JSON 内容并转换为实体（ip 与端口留空）。
+     * 从配置分组中的 Nacos 配置 {@code appName + }{@link NacosConfigUtil#FLOW_DATA_ID_POSTFIX}
+     * 加载应用的流控规则，解析 JSON 内容并转换为实体（ip 与端口留空）；
      * 配置为空或不存在时返回空列表。
+     *
+     * @param appName 应用名
+     * @return 流控规则实体列表
+     * @throws Exception 读取 Nacos 配置或解析 JSON 失败时抛出
      */
     @Override
     public List<FlowRuleEntity> getRules(String appName) throws Exception {

@@ -63,48 +63,37 @@ public class DubboInvokeErrorAop {
     @Around(POINT)
     public Object doAround(ProceedingJoinPoint proceedingJoinPoint) throws Throwable {
 
-        // 尝试执行目标方法，如果正常返回则直接返回结果；仅捕获 Exception，避免吞掉 JVM Error
+        // 仅捕获 Exception，避免吞掉 JVM Error
         try {
             return proceedingJoinPoint.proceed();
         } catch (Exception e) {
 
-            // 缓存方法签名信息与类全限定名，避免同一方法内重复调用
             Signature signature = proceedingJoinPoint.getSignature();
             String declaringTypeName = signature.getDeclaringTypeName();
 
-            // 解析被调用类的全限定名，按 "." 分割以提取包路径中的服务名
-            // 包路径格式约定为：com.maozi.{服务名}.{模块名}.{层级}.rpc.{类名}
+            // 按包路径约定提取服务名；段数不足时直接上抛原始异常，避免数组越界
             String[] remoteInvokeClassSplit = DOT_SPLIT_PATTERN
                     .split(declaringTypeName);
 
-            // 包路径段数不足（切点调整或类移动后无法按约定解析服务名）时
-            // 直接抛出原始异常，避免数组越界
             if (remoteInvokeClassSplit.length <= SERVICE_NAME_SEGMENT_INDEX) {
                 throw e;
             }
 
-            // 从包路径第3段提取服务名称，例如 "com.maozi.user.xxx" 中的 "user"
             String serviceName = remoteInvokeClassSplit[SERVICE_NAME_SEGMENT_INDEX];
 
-            // 构建结构化的错误日志信息
+            // 组装并输出结构化 RPC 错误日志
             Map<String, String> logs = new LinkedHashMap<>(LOG_MAP_INITIAL_CAPACITY);
 
-            // 日志类型：RPC 远程调用
             logs.put(LogTag.TYPE, LogCommonTypeEnum.RPC.getDesc());
-            // 被调用的服务名称
             logs.put(LogTag.SERVICE_NAME, serviceName);
-            // 被调用的方法全路径
             logs.put(LogTag.FUNCTION, declaringTypeName + SymbolConstant.COLON + signature.getName());
-            // 方法入参
             logs.put(LogTag.PARAM, Arrays.toString(proceedingJoinPoint.getArgs()));
 
-            // 记录结构化的错误日志信息
             LogUtil.error(log, logs, e);
 
-            // 构建统一的 RPC 调用错误响应，避免异常向上传播
+            // 封装统一 RPC 调用错误响应并设置系统错误 HTTP 状态码
             ErrorCode errorCode = SystemErrorCode.SERVICE_RPC_ERROR;
             return ResultUtil.error(errorCode)
-                    // 设置统一的系统错误 HTTP 状态码
                     .setHttpCode(SystemErrorCode.SYSTEM_ERROR_DEFAULT_CODE);
 
         }

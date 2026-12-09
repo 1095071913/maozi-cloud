@@ -39,7 +39,11 @@ public class AppManagement implements MachineDiscovery {
     /** 底层机器发现实现。 */
     private MachineDiscovery machineDiscovery;
 
-    /** 注入 Spring 应用上下文，用于解析机器发现实现。 */
+    /**
+     * 注入 Spring 应用上下文，用于解析机器发现实现。
+     *
+     * @param context Spring 应用上下文
+     */
     public AppManagement(ApplicationContext context) {
         this.context = context;
     }
@@ -56,13 +60,25 @@ public class AppManagement implements MachineDiscovery {
         return machineDiscovery.getBriefApps();
     }
 
-    /** 将机器注册到其所属应用。 */
+    /**
+     * 将机器注册到其所属应用。
+     *
+     * @param machineInfo 机器信息
+     * @return 注册结果，默认实现固定返回 1
+     */
     @Override
     public long addMachine(MachineInfo machineInfo) {
         return machineDiscovery.addMachine(machineInfo);
     }
 
-    /** 从应用中移除指定 ip 和 port 的机器。 */
+    /**
+     * 从应用中移除指定 ip 和 port 的机器。
+     *
+     * @param app  机器所属应用名
+     * @param ip   机器 IP
+     * @param port 机器端口
+     * @return 移除成功返回 true，否则返回 false
+     */
     @Override
     public boolean removeMachine(String app, String ip, int port) {
         return machineDiscovery.removeMachine(app, ip, port);
@@ -80,13 +96,23 @@ public class AppManagement implements MachineDiscovery {
         return machineDiscovery.getDetailApp(app);
     }
 
-    /** 移除指定名称的应用。 */
+    /**
+     * 移除指定名称的应用。
+     *
+     * @param app 应用名
+     */
     @Override
     public void removeApp(String app) {
         machineDiscovery.removeApp(app);
     }
 
-    /** 判断指定 ip 的机器是否属于该应用。 */
+    /**
+     * 判断指定 IP 的机器是否属于该应用。
+     *
+     * @param app 应用名
+     * @param ip  机器 IP
+     * @return 属于该应用返回 true，应用名为空或未匹配到机器返回 false
+     */
     public boolean isValidMachineOfApp(String app, String ip) {
         if (StringUtil.isEmpty(app)) {
             return false;

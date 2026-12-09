@@ -42,13 +42,9 @@ import java.util.concurrent.CopyOnWriteArrayList;
 /**
  * 应用启动基类
  * <p>
- * 微服务应用的统一启动基类，各服务启动入口直接继承此类。
- * 负责统一初始化运行环境、应用名称、日志等启动参数，并在启动前扫描
- * classpath 下 {@code META-INF/run/config/*.properties} 登记的
- * {@link ConfigInitializer}，由各初始化器写入 Nacos、缓存、定时任务等
- * 组件所需的系统属性；同时在启动最初阶段安装 {@link BannerFilterPrintStream}
- * 包装标准输出，各组件模块通过 {@link #addBannerFilter(String)} 注册
- * 第三方框架启动 banner 过滤特征，由该包装器统一丢弃对应输出。
+ * 微服务统一启动基类，负责初始化运行环境、应用名、日志等基础启动参数；
+ * 启动前扫描 {@code META-INF/run/config/*.properties} 登记的 {@link ConfigInitializer} 写入组件配置，
+ * 并安装 {@link BannerFilterPrintStream} 统一过滤通过 {@link #addBannerFilter(String)} 注册的启动 banner。
  * </p>
  *
  * @author maozi
@@ -136,30 +132,25 @@ public class BaseApplication {
     /**
      * 应用启动入口方法
      * <p>
-     * 初始化系统属性、启动 Spring Boot 应用，记录启动日志（包括初始化时间、
-     * 服务端口以及各初始化器追加的诊断信息如 Nacos 地址）。
-     * 启动失败时记录错误日志并退出。
+     * 依次安装 banner 过滤流、初始化系统属性与 SPI 组件配置后启动 Spring Boot 应用，
+     * 记录启动耗时与实际服务端口；启动失败时记录错误日志并退出进程。
      * </p>
      *
      * @param args 命令行参数
      */
     protected static void applicationRun(String[] args) {
 
-        // 安装启动 banner 过滤输出流
+        // 安装 banner 过滤流、初始化基础系统属性并加载 SPI 运行时配置
         initBannerFilter();
 
-        // 初始化系统属性（环境、版本、应用名、日志等）
         initProperties();
 
         initFileProperties();
 
-        // 启动日志信息集合
         Map<String, String> logs = new LinkedHashMap<>(START_LOG_INITIAL_CAPACITY);
 
-        // 启动开始时间戳
         long begin = System.currentTimeMillis();
 
-        // Spring Boot 应用构建器
         SpringApplicationBuilder builder = new SpringApplicationBuilder(BaseApplication.class);
 
         try {
@@ -190,10 +181,8 @@ public class BaseApplication {
     /**
      * 安装启动 banner 过滤输出流
      * <p>
-     * 在一切启动流程之前将标准输出包装为 {@link BannerFilterPrintStream}，
-     * 后续各组件模块注册的过滤特征在输出时实时生效；
-     * 已安装时跳过，保证全局仅一层包装
-     * （多层嵌套会导致内层过滤被绕过而失效）。
+     * 将标准输出包装为 {@link BannerFilterPrintStream}；已安装时跳过，
+     * 保证全局仅一层包装（多层嵌套会绕过内层过滤）。
      * </p>
      */
     private static void initBannerFilter() {
@@ -229,20 +218,16 @@ public class BaseApplication {
     /**
      * 初始化系统属性
      * <p>
-     * 解析运行环境（优先取系统属性 application.environment，其次取环境变量
-     * APPLICATION_ENVIRONMENT，均未设置时默认本地环境；应用版本 application.version
-     * 按同样优先级解析，未设置时取默认版本号），
-     * 推导应用名与项目简称，并设置应用名称、
-     * 允许循环依赖、日志级别等 Spring Boot 启动参数。非本地环境使用异步文件日志
-     * 输出到 {@code logs/应用名.log}，本地环境使用异步控制台日志。
-     * 应用名称读取失败时抛出异常，终止启动。
+     * 按“系统属性 → 环境变量 → 默认值”的优先级解析运行环境与应用版本，推导应用名及项目简称，
+     * 并写入循环依赖与日志配置（本地环境使用异步控制台，非本地环境使用异步文件）。
      * </p>
+     *
+     * @throws ApplicationBootstrapException 应用名读取失败或格式不合法时抛出
      */
     private static void initProperties() {
 
         Properties properties = System.getProperties();
 
-        // 缓存本地环境标识，默认环境与日志输出方式判断共用，避免同一方法内重复调用
         String localEnvironment = EnvironmentTypeEnum.LOCAL.getDesc();
 
         // 解析运行环境：系统属性 > 环境变量 > 默认本地环境
@@ -306,11 +291,11 @@ public class BaseApplication {
     /**
      * 加载并执行运行时配置初始化器
      * <p>
-     * 扫描 classpath 下 {@code META-INF/run/config/*.properties} 文件，
-     * 反射实例化文件中登记的 {@link ConfigInitializer} 实现类并依次执行其
-     * initialize 方法写入系统属性；加载或执行失败时抛出
-     * {@link ApplicationBootstrapException} 终止启动。
+     * 扫描 classpath 下 {@code META-INF/run/config/*.properties}，
+     * 实例化登记的 {@link ConfigInitializer} 实现类并依次写入系统属性。
      * </p>
+     *
+     * @throws ApplicationBootstrapException 加载或执行配置初始化器失败时抛出
      */
     private static void initFileProperties() {
 
@@ -347,6 +332,7 @@ public class BaseApplication {
      *
      * @param className 实现类全路径
      * @return 配置初始化器实例
+     * @throws ApplicationBootstrapException 反射加载或实例化失败时抛出
      */
     private static ConfigInitializer instantiateInitializer(String className) {
         try {
@@ -359,11 +345,8 @@ public class BaseApplication {
 
     /**
      * 获取应用名称
-     * - jar 运行：取 jar 文件名
-     * - 目录运行：从启动类路径往上推导项目名
      *
-     * @return 应用名称（jar 运行取 jar 文件名去掉 .jar 后缀，
-     *         目录运行取推导出的项目名）；无法定位时返回 null
+     * @return 应用名称（jar 运行取文件名去 {@code .jar} 后缀，目录运行向上推导项目根目录名）；无法定位时返回 null
      */
     public static String getApplicationName() {
         Class<?> mainClass = findMainClass();
@@ -440,6 +423,7 @@ public class BaseApplication {
      *
      * @param clazz 目标类
      * @return 类所在的 jar 文件或目录；无法获取代码来源时返回 null
+     * @throws ApplicationBootstrapException 目录运行场景解析代码路径 URI 失败时抛出
      */
     private static File getCodeLocation(Class<?> clazz) {
         ProtectionDomain domain = clazz.getProtectionDomain();
@@ -455,9 +439,7 @@ public class BaseApplication {
 
         String urlStr = location.toString();
 
-        // 场景1：jar 包运行（包括传统 jar 和 Spring Boot 3 nested jar）
-        // jar:file:/path/to/app.jar!/...
-        // jar:nested:/path/to/app.jar/!BOOT-INF/classes/!/
+        // 场景1：jar 包运行（包括传统 jar 和 Spring Boot 3 nested jar），形如 jar:file:/path/to/app.jar!/ 或 jar:nested:/path/to/app.jar/!BOOT-INF/classes/!/
         int jarEndIndex = urlStr.indexOf(JAR_SUFFIX);
         if (jarEndIndex != -1) {
             // 截取 URL 开头至 .jar 结束（含 .jar）的部分

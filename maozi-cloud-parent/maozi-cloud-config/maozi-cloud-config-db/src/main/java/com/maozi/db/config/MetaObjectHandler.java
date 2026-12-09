@@ -36,11 +36,9 @@ public class MetaObjectHandler implements com.baomidou.mybatisplus.core.handlers
      */
     @Override
     public void insertFill(MetaObject metaObject) {
-        // 自动填充状态字段，默认值为启用（ENABLE）
+        // 依次填充默认状态（启用）、逻辑删除标记（未删除）及创建时间
         this.strictInsertFill(metaObject, STATUS, StatusEnum.class, StatusEnum.ENABLE);
-        // 自动填充逻辑删除字段，默认值为未删除（NONE）
         this.strictInsertFill(metaObject, DELETED, DeletedEnum.class, DeletedEnum.NONE);
-        // 自动填充创建时间字段，默认值为当前时间
         this.strictInsertFill(metaObject, CREATE_TIME, LocalDateTime.class, LocalDateTime.now());
     }
 

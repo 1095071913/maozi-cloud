@@ -17,8 +17,7 @@ import java.time.LocalDateTime;
 /**
  * 用户列表视图对象
  * <p>
- * 用于用户列表展示时的视图对象，包含用户的基本信息，
- * 如ID、姓名、所属客户端、状态和创建时间等。
+ * 所属客户端信息通过 {@link QueryMapping} 自动查询填充。
  * </p>
  *
  * @author maozi
@@ -32,7 +31,7 @@ public class UserListResult implements Serializable {
     @Serial
     private static final long serialVersionUID = 1L;
 
-    /** 用户ID */
+    /** 用户 ID */
     @Schema(description = "标识")
     private Long id;
 

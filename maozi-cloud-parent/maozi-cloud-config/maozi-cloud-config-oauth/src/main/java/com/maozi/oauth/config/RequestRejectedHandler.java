@@ -31,9 +31,8 @@ public class RequestRejectedHandler implements org.springframework.security.web.
      */
     @Override
     public void handle(HttpServletRequest request, HttpServletResponse response, RequestRejectedException ex) {
-        // 获取恶意请求错误码
         ErrorCode errorCode = SystemErrorCode.MALICE_REQUEST_ERROR;
-        // 构建错误响应并自动根据错误码设置HTTP状态码，写入响应体
+        // 写入恶意请求统一错误响应，并按错误码设置 HTTP 状态码
         WebUtil.writeResponseBody(response, ResultUtil.error(errorCode).autoIdentifyHttpCode(errorCode.getCode()));
     }
 

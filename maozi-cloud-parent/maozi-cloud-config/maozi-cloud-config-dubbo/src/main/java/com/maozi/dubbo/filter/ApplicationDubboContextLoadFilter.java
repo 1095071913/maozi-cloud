@@ -30,42 +30,36 @@ import org.apache.dubbo.rpc.RpcException;
 public class ApplicationDubboContextLoadFilter implements Filter {
 
     /**
-     * 拦截 Dubbo 服务端调用，从 RPC 附件中提取链路上下文设置到当前线程，
-     * 上下文初始化与实际调用均处于 try-finally 保护范围内，调用结束或初始化中途失败时
-     * 都会清理线程上下文，防止线程池复用时数据泄漏
+     * 拦截 Dubbo 服务端调用，从 RPC 附件恢复线程上下文并在调用结束后统一清理
+     * <p>
+     * 上下文初始化与目标调用均处于 try-finally 保护内，避免初始化中途异常或业务异常导致线程上下文泄漏。
+     * </p>
      *
-     * @param invoker    Dubbo 调用器，封装了被调用的服务信息
-     * @param invocation 调用信息，包含方法名、参数类型、参数值等
-     * @return 调用结果 {@link Result}，包含返回值或异常信息
+     * @param invoker    Dubbo 调用器
+     * @param invocation 调用信息
+     * @return 调用结果 {@link Result}
      * @throws RpcException RPC 调用异常
      */
     @Override
     public Result invoke(Invoker<?> invoker, Invocation invocation) throws RpcException {
 
-        // 获取服务端的 RPC 附件对象，用于读取消费者传递的附件信息
         RpcContextAttachment serverAttachment = RpcContext.getServerAttachment();
 
         try {
 
-            // 从 RPC 附件中提取版本号，设置到当前线程的版本上下文中
+            // 从服务端 RPC 附件恢复版本号、测试流量、用户信息（反序列化 JSON）及追踪 ID（同步写入 MDC）
             VersionContext.CONTEXT.set(serverAttachment.getAttachment(VersionContext.KEY));
 
-            // 从 RPC 附件中提取测试流量标记，设置到当前线程的测试流量上下文中
             TestFlowContext.CONTEXT.set(serverAttachment.getAttachment(TestFlowContext.KEY));
 
-            // 从 RPC 附件中提取当前登录用户信息 JSON，
-            // 反序列化后设置到当前线程的用户上下文中
             CurrentUserInfoContext.CONTEXT.set(serverAttachment.getAttachment(CurrentUserInfoContext.KEY));
 
-            // 从 RPC 附件中提取链路追踪 ID，设置到当前线程的链路追踪上下文中
-            // （非空时同步写入 MDC）
             TraceIdContext.CONTEXT.set(serverAttachment.getAttachment(TraceIdContext.KEY));
 
-            // 执行实际调用，在 finally 中清理上下文，
-            // 确保即使发生异常也不会造成线程数据泄漏
             return invoker.invoke(invocation);
 
         } finally {
+            // 统一清理线程上下文，防止线程池复用导致数据泄漏
             AbstractRequestContextHolder.clearContext();
         }
 

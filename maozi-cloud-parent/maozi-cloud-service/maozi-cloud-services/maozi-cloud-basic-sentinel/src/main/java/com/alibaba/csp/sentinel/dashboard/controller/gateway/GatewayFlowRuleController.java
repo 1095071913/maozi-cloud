@@ -206,7 +206,6 @@ public class GatewayFlowRuleController {
             return Result.ofFail(Result.CODE_ERROR, "bad request body");
         }
 
-        // 缓存应用名与 IP，基础校验通过后直接复用变量去空白，避免重复读写实体 getter
         String app = reqVo.getApp();
         String ip = reqVo.getIp();
         GatewayFlowRuleEntity entity = new GatewayFlowRuleEntity();
@@ -230,7 +229,7 @@ public class GatewayFlowRuleController {
         }
         entity.setResourceMode(resourceMode);
 
-        // API 名称
+        // 资源名称（Route ID 或 API 分组名）
         String resource = reqVo.getResource();
         if (StringUtil.isBlank(resource)) {
             return Result.ofFail(Result.CODE_ERROR, "resource can't be null or empty");
@@ -412,7 +411,7 @@ public class GatewayFlowRuleController {
         }
         entity.setGrade(grade);
 
-        // QPS 阈值
+        // 限流阈值
         Double count = reqVo.getCount();
         if (count == null) {
             return Result.ofFail(Result.CODE_ERROR, "count can't be null");

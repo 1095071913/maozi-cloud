@@ -81,8 +81,7 @@ public class Oauth2AuthTypeHandler extends JacksonTypeHandler {
             return null;
         }
 
-        // 只保留 AuthTypeEnum 类型元素，安全强转后提取 auth 值，
-        // 过滤 null 值（避免出现",,,"），最后以逗号拼接
+        // 只保留 AuthTypeEnum 元素，安全强转后提取 auth 值并过滤 null（避免出现",,,"），以逗号拼接
         return authTypes.stream()
                 .filter(AuthTypeEnum.class::isInstance)
                 .map(AuthTypeEnum.class::cast)

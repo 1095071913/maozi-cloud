@@ -44,27 +44,15 @@ public class ProviderFirstParams extends DefaultProviderFirstParams {
     /** 自定义的应用版本参数名（值随服务注册写入 URL，供灰度路由做版本匹配） */
     public static final String APPLICATION_VERSION_KEY = "application.version";
 
-    /**
-     * 服务提供者优先参数集合
-     * <p>
-     * 使用不可变集合（Set.of）承载，防止运行时被修改。
-     * 集合中的参数在服务注册时会以提供者的值为准，
-     * 消费者即使传递了相同名称的参数也不会覆盖提供者的值。
-     * </p>
-     */
+    /** 不可变的服务提供者优先参数名集合（冲突时以提供者值为准，不被消费者覆盖） */
     private static final Set<String> PARAMS = Set.of(
             RELEASE_KEY, DUBBO_VERSION_KEY, METHODS_KEY, TIMESTAMP_KEY, TAG_KEY, APPLICATION_VERSION_KEY
     );
 
     /**
-     * 获取服务提供者优先参数集合
-     * <p>
-     * Dubbo 框架在服务注册和引用过程中会调用此方法，
-     * 获取需要以提供者端值为准的参数名称集合。
-     * </p>
+     * 获取服务提供者优先参数名集合
      *
-     * @return 不可变的参数名集合，
-     * 集合中的参数在提供者端和消费者端冲突时优先使用提供者的值
+     * @return 不可变的参数名集合（服务注册与引用冲突时以提供者端值为准）
      */
     @Override
     public Set<String> params() {

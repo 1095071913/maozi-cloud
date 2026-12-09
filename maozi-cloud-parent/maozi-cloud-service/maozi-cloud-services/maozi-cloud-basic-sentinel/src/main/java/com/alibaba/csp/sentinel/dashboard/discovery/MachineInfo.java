@@ -52,7 +52,14 @@ public class MachineInfo implements Comparable<MachineInfo> {
     /** Sentinel 客户端版本（0.2.0 起支持）。 */
     private String version;
 
-    /** 根据应用名、IP、端口构建机器信息。 */
+    /**
+     * 根据应用名、IP、端口构建机器信息。
+     *
+     * @param app  应用名
+     * @param ip   机器 IP
+     * @param port 机器命令端口
+     * @return 构建得到的机器信息
+     */
     public static MachineInfo of(String app, String ip, Integer port) {
         MachineInfo machineInfo = new MachineInfo();
         machineInfo.setApp(app);
@@ -61,7 +68,11 @@ public class MachineInfo implements Comparable<MachineInfo> {
         return machineInfo;
     }
 
-    /** 获取 "ip:port" 形式的机器地址。 */
+    /**
+     * 获取 {@code ip:port} 形式的机器地址。
+     *
+     * @return {@code ip:port} 格式字符串
+     */
     public String toHostPort() {
         return ip + ":" + port;
     }
@@ -137,7 +148,11 @@ public class MachineInfo implements Comparable<MachineInfo> {
         return this;
     }
 
-    /** 机器是否健康（最近一次心跳距当前时间小于不健康阈值）。 */
+    /**
+     * 判断机器是否健康（最近一次心跳距当前时间小于不健康阈值）。
+     *
+     * @return 健康返回 true，否则返回 false
+     */
     public boolean isHealthy() {
         long delta = System.currentTimeMillis() - getLastHeartbeat();
         return delta < DashboardConfig.getUnhealthyMachineMillis();
@@ -153,7 +168,12 @@ public class MachineInfo implements Comparable<MachineInfo> {
         this.lastHeartbeat = lastHeartbeat;
     }
 
-    /** 先按端口比较，再按应用名、IP（区分大小写，与 {@link #equals(Object)} 一致）比较。 */
+    /**
+     * 先按端口比较，再按应用名、IP（区分大小写，与 {@link #equals(Object)} 一致）比较。
+     *
+     * @param o 待比较的另一台机器
+     * @return 负数、0 或正数，分别表示小于、等于或大于目标机器
+     */
     @Override
     public int compareTo(MachineInfo o) {
         if (this == o) {
@@ -181,7 +201,12 @@ public class MachineInfo implements Comparable<MachineInfo> {
                 .append('}').toString();
     }
 
-    /** 两台机器的 app、ip、port 均相同则视为相等。 */
+    /**
+     * 两台机器的 app、ip、port 均相同则视为相等。
+     *
+     * @param o 待比较对象
+     * @return 相等返回 true，否则返回 false
+     */
     @Override
     public boolean equals(Object o) {
         if (this == o) {

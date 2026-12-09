@@ -17,13 +17,8 @@ import java.util.Set;
 /**
  * 自定义授权模式认证令牌基类
  * <p>
- * 作为各种自定义授权模式（如密码模式、短信验证码模式等）的认证令牌基础类。
- * 封装了授权过程中所需的通用信息，包括授权范围（scope）、客户端认证信息、
- * 附加参数和授权类型等。
- * </p>
- * <p>
- * scopes 与 additionalParameters 构造时统一封装为不可变集合：null 兜底为空集合，
- * 消除下游读取时的空指针风险，并保证令牌创建后不可被外部修改。
+ * 封装密码、短信等自定义授权模式的通用认证信息（授权类型、客户端认证信息、授权范围及附加参数）；
+ * 构造时将 {@code scopes} 与 {@code additionalParameters} 转为不可变集合并对 {@code null} 兜底为空集合。
  * </p>
  *
  * @author vains
@@ -40,19 +35,13 @@ public class BaseGrantAuthenticationToken extends AbstractAuthenticationToken {
     /** 本次登录申请的scope（授权范围） */
     private final Set<String> scopes;
 
-    /**
-     * 客户端认证信息，包含已认证的客户端详情
-     */
+    /** 客户端认证信息，包含已认证的客户端详情 */
     private final Authentication clientPrincipal;
 
-    /**
-     * 当前请求的附加参数（如用户名、密码等）
-     */
+    /** 当前请求的附加参数（如用户名、密码等） */
     private final Map<String, Object> additionalParameters;
 
-    /**
-     * 认证方式（授权类型），如password、sms等
-     */
+    /** 认证方式（授权类型），如password、sms等 */
     private final AuthorizationGrantType authorizationGrantType;
 
     /**

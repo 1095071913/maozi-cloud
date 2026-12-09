@@ -56,24 +56,20 @@ public class OpaqueTokenIntrospector
     public OAuth2AuthenticatedPrincipal introspect(String token) {
         try {
 
-            // 委托内省服务完成令牌校验
             Map<String, Object> claims = oauthTokenService.introspect(token);
 
-            // 校验令牌活跃状态并构建带权限的认证主体
             return buildPrincipalFromClaims(claims);
 
         } catch (BadOpaqueTokenException e) {
-            // 令牌无效异常直接抛出，由上层框架处理（返回401）
+            // 令牌无效异常直接抛出，由上层框架处理（返回 401）
             throw e;
         } catch (OAuth2IntrospectionException e) {
-            // OAuth2内省过程中的其他异常，转换为令牌无效异常并包装为系统错误
-            // （保留原始异常堆栈）
+            // 其他 OAuth2 内省异常包装为系统错误，通过 BadOpaqueTokenException 传递并保留堆栈
             throw new BadOpaqueTokenException(e.getMessage(),
                     new BusinessResultException(SystemErrorCode.SYSTEM_ERROR, e)
                             .setHttpCode(SystemErrorCode.SYSTEM_ERROR_DEFAULT_CODE));
         } catch (BusinessResultException e) {
-            // 业务异常（如RPC调用返回的业务错误），
-            // 转换为令牌无效异常并保留原始业务错误信息与堆栈
+            // 业务异常通过 BadOpaqueTokenException 传递，保留原始错误结果与堆栈
             BusinessResultException businessException = new BusinessResultException(e.getErrorResult());
             businessException.initCause(e);
             throw new BadOpaqueTokenException(e.getMessage(), businessException);
@@ -85,7 +81,7 @@ public class OpaqueTokenIntrospector
      *
      * @param claims 令牌内省返回的声明信息，至少包含 active 字段；为 null 时视为令牌无效
      * @return 包含权限信息的认证主体
-     * @throws BadOpaqueTokenException 令牌不活跃时抛出
+     * @throws BadOpaqueTokenException 声明为空或令牌不活跃时抛出
      */
     private OAuth2AuthenticatedPrincipal buildPrincipalFromClaims(Map<String, Object> claims) {
 
@@ -118,7 +114,7 @@ public class OpaqueTokenIntrospector
      */
     private Set<GrantedAuthority> extractAuthorities(Map<String, Object> claims) {
         Object authoritiesObj = claims.get(Oauth2TokenUserClaimConstants.AUTHORITIES);
-        // 如果authorities不存在或不是List类型，返回空权限集合
+        // authorities 缺失或非 List 类型时返回空权限集合
         if (!(authoritiesObj instanceof List<?> list)) {
             return Collections.emptySet();
         }

@@ -43,6 +43,7 @@ public class UserDetailsServiceImpl implements UserDetailsService {
      *
      * @param username 用户名
      * @return 包含用户名、密码和权限的UserDetails对象
+     * @throws UsernameNotFoundException UserDetailsService 接口约定声明，本实现不抛出该异常
      * @throws BusinessResultException 业务错误（如用户不存在）转为USER_AUTH_ERROR，
      *         系统级业务异常保留原错误码，其余异常统一转为SYSTEM_ERROR
      */
@@ -54,8 +55,8 @@ public class UserDetailsServiceImpl implements UserDetailsService {
             OauthUserInfoResult oauthUserInfo = rpcUserService.getOauthUserInfoByUsernameResult(username)
                     .getResultDataThrowError();
 
-            // 远程返回对象的集合字段无契约上的非空保证，
-            // 判空防止 NPE（为空视为无权限）；缓存取值结果，避免同一方法内重复调用
+            /* 远程返回对象的集合字段无契约上的非空保证，判空防止 NPE（为空视为无权限）；
+             * 缓存取值结果，避免同一方法内重复调用 */
             List<String> authoritiesResult = oauthUserInfo.getAuthorities();
             List<String> authorities = CollectionUtil.isEmpty(authoritiesResult)
                     ? List.of() : authoritiesResult;
@@ -63,8 +64,7 @@ public class UserDetailsServiceImpl implements UserDetailsService {
             List<GrantedAuthority> grantedAuthorities = CollectionUtil.newArrayList(authorities.size());
             authorities.forEach(permission -> grantedAuthorities.add(new SimpleGrantedAuthority(permission)));
 
-            // 将用户ID写入附加属性，颁发令牌时会合并进claims；
-            // 固定仅写入 1 个 entry，按此指定初始容量
+            // 将用户ID写入附加属性（颁发令牌时合并进claims），固定仅 1 个 entry 按此指定容量
             Map<String, Object> attributes = CollectionUtil.newHashMap(1);
             attributes.put(Oauth2TokenUserClaimConstants.USER_ID, oauthUserInfo.getUserId());
 
@@ -72,8 +72,8 @@ public class UserDetailsServiceImpl implements UserDetailsService {
 
         } catch (BusinessResultException e) {
 
-            // 业务错误（如用户不存在）转为用户认证失败，系统级错误保留原错误码；
-            // 统一重新包装保留原始异常链，维持下游处理器提取异常链的层数不变
+            /* 业务错误（如用户不存在）转为用户认证失败，系统级错误保留原错误码；
+             * 统一重新包装保留原始异常链，维持下游处理器提取异常链的层数不变 */
             ErrorResult<?> errorResult = e.getErrorResult();
             if (errorResult.isBusinessError()) {
                 errorResult = ResultUtil.error(SystemErrorCode.USER_AUTH_ERROR)

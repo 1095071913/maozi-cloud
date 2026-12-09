@@ -102,16 +102,15 @@ public final class LogUtil {
     }
 
     /**
-     * 根据 error 标志输出日志（Map 格式）
+     * 根据 isException 标志输出日志（Map 格式）
      * <p>
-     * isException 为 true 时输出 error 日志（随日志输出堆栈），
-     * 否则输出 info 日志（info 级别未开启时不拼接日志字符串）。
+     * isException 为 true 时输出 error 日志并附带异常堆栈，否则输出 info 日志。
      * </p>
      *
      * @param log Logger 实例
-     * @param isException 是否为错误日志
+     * @param isException 是否为异常日志
      * @param content 日志内容键值对
-     * @param e 异常对象（isException 为 true 时随日志输出堆栈）
+     * @param e 异常对象
      */
     public static void log(Logger log, boolean isException, Map<String, String> content, Throwable e) {
         if (isException) {
@@ -143,6 +142,7 @@ public final class LogUtil {
             sb.append(ENTRY_PREFIX).append(entry.getKey()).append(KEY_VALUE_SEPARATOR)
               .append(entry.getValue()).append(ENTRY_SUFFIX);
         }
+        // 去除拼接后首尾多余的条目前后缀
         sb.delete(0, ENTRY_PREFIX_LENGTH);
         int length = sb.length();
         sb.delete(length - ENTRY_SUFFIX_LENGTH, length);

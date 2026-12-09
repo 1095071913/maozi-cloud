@@ -38,16 +38,25 @@ public class ParamFlowRuleNacosPublisher implements DynamicRulePublisher<List<Pa
     /** Nacos 连接配置，提供规则配置所在分组。 */
     private final NacosProperties nacosProperties;
 
-    /** 使用给定的配置服务与 Nacos 配置创建发布者。 */
+    /**
+     * 使用给定的配置服务与 Nacos 配置创建发布者。
+     *
+     * @param configService   Nacos 配置服务
+     * @param nacosProperties Nacos 连接配置属性
+     */
     public ParamFlowRuleNacosPublisher(ConfigService configService, NacosProperties nacosProperties) {
         this.configService = configService;
         this.nacosProperties = nacosProperties;
     }
 
     /**
-     * 将实体转换为 {@link ParamFlowRule} 后，把应用的热点参数流控规则推送到
-     * 配置分组中的 Nacos 配置 {@code appName + PARAM_FLOW_DATA_ID_POSTFIX}。
-     * rules 为 {@code null} 时不做任何操作。
+     * 从实体提取 {@link ParamFlowRule} 后，把应用的热点参数流控规则推送到
+     * 配置分组中的 Nacos 配置 {@code app + }{@link NacosConfigUtil#PARAM_FLOW_DATA_ID_POSTFIX}；
+     * {@code rules} 为 {@code null} 时不做任何操作。
+     *
+     * @param app   应用名
+     * @param rules 待推送的热点参数流控规则实体列表
+     * @throws Exception 发布配置到 Nacos 失败时抛出
      */
     @Override
     public void publish(String app, List<ParamFlowRuleEntity> rules) throws Exception {

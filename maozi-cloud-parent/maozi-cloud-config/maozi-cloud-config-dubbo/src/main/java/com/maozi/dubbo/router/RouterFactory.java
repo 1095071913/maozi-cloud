@@ -26,8 +26,7 @@ public class RouterFactory extends CacheableRouterFactory {
     /**
      * 创建灰度路由器实例
      * <p>
-     * 由 Dubbo 框架在初始化路由链时调用。由于继承了 {@link CacheableRouterFactory}，
-     * 此方法只会在首次访问时被调用一次，后续会从缓存中获取已创建的路由器实例。
+     * 同一服务键下仅首次初始化路由链时调用，后续复用 {@link CacheableRouterFactory} 缓存实例。
      * </p>
      *
      * @param url 服务 URL，包含服务接口、注册中心地址等配置信息

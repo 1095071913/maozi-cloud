@@ -36,7 +36,6 @@ import java.util.List;
 @ConditionalOnProperty(
         name = "spring.boot.admin.client.enabled",
         havingValue = "true",
-        // 未配置该属性时默认开启
         matchIfMissing = true
 )
 public class AdminClientConfig {
@@ -44,9 +43,8 @@ public class AdminClientConfig {
     /**
      * 创建注册地址使用内网 IP 的应用工厂
      * <p>
-     * 替换 Spring Boot Admin 自动装配的 {@link ServletApplicationFactory}，
-     * 注册主机改为读取 {@code spring.cloud.client.ip-address}，
-     * 未解析到时回退默认实现（保持 server.address 配置的原始语义）。
+     * 替换默认 {@link ServletApplicationFactory}，注册主机优先取
+     * {@code spring.cloud.client.ip-address}，未解析到时回退默认实现。
      * </p>
      *
      * @param instance Admin 实例配置属性
@@ -78,10 +76,9 @@ public class AdminClientConfig {
     /**
      * 注册主机使用 Spring Cloud 解析 IP 的应用工厂
      * <p>
-     * 覆写 getServiceHost 修正注册主机；getManagementHost 在未配置
-     * management.server.address 时会委托 getServiceHost，因此无需重复覆写。
-     * 端口解析（getLocalServerPort）依赖 WebServerInitializedEvent 事件写入，
-     * 继承默认实现即可，兼容随机端口。
+     * 覆写 {@code getServiceHost} 修正注册主机；{@code getManagementHost} 在未配置
+     * management.server.address 时会委托 getServiceHost，无需重复覆写；
+     * 端口解析依赖 WebServerInitializedEvent 写入，继承默认实现即可兼容随机端口。
      * </p>
      *
      * @author maozi
@@ -120,8 +117,7 @@ public class AdminClientConfig {
         /**
          * 获取注册主机
          * <p>
-         * 优先返回 Spring Cloud 解析的本机 IP（跳过回环地址的内网 IP），
-         * 解析失败时回退默认实现。
+         * 优先返回 Spring Cloud 解析的本机 IP，解析失败时回退默认实现。
          * </p>
          *
          * @return 注册主机 IP

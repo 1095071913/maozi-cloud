@@ -29,12 +29,9 @@ import java.util.stream.Collectors;
 /**
  * AI 工具调用权限校验切面
  * <p>
- * 拦截标注 {@link Tool} 注解的 AI 函数调用方法：若同时标注 {@link PreAuthorize}，
- * 先基于链路上下文当前用户补齐 SecurityContext 认证信息交由内层原生拦截器
- * 完成权限校验，未标注则直接执行。背景：SSE 流式对话中工具方法运行在
- * Reactor 线程，SecurityContext 不随线程传递导致原生拦截器校验失败，
- * 故本切面先于其执行并覆盖写入认证信息，执行完毕清空防止残留到线程池线程
- * （线程原有认证信息时则恢复，不破坏外层上下文）。
+ * SSE 流式对话中 {@link Tool} 工具方法运行在 Reactor 线程，原生 {@code SecurityContext} 无法自动跨线程传递。
+ * 本切面先于 {@link PreAuthorize} 拦截器执行，从链路上下文补齐当前用户认证信息交由内层原生拦截器鉴权，
+ * 并在执行完毕后恢复原有上下文或清空，防止认证信息残留到线程池线程。
  * </p>
  *
  * @author pengjinlong
@@ -52,45 +49,38 @@ public class FunctionCallSecurityAop {
     public static final int ORDER_BEFORE_PRE_AUTHORIZE = 199;
 
     /**
-     * 环绕通知：为标注 {@code @PreAuthorize} 的 AI 工具方法临时补齐当前用户认证信息
-     * 后执行目标方法，
-     * 权限表达式校验由内层原生 {@code @PreAuthorize} 拦截器完成
+     * 环绕通知：为标注 {@code @PreAuthorize} 的 AI 工具方法临时补齐当前用户认证上下文后放行
      *
      * @param joinPoint AOP 连接点
      * @return 目标方法执行结果
-     * @throws Throwable 未登录抛出权限不足业务异常、权限校验不通过抛出权限不足异常，
-     * 或目标方法抛出的异常
+     * @throws Throwable 未登录、权限校验不通过或目标方法执行异常时抛出
      */
     @Around("@annotation(org.springframework.ai.tool.annotation.Tool)")
     public Object doAround(ProceedingJoinPoint joinPoint) throws Throwable {
 
-        // 获取目标方法
         Method method = ((MethodSignature) joinPoint.getSignature()).getMethod();
 
-        // 获取方法上的 @PreAuthorize 注解（AnnotationUtils 会沿父类、
-        // 接口方法及元注解查找），未标注则无需校验直接执行
+        // 未标注 @PreAuthorize（含父类、接口及元注解）时无需鉴权，直接放行
         PreAuthorize preAuthorize = AnnotationUtils.findAnnotation(method, PreAuthorize.class);
         if (preAuthorize == null) {
             return joinPoint.proceed();
         }
 
-        // 记录线程原有的认证信息：工具方法若运行在已持有认证信息的线程上，执行完毕后需恢复，避免破坏外层认证上下文
+        // 记录线程原有认证上下文，避免覆盖外层已认证线程的上下文
         SecurityContext previousContext = SecurityContextHolder.getContext();
         boolean hasPreviousAuthentication = Objects.nonNull(previousContext.getAuthentication());
 
         try {
-            // 临时写入基于链路上下文当前用户构建的认证信息，
-            // 供内层原生 @PreAuthorize 拦截器完成权限校验
+            // 临时写入基于链路上下文构建的认证信息，供内层原生 @PreAuthorize 拦截器校验
             SecurityContext securityContext = SecurityContextHolder.createEmptyContext();
             securityContext.setAuthentication(buildAuthentication());
             SecurityContextHolder.setContext(securityContext);
             return joinPoint.proceed();
         } finally {
             if (hasPreviousAuthentication) {
-                // 恢复线程原有的认证上下文
                 SecurityContextHolder.setContext(previousContext);
             } else {
-                // 执行完毕清空 SecurityContext，避免认证信息残留到线程池线程
+                // 清空 SecurityContext，避免认证信息残留到线程池线程
                 SecurityContextHolder.clearContext();
             }
         }
@@ -100,10 +90,8 @@ public class FunctionCallSecurityAop {
     /**
      * 基于链路上下文当前用户构建认证信息
      * <p>
-     * 从 {@link CurrentUserInfoContext}（TransmittableThreadLocal，可跨线程池传递）
-     * 获取当前登录用户，
-     * 直接从用户信息中取其权限标识列表（不发起 RPC 查询），
-     * 构建携带权限的已认证令牌。
+     * 从 {@link CurrentUserInfoContext}（TransmittableThreadLocal）直接读取当前用户及权限标识
+     * （不发起 RPC 查询），构建已认证令牌。
      * </p>
      *
      * @return 携带当前用户权限标识的认证信息
@@ -111,20 +99,17 @@ public class FunctionCallSecurityAop {
      */
     private Authentication buildAuthentication() {
 
-        // 获取链路上下文中的当前登录用户，未登录时抛出权限不足异常
-        // （收紧校验，不默认放行）
+        // 链路上下文中无登录用户时直接拒绝，避免默认放行
         CurrentUserInfoDTO currentUserInfo = CurrentUserInfoContext.CONTEXT.get();
         if (Objects.isNull(currentUserInfo)) {
             throw new BusinessResultException(SystemErrorCode.PERMISSION_ERROR);
         }
 
-        // 权限标识列表转换为 Spring Security 权限对象集合
         List<String> permissions = currentUserInfo.getPermissions();
         List<GrantedAuthority> authorities = CollectionUtil.isEmpty(permissions)
                 ? CollectionUtil.newArrayList()
                 : permissions.stream().map(SimpleGrantedAuthority::new).collect(Collectors.toList());
 
-        // 构建已认证令牌：主体为用户名，凭证为空，携带权限集合
         return new UsernamePasswordAuthenticationToken(currentUserInfo.getUsername(), null, authorities);
 
     }

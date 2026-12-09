@@ -35,15 +35,17 @@ import java.util.Properties;
 public class NacosConfig {
 
     /**
-     * 根据配置的连接属性创建共享的 Nacos {@link ConfigService}。
-     * 服务器地址总是设置；命名空间仅在非空时设置，
-     * 用户名/密码仅在用户名非空时设置；容器关闭时关闭客户端以释放其后台线程与连接。
+     * 根据配置的连接属性创建共享的 Nacos {@link ConfigService}；
+     * 命名空间与认证信息仅在对应配置非空时写入，容器关闭时自动调用 {@code shutDown} 释放资源。
+     *
+     * @param nacosProperties Nacos 连接配置属性
+     * @return 初始化后的 Nacos 配置服务实例
+     * @throws NacosException 创建 Nacos 客户端失败时抛出
      */
     @Bean(destroyMethod = "shutDown")
     public ConfigService nacosConfigService(NacosProperties nacosProperties) throws NacosException {
         Properties properties = new Properties();
         properties.setProperty(PropertyKeyConst.SERVER_ADDR, nacosProperties.getServerAddr());
-        // 缓存命名空间与用户名，避免同一方法内重复调用
         String namespace = nacosProperties.getNamespace();
         String username = nacosProperties.getUsername();
         if (StringUtil.isNotBlank(namespace)) {

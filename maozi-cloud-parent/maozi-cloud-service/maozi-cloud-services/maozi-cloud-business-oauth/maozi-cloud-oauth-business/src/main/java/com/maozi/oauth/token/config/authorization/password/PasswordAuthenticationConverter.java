@@ -53,7 +53,7 @@ public class PasswordAuthenticationConverter extends BaseGrantAuthenticationConv
 
         MultiValueMap<String, String> parameters = getParameters(request);
 
-        // 单次读取值列表完成非空与唯一性校验，避免重复查询同一键
+        // 校验用户名与密码参数非空且唯一
         List<String> usernameValues = parameters.get(OAuth2ParameterNames.USERNAME);
         String username = usernameValues == null || usernameValues.isEmpty() ? null : usernameValues.get(0);
         if (!StringUtils.hasText(username) || usernameValues.size() != 1) {

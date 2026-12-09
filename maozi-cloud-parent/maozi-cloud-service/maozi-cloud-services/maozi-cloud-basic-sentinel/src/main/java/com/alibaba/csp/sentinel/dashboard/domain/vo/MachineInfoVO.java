@@ -52,7 +52,12 @@ public class MachineInfoVO {
     /** 机器的 Sentinel 客户端版本。 */
     private String version;
 
-    /** 将机器信息列表转换为对应的 VO 列表。 */
+    /**
+     * 将机器信息列表转换为对应的 VO 列表。
+     *
+     * @param machines 机器信息列表（不可为 null）
+     * @return 转换后的机器信息 VO 列表
+     */
     public static List<MachineInfoVO> fromMachineInfoList(List<MachineInfo> machines) {
         List<MachineInfoVO> list = new ArrayList<>(machines.size());
         for (MachineInfo machine : machines) {
@@ -61,7 +66,12 @@ public class MachineInfoVO {
         return list;
     }
 
-    /** 将指定机器信息的各字段复制到新的 VO。 */
+    /**
+     * 将单条机器信息转换为 VO。
+     *
+     * @param machine 机器信息对象（不可为 null）
+     * @return 转换后的机器信息 VO
+     */
     public static MachineInfoVO fromMachineInfo(MachineInfo machine) {
         MachineInfoVO vo = new MachineInfoVO();
         vo.setApp(machine.getApp());

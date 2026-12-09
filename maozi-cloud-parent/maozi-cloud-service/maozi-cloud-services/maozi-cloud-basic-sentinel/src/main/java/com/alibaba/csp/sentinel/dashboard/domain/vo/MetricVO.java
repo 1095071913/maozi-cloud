@@ -81,7 +81,12 @@ public class MetricVO implements Comparable<MetricVO> {
     public MetricVO() {
     }
 
-    /** 将实体集合转换为 VO 列表，集合为 null 时返回空列表。 */
+    /**
+     * 将监控指标实体集合转换为 VO 列表。
+     *
+     * @param entities 监控指标实体集合，允许为 null
+     * @return 转换后的 VO 列表，入参为 null 时返回空列表
+     */
     public static List<MetricVO> fromMetricEntities(Collection<MetricEntity> entities) {
         List<MetricVO> list = new ArrayList<>(entities == null ? 0 : entities.size());
         if (entities != null) {
@@ -93,11 +98,11 @@ public class MetricVO implements Comparable<MetricVO> {
     }
 
     /**
-     * 仅转换资源名与指定标识完全相等的实体。
+     * 过滤并转换资源名与指定标识完全相等的监控实体。
      *
-     * @param entities 按资源查询到的监控实体集合
+     * @param entities 按资源查询到的监控实体集合，允许为 null
      * @param identity 需精确匹配的资源名
-     * @return 匹配实体对应的 VO 列表
+     * @return 匹配实体对应的 VO 列表，入参集合为 null 时返回空列表
      */
     public static List<MetricVO> fromMetricEntities(Collection<MetricEntity> entities, String identity) {
         List<MetricVO> list = new ArrayList<>(entities == null ? 0 : entities.size());
@@ -112,7 +117,10 @@ public class MetricVO implements Comparable<MetricVO> {
     }
 
     /**
-     * 将指定实体转换为 VO：VO 的 rt 为实体 rt 除以成功 QPS，成功 QPS 为 null 或 0 时取 0。
+     * 将监控指标实体转换为 VO；平均响应时间由实体总 RT 除以成功 QPS 得到，成功 QPS 为 null 或 0 时取 0。
+     *
+     * @param entity 监控指标实体（不可为 null）
+     * @return 转换后的监控指标 VO
      */
     public static MetricVO fromMetricEntity(MetricEntity entity) {
         MetricVO vo = new MetricVO();
@@ -125,7 +133,6 @@ public class MetricVO implements Comparable<MetricVO> {
         vo.resource = entity.getResource();
         vo.passQps = entity.getPassQps();
         vo.blockQps = entity.getBlockQps();
-        // 缓存成功 QPS，避免同一方法内重复获取
         Long successQps = entity.getSuccessQps();
         vo.successQps = successQps;
         vo.exceptionQps = entity.getExceptionQps();
@@ -139,9 +146,13 @@ public class MetricVO implements Comparable<MetricVO> {
     }
 
     /**
-     * 将格式为
-     * {@code timestamp|resource|passQps|blockQps|exceptionQps|rt|successQps}
-     * 的指标行解析为 VO，count 固定为 1。
+     * 将格式为 {@code timestamp|resource|passQps|blockQps|exceptionQps|rt|successQps}
+     * 的指标行解析为 VO，{@code count} 固定为 1。
+     *
+     * @param line 以 {@code |} 分隔的监控指标行文本
+     * @return 解析得到的监控指标 VO
+     * @throws IllegalArgumentException 指标行字段数量不足 7 个时抛出
+     * @throws NumberFormatException    数值字段无法解析时抛出
      */
     public static MetricVO parse(String line) {
         String[] strs = METRIC_LINE_PATTERN.split(line);
@@ -280,7 +291,12 @@ public class MetricVO implements Comparable<MetricVO> {
         this.count = count;
     }
 
-    /** 按时间戳、应用名、资源名升序比较（空值排在末尾）。 */
+    /**
+     * 按时间戳、应用名、资源名依次升序比较（null 对象及 null 字段均排在末尾）。
+     *
+     * @param o 待比较的另一个监控指标 VO，允许为 null
+     * @return 负整数、0 或正整数，分别表示当前对象小于、等于或大于目标对象
+     */
     @Override
     public int compareTo(MetricVO o) {
         if (this == o) {
@@ -292,7 +308,12 @@ public class MetricVO implements Comparable<MetricVO> {
         return METRIC_COMPARATOR.compare(this, o);
     }
 
-    /** 判断指定对象是否与本 VO 的时间戳、应用名和资源名相同。 */
+    /**
+     * 判断指定对象是否与当前 VO 类型相同且时间戳、应用名、资源名一致。
+     *
+     * @param o 待比较的对象
+     * @return 相等返回 {@code true}，否则返回 {@code false}
+     */
     @Override
     public boolean equals(Object o) {
         if (this == o) {
@@ -307,7 +328,11 @@ public class MetricVO implements Comparable<MetricVO> {
                 && Objects.equals(resource, that.resource);
     }
 
-    /** 以时间戳、应用名和资源名计算哈希码。 */
+    /**
+     * 基于时间戳、应用名和资源名计算哈希码。
+     *
+     * @return 哈希码
+     */
     @Override
     public int hashCode() {
         return Objects.hash(timestamp, app, resource);

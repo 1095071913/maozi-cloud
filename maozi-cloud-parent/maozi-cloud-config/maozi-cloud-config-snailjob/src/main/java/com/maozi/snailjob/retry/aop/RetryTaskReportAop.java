@@ -31,17 +31,9 @@ import java.util.concurrent.TimeUnit;
 /**
  * 自定义重试上报切面
  * <p>
- * 拦截标注了 {@code @RetryTask} 注解的方法，处理方法执行失败
- * （抛出异常或结果集判定需要重试）后的重试逻辑。
- * 非重试流量下按注解上报策略处理：{@link RetryType#ONLY_LOCAL} 与 {@link RetryType#LOCAL_REMOTE}
- * 策略先在本地按次数与间隔同步重试；{@link RetryType#ONLY_REMOTE} 策略（以及
- * {@link RetryType#LOCAL_REMOTE} 本地重试失败后）将方法信息封装为 {@link RetryTaskParam}
- * 上报 SnailJob 服务端，由统一重试处理器 {@link RetryExecutorTask} 在服务端调度时远程回调
- * 执行。
- * </p>
- * <p>
- * 重试流量（{@code RetryContextHolder} 已标记）下方法执行结果或异常直接放行，
- * 交由重试执行器根据执行情况判定本轮重试是否成功，避免重复本地重试与上报。
+ * 拦截 {@code @RetryTask} 方法，在非重试流量执行失败（抛出异常或结果集判定需重试）时
+ * 按策略执行本地同步重试与 SnailJob 服务端远程上报；重试流量下直接放行，交由
+ * {@link RetryExecutorTask} 判定本轮结果，避免重复重试与上报。
  * </p>
  *
  * @author maozi
@@ -84,7 +76,7 @@ public class RetryTaskReportAop {
             return proceedingJoinPoint.proceed();
         }
 
-        // 提前解析结果判断器 Bean，首次校验与本地重试循环共用，避免循环内重复调用 SpringUtil.getBean
+        // 提前解析结果判断器 Bean，供首次校验与本地重试循环共用
         RetryCondition retryCondition = resolveRetryCondition(retryTask);
 
         // 记录最近一次正常返回值与执行异常；是否为重试执行器发起的重试流量
@@ -307,7 +299,6 @@ public class RetryTaskReportAop {
     private LocalRetryResult localRetry(int localTimes, int localInterval, ProceedingJoinPoint proceedingJoinPoint,
             RetryCondition retryCondition) {
 
-        // 缓存当前线程引用，避免在本地重试循环内重复调用 Thread.currentThread()
         Thread currentThread = Thread.currentThread();
 
         // 按注解约定的次数执行本地重试（localTimes 小于等于 0 时不执行本地重试）

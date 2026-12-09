@@ -47,7 +47,11 @@ public class UserRoleServiceImpl extends BaseServiceImpl<UserRoleMapper, UserRol
     @Resource(name = SystemServiceConstant.ROLE_SERVICE)
     private RoleService roleService;
 
-    /** 获取资源名称 */
+    /**
+     * 获取资源名称
+     *
+     * @return 资源名称
+     */
     @Override
     public String getResourceName() {
         return RESOURCE_NAME;
@@ -68,8 +72,8 @@ public class UserRoleServiceImpl extends BaseServiceImpl<UserRoleMapper, UserRol
 
     /**
      * 更新用户与角色的绑定关系
-     * <p>批量绑定：对每个待绑定角色ID，校验角色存在且尚未绑定后进行保存；
-     * 批量解绑：对每个待解绑角色ID，直接删除对应的绑定记录。</p>
+     * <p>批量绑定：去重并过滤已绑定及不存在的角色后批量新增；
+     * 批量解绑：按待解绑角色ID集合批量删除绑定记录。</p>
      *
      * @param userId 用户ID，不能为空
      * @param bindRoleIds 需要绑定的角色ID列表，其中的 null 元素会被跳过
@@ -122,7 +126,7 @@ public class UserRoleServiceImpl extends BaseServiceImpl<UserRoleMapper, UserRol
 
         if (CollectionUtil.isNotEmpty(unbindRoleIds)) {
 
-            // 过滤 null 元素：否则条件缺失角色维度可能误删该用户的全部角色绑定
+            // 过滤 null 元素并去重，避免生成含 null 或空的 IN 条件
             Set<Long> validUnbindIds = unbindRoleIds.stream()
                     .filter(Objects::nonNull)
                     .collect(Collectors.toSet());
@@ -182,7 +186,6 @@ public class UserRoleServiceImpl extends BaseServiceImpl<UserRoleMapper, UserRol
     @Override
     public List<Long> listUserByRoleId(Long roleId) {
 
-        // 显式按角色 ID 构造查询条件，避免与实体条件重复生成 role_id 判断
         LambdaQueryWrapper<UserRoleDO> wrapper = Wrappers.lambdaQuery();
 
         wrapper.select(UserRoleDO::getUserId);

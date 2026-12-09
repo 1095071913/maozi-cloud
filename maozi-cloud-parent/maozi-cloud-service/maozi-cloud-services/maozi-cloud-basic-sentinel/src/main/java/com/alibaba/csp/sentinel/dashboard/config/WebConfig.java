@@ -117,9 +117,10 @@ public class WebConfig implements WebMvcConfigurer {
      */
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
-        // 前端为懒加载 SPA（视图与控制器脚本通过 XHR 拉取）：
-        // 若被浏览器缓存，重新发布后页面会继续使用旧的 JS/HTML，
-        // 因此禁用缓存并通过每次请求的 304 协商重新校验新鲜度。
+        /*
+         * 前端为懒加载 SPA（视图与控制器脚本通过 XHR 拉取），若被浏览器缓存，
+         * 重新发布后页面会继续使用旧的 JS/HTML，因此禁用缓存并通过 304 协商重新校验新鲜度。
+         */
         registry.addResourceHandler(ALL_PATH_PATTERN)
                 .addResourceLocations(STATIC_RESOURCE_LOCATION)
                 .setCacheControl(CacheControl.noCache());

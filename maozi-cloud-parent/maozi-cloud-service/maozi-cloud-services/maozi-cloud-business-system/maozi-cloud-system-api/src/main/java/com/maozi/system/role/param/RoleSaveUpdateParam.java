@@ -14,8 +14,7 @@ import java.util.Set;
 /**
  * 角色保存/更新参数
  * <p>
- * 用于新增或修改角色信息时的请求参数封装。
- * 包含角色的基本信息以及需要绑定/解绑的权限ID列表。
+ * 新增时校验必填字段；更新时支持部分字段动态更新，并同步维护角色权限绑定关系。
  * </p>
  *
  * @author maozi
@@ -29,7 +28,7 @@ public class RoleSaveUpdateParam implements Serializable {
     @Serial
     private static final long serialVersionUID = 1L;
 
-    /** 角色名称 */
+    /** 角色名称（新增必填） */
     @Schema(description = "名称")
     @NotBlank(message = "名称不能为空")
     private String name;
@@ -42,11 +41,11 @@ public class RoleSaveUpdateParam implements Serializable {
     @Schema(description = "状态")
     private StatusEnum status;
 
-    /** 需要绑定的权限ID集合 */
+    /** 需要绑定的权限 ID 集合 */
     @Schema(description = "绑定权限列表")
     private Set<Long> bindPermissionIds;
 
-    /** 需要解绑的权限ID集合 */
+    /** 需要解绑的权限 ID 集合 */
     @Schema(description = "解绑权限列表")
     private Set<Long> unbindPermissionIds;
 

@@ -31,9 +31,7 @@ public final class ValidatorUtil {
     /** 参数为空的提示信息 */
     private static final String PARAM_EMPTY_MESSAGE = "参数不能为空";
 
-    /**
-     * 工具类私有化构造，禁止实例化
-     */
+    /** 私有构造器，防止工具类被实例化 */
     private ValidatorUtil() {}
 
     static {
@@ -63,6 +61,7 @@ public final class ValidatorUtil {
             throw new BusinessResultException(SystemErrorCode.PARAM_ERROR, PARAM_EMPTY_MESSAGE);
         }
 
+        // 集合类型无法直接级联校验，包装为 ValidCollectionParam 以触发 @Valid
         Object target = data;
         if (data instanceof Collection<?> collection) {
             target = ValidCollectionParam.builder().data(collection).build();
@@ -73,6 +72,7 @@ public final class ValidatorUtil {
             return;
         }
 
+        // 汇总各字段的校验失败信息并抛出参数异常
         Map<String, String> errorMap = CollectionUtil.newHashMap(violations.size());
         for (ConstraintViolation<Object> v : violations) {
             errorMap.put(v.getPropertyPath().toString(), v.getMessage());

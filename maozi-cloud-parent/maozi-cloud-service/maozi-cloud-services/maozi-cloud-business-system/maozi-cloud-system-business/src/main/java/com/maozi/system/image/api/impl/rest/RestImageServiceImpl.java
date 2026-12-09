@@ -14,8 +14,7 @@ import java.util.List;
 /**
  * 图片模块 REST 服务实现类
  * <p>
- * 组合委托注入的 {@link ImageServiceImpl} 完成图片上传业务处理
- * （组合优于继承，避免继承具体实现类造成的重复 Bean 注册与重复初始化）。
+ * 委托注入的 {@link ImageServiceImpl} 提供图片上传的 RESTful 接口。
  * </p>
  *
  * @author maozi

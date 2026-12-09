@@ -109,7 +109,7 @@ public class StripFirstPathFilter extends OncePerRequestFilter {
             return;
         }
 
-        // 用包装器替换请求，透传已读取的 requestUri 避免重复调用，使后续 DispatcherServlet 解析到裁剪后的路径
+        // 用包装器替换请求，使后续 DispatcherServlet 解析到裁剪后的路径
         filterChain.doFilter(new StrippedRequestWrapper(request, contextPath, requestUri, pathWithinApp), response);
 
     }

@@ -71,17 +71,16 @@ public class RedissonConfig {
 
         String password = lockRedissonProperties.getPassword();
 
-        // 缓存集群节点地址，避免同一方法内重复调用；空数组与 null 均回退到单节点模式
+        // 配置了非空集群节点地址时启用集群模式，否则回退单节点模式
         String[] nodeAddresses = lockRedissonProperties.getNodeAddresses();
         if (nodeAddresses != null && nodeAddresses.length > 0) {
-            // 集群模式：配置多个 Redis 节点地址和密码
+            // 集群模式
             config.useClusterServers()
                     .setPassword(password)
                     .addNodeAddress(nodeAddresses);
         } else {
             Integer database = lockRedissonProperties.getDatabase();
-            // 单节点模式：配置单个 Redis 地址、数据库编号和密码
-            // （逻辑库未配置时默认 0，避免自动拆箱 NPE）
+            // 单节点模式（逻辑库未配置时默认 0，避免自动拆箱 NPE）
             config.useSingleServer()
                     .setAddress(lockRedissonProperties.getAddress())
                     .setDatabase(database == null ? DEFAULT_DATABASE : database)

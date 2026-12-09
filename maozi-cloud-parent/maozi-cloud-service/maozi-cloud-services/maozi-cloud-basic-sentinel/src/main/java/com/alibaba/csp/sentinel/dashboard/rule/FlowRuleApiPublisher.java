@@ -46,15 +46,23 @@ public class FlowRuleApiPublisher implements DynamicRulePublisher<List<FlowRuleE
     /** 提供各应用机器信息的注册表。 */
     private final AppManagement appManagement;
 
-    /** 使用 Sentinel API 客户端与应用注册表创建发布者。 */
+    /**
+     * 使用 Sentinel API 客户端与应用注册表创建发布者。
+     *
+     * @param sentinelApiClient Sentinel 传输客户端
+     * @param appManagement     应用机器注册表
+     */
     public FlowRuleApiPublisher(SentinelApiClient sentinelApiClient, AppManagement appManagement) {
         this.sentinelApiClient = sentinelApiClient;
         this.appManagement = appManagement;
     }
 
     /**
-     * 通过 Sentinel 传输 API 将给定流控规则推送到应用的每台健康机器。
-     * 应用名为空或 rules 为 {@code null} 时不做任何操作。
+     * 通过 Sentinel 传输 API 将给定流控规则推送到应用的每台健康且端口非空的机器；
+     * 应用名为空、{@code rules} 为 {@code null} 或应用未注册时不做任何操作。
+     *
+     * @param app   应用名
+     * @param rules 待推送的流控规则实体列表
      */
     @Override
     public void publish(String app, List<FlowRuleEntity> rules) {

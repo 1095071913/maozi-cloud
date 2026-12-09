@@ -55,10 +55,7 @@ public class ImageServiceImpl implements ImageService {
     private final List<ImageStorageHandler> handlers;
 
     /**
-     * 构造方法
-     * <p>
-     * 仅注入配置属性与容器内的存储处理器列表，不在构造方法内执行业务逻辑。
-     * </p>
+     * 构造方法，注入图片存储配置属性与存储处理器列表
      *
      * @param imageStorageProperties 图片存储配置属性
      * @param handlers 容器内的存储处理器列表
@@ -69,11 +66,7 @@ public class ImageServiceImpl implements ImageService {
     }
 
     /**
-     * 初始化存储处理器索引
-     * <p>
-     * 收集容器内全部存储处理器实现，按其支持的存储类型建立索引，
-     * 供上传时按配置路由。
-     * </p>
+     * 初始化存储处理器索引，按支持的存储类型建立映射供上传路由使用
      */
     @PostConstruct
     private void initHandlerMap() {
@@ -83,15 +76,14 @@ public class ImageServiceImpl implements ImageService {
     /**
      * 上传图片
      * <p>
-     * 根据配置的存储类型路由到对应的存储处理器处理，
-     * 逐个文件调用处理器完成上传，保存路径作为目录前缀传递给处理器；
+     * 根据配置的存储类型路由到对应的存储处理器逐个上传，保存路径作为目录前缀传入；
      * 存储类型未配置时默认使用阿里云 OSS，无对应处理器时抛出业务异常。
      * </p>
      *
      * @param param 图片上传参数，包含上传的图片文件列表与保存路径
      * @return 上传结果列表，每张图片对应一项，
-     * 包含文件原始名称、对象存储路径、访问地址与文件大小
-     * @throws BusinessResultException 上传参数或文件列表为空、存储类型未知时抛出
+     *         包含文件原始名称、对象存储路径、访问地址与文件大小
+     * @throws BusinessResultException 上传参数或文件列表为空、存储类型未知或上传失败时抛出
      */
     @Override
     public List<ImageUploadResult> upload(ImageUploadParam param) {

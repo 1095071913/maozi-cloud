@@ -18,9 +18,8 @@ import java.util.function.Supplier;
 /**
  * 锁类型枚举
  * <p>
- * 定义支持的分布式锁类型，包括可重入锁、公平锁、读锁和写锁。
- * 每种锁类型对应一个具体的锁实现类，通过枚举方法提供统一的加锁和解锁操作。
- * 支持编程式加锁（Supplier 回调）和声明式加锁（AOP 注解）两种使用方式。
+ * 定义支持的分布式锁类型（可重入锁、公平锁、读锁、写锁），统一封装锁键前缀拼接、
+ * 声明式（AOP）与编程式（{@link Supplier} 回调）加解锁入口。
  * </p>
  *
  * @author maozi
@@ -42,7 +41,7 @@ public enum LockTypeEnum implements BaseEnum {
 
     ;
 
-    /** 编程式加锁默认等待与持有时间（秒） */
+    /** 默认加锁等待与持有时间（秒） */
     public static final long DEFAULT_LOCK_TIME = 60L;
 
     /** 锁键名段标识（拼于 Redis 键前缀之后） */
@@ -171,7 +170,7 @@ public enum LockTypeEnum implements BaseEnum {
 
         T result = null;
 
-        // 回调抛出的原始异常，非空时表示解锁异常不能覆盖它
+        // 记录回调抛出的原始异常，非空时避免解锁异常将其覆盖
         Throwable businessException = null;
         try {
             result = supplier.get();
@@ -179,7 +178,7 @@ public enum LockTypeEnum implements BaseEnum {
             businessException = e;
             throw e;
         } finally {
-            // 回调正常返回时按策略处理解锁失败；回调已抛出异常时，解锁异常附加为 suppressed，不覆盖原始异常
+            // 回调正常返回时按策略解锁；已抛异常时将解锁异常作为 suppressed 附加
             if (Objects.isNull(businessException)) {
                 unlock(key, unLockTimeoutStrategy);
             } else {
@@ -217,30 +216,29 @@ public enum LockTypeEnum implements BaseEnum {
     /**
      * 获取锁的核心方法
      * <p>
-     * 通过 Spring 容器获取对应的锁实现类，在键名前添加服务名前缀以保证全局唯一性，
-     * 若获取锁失败则交由超时策略处理。
+     * 自动拼接全局 Redis 键前缀与 {@link #LOCK_PREFIX} 隔离不同服务的锁键，
+     * 加锁失败时交由超时策略处理。
      * </p>
      *
      * @param key 锁键名
-     * @param waitTime 等待获取锁的最大时间（秒）
-     * @param leaseTime 锁的持有时间（秒）
-     * @param strategy 加锁超时策略
+     * @param waitTime 等待获取锁的最大时间（秒），为 null 时默认 {@link #DEFAULT_LOCK_TIME}
+     * @param leaseTime 锁的持有时间（秒），为 null 时默认 {@link #DEFAULT_LOCK_TIME}
+     * @param strategy 加锁超时策略，为 null 时默认 {@link LockTimeoutStrategyEnum#KEEP_ACQUIRE}
      */
     public void lock(String key, Long waitTime, Long leaseTime, LockTimeoutStrategyEnum strategy) {
 
-        // 从 Spring 容器中获取当前锁类型对应的锁实现类实例
         Lock lock = getLock();
 
-        // 在键名前添加服务名前缀，确保不同服务的锁不会冲突
+        // 拼接全局 Redis 键前缀与锁前缀，隔离不同服务的锁键
         String lockKey = RedisUtil.REDIS_KEY_PREFIX + LOCK_PREFIX + key;
 
-        // 空值兜底为默认锁时长与默认超时策略，避免自动拆箱或解引用抛 NPE
+        // 空参数兜底为默认值，避免自动拆箱或解引用抛 NPE
         long effectiveWaitTime = waitTime == null ? DEFAULT_LOCK_TIME : waitTime;
         long effectiveLeaseTime = leaseTime == null ? DEFAULT_LOCK_TIME : leaseTime;
         LockTimeoutStrategyEnum effectiveStrategy =
                 strategy == null ? LockTimeoutStrategyEnum.KEEP_ACQUIRE : strategy;
 
-        // 尝试获取锁，如果获取失败则交由超时策略处理
+        // 加锁失败时交由超时策略处理
         if (!lock.lock(lockKey, effectiveWaitTime, effectiveLeaseTime)) {
             effectiveStrategy.handle(lockKey, effectiveWaitTime, effectiveLeaseTime, lock);
         }
@@ -259,26 +257,25 @@ public enum LockTypeEnum implements BaseEnum {
     /**
      * 释放锁的核心方法
      * <p>
-     * 在键名前添加服务名前缀以匹配加锁时的键名，
-     * 若释放锁失败则交由解锁超时策略处理。
+     * 拼接全局 Redis 键前缀与 {@link #LOCK_PREFIX} 匹配加锁时的键名，
+     * 释放失败时交由解锁超时策略处理。
      * </p>
      *
      * @param key 锁键名
-     * @param strategy 解锁超时策略
+     * @param strategy 解锁超时策略，为 null 时默认 {@link UnLockTimeoutStrategyEnum#NO_OPERATION}
      */
     public void unlock(String key, UnLockTimeoutStrategyEnum strategy) {
 
-        // 从 Spring 容器中获取当前锁类型对应的锁实现类实例
         Lock lock = getLock();
 
-        // 在键名前添加服务名前缀，与加锁时的键名保持一致
+        // 拼接与加锁一致的完整锁键
         String lockKey = RedisUtil.REDIS_KEY_PREFIX + LOCK_PREFIX + key;
 
-        // 策略为空时兜底为无操作策略，避免空指针
+        // 策略为空时兜底为无操作策略
         UnLockTimeoutStrategyEnum effectiveStrategy =
                 strategy == null ? UnLockTimeoutStrategyEnum.NO_OPERATION : strategy;
 
-        // 尝试释放锁，如果释放失败则交由解锁超时策略处理
+        // 释放失败时交由解锁超时策略处理
         if (!lock.unLock(lockKey)) {
             effectiveStrategy.handle();
         }
@@ -292,10 +289,8 @@ public enum LockTypeEnum implements BaseEnum {
      * @return 是否处于锁定状态
      */
     public boolean isLocked(String key) {
-        // 从 Spring 容器中获取当前锁类型对应的锁实现类实例
         Lock lock = getLock();
 
-        // 在键名前添加服务名前缀，与加锁时的键名保持一致
         String lockKey = RedisUtil.REDIS_KEY_PREFIX + LOCK_PREFIX + key;
 
         return lock.isLocked(lockKey);

@@ -17,16 +17,18 @@ public interface UserRoleService {
      * <p>如果角色已被用户绑定，则抛出业务异常。</p>
      *
      * @param roleId 角色ID
+     * @throws com.maozi.common.result.error.exception.BusinessResultException 角色已被用户绑定时抛出
      */
     void checkUserBindRoleByRole(Long roleId);
 
     /**
      * 更新用户与角色的绑定关系
-     * <p>批量绑定和解绑用户与角色的关联关系。</p>
+     * <p>批量绑定（去重并跳过已绑定与不存在的角色）和批量解绑用户与角色的关联关系。</p>
      *
-     * @param userId 用户ID
-     * @param bindRoleIds 需要绑定的角色ID列表
-     * @param unbindRoleIds 需要解绑的角色ID列表
+     * @param userId 用户ID，不能为空
+     * @param bindRoleIds 需要绑定的角色ID列表，其中的 null 元素会被跳过
+     * @param unbindRoleIds 需要解绑的角色ID列表，其中的 null 元素会被跳过
+     * @throws com.maozi.common.result.error.exception.BusinessResultException 用户ID为空时抛出
      */
     void updateBind(Long userId, List<Long> bindRoleIds, List<Long> unbindRoleIds);
 
@@ -52,13 +54,15 @@ public interface UserRoleService {
      *
      * @param userId 用户ID
      * @param roleId 角色ID
+     * @throws com.maozi.common.result.error.exception.BusinessResultException 用户未绑定该角色时抛出
      */
     void checkUserBindRole(Long userId, Long roleId);
 
     /**
      * 解除用户与所有角色的绑定关系
      *
-     * @param userId 用户ID
+     * @param userId 用户ID，不能为空
+     * @throws com.maozi.common.result.error.exception.BusinessResultException 用户ID为空时抛出
      */
     void userUnbind(Long userId);
 

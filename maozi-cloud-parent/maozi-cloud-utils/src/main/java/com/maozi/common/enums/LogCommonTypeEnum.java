@@ -63,7 +63,11 @@ public enum LogCommonTypeEnum implements BaseEnum {
     @Getter
     private final String desc;
 
-    /** 返回 {@code value.desc} 格式的枚举描述 */
+    /**
+     * 返回 {@code value.desc} 格式的枚举描述
+     *
+     * @return {@code value.desc} 格式的字符串
+     */
     @Override
     public String toString() {
         return value + SymbolConstant.DOT + desc;

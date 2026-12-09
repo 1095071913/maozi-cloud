@@ -12,17 +12,8 @@ import org.springframework.stereotype.Component;
 /**
  * SnailJob 任务方法调用切面
  * <p>
- * 拦截标注了 {@code @JobExecutor} 注解的任务方法，
- * 按方法声明的返回类型统一包装执行结果：
- * 声明返回 {@code ExecuteResult} 或 {@code Object}（可承载 {@code ExecuteResult}）时
- * 原样返回方法结果，避免二次包装导致服务端状态判定错误；
- * 声明为其他返回类型（含 void）时
- * 包装为 {@code ExecuteResult.success} 返回，使任务结果符合 SnailJob 的返回值契约。
- * 方法抛出的异常不在此处理，原样上抛由 SnailJob 框架按任务失败处理。
- * </p>
- * <p>
- * 仅拦截方法级 {@code @JobExecutor} 注解，类级注解与 Map/Reduce 等
- * 其他注解的任务不经过本切面，仍按 SnailJob 原生契约执行。
+ * 拦截方法级 {@code @JobExecutor} 注解任务：声明返回 {@code ExecuteResult} 或 {@code Object} 时原样返回，
+ * 其余返回类型（含 void）统一包装为 {@code ExecuteResult.success}；异常原样上抛交由框架按失败处理。
  * </p>
  *
  * @author maozi

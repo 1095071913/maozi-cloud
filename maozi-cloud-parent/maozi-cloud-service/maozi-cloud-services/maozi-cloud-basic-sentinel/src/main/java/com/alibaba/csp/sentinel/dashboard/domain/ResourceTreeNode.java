@@ -79,7 +79,12 @@ public class ResourceTreeNode extends BaseResourceMetricsVO {
         return root;
     }
 
-    /** 创建携带指定节点 VO 统计数据的树节点。 */
+    /**
+     * 将单个节点 VO 转换为资源树节点。
+     *
+     * @param vo 客户端上报的节点 VO
+     * @return 携带该节点统计数据的资源树节点
+     */
     public static ResourceTreeNode fromNodeVo(NodeVo vo) {
         ResourceTreeNode node = new ResourceTreeNode();
         node.id = vo.getId();
@@ -111,6 +116,10 @@ public class ResourceTreeNode extends BaseResourceMetricsVO {
 
     /**
      * 递归计算节点可见性：搜索关键字命中节点资源名或任一子节点可见时，该节点可见。
+     *
+     * @param node           当前遍历的树节点
+     * @param lowerSearchKey 小写化后的搜索关键字，为 null 或空时匹配全部节点
+     * @return 当前节点是否可见
      */
     private boolean search(ResourceTreeNode node, String lowerSearchKey) {
         // 空关键字匹配全部资源；客户端上报的 resource 可能为空，需判空避免 NPE

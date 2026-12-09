@@ -27,7 +27,7 @@ import java.util.Set;
 @Configuration
 public class MybatisPlusConfig {
 
-    /** 需要启用多租户的表名列表（Set 类型，ignoreTable 高频调用时 O(1) 查找） */
+    /** 需要启用多租户的表名集合（Set 类型，保障 ignoreTable 高频调用时 O(1) 查找） */
     @Value("${mybatis-plus.configuration.tenantTables:}")
     private Set<String> tenantTables;
 
@@ -62,11 +62,11 @@ public class MybatisPlusConfig {
              * 判断是否忽略该表的多租户处理
              *
              * @param tableName 表名
-             * @return 忽略返回 true
+             * @return {@code true} 忽略该表；{@code false} 启用多租户过滤
              */
             @Override
             public boolean ignoreTable(String tableName) {
-                // 未配置租户表列表时，忽略所有表的多租户处理
+                // 未配置租户表集合时，忽略所有表的多租户处理
                 if (tenantTables == null) {
                     return true;
                 }
@@ -86,7 +86,7 @@ public class MybatisPlusConfig {
 
         }));
 
-        // 添加分页插件，适配 MySQL 方言，自动处理分页 SQL 的拼接
+        // 添加 MySQL 分页插件
         interceptor.addInnerInterceptor(new PaginationInnerInterceptor(DbType.MYSQL));
 
         return interceptor;

@@ -36,7 +36,13 @@ public class ClusterUniversalStatePairVO {
     /** 创建空的配对。 */
     public ClusterUniversalStatePairVO() {}
 
-    /** 创建携带机器 IP、命令端口及其通用集群状态的配对。 */
+    /**
+     * 创建携带机器 IP、命令端口及其通用集群状态的配对。
+     *
+     * @param ip          机器 IP 地址
+     * @param commandPort 机器命令端口
+     * @param state       机器的通用集群状态
+     */
     public ClusterUniversalStatePairVO(String ip, Integer commandPort, ClusterUniversalStateVO state) {
         this.ip = ip;
         this.commandPort = commandPort;

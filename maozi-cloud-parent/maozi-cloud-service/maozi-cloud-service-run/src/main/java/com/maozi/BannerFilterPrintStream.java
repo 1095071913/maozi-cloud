@@ -6,15 +6,9 @@ import java.util.List;
 /**
  * 启动 banner 过滤输出流
  * <p>
- * 全局唯一的标准输出包装器，由 {@link BaseApplication} 在启动最初阶段安装，
- * 过滤特征由各组件模块（如 Dubbo、SnailJob 配置模块）通过
- * {@code BaseApplication.addBannerFilter} 注册到共享特征列表。
- * 输出内容命中任一特征片段时整体丢弃，其余输出原样透传给原标准输出流。
- * </p>
- * <p>
- * 注意：仅允许存在这一层包装。多层 PrintStream 嵌套时，外层的
- * {@code print/println} 最终以字节流写入底层输出流，会绕过内层对
- * {@code print/println(String)} 的重写，导致内层过滤失效。
+ * 由 {@link BaseApplication} 在启动最初阶段安装的全局唯一标准输出包装器：
+ * 实时匹配各组件通过 {@link BaseApplication#addBannerFilter(String)} 注册的特征片段，命中则丢弃，其余透传。
+ * 仅允许单层包装，多层嵌套会导致外层直接写字节流而绕过内层过滤。
  * </p>
  *
  * @author maozi

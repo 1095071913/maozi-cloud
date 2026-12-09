@@ -13,7 +13,7 @@ import java.util.Map;
 /**
  * 基础数据库服务结果接口
  * <p>
- * 定义通用 CRUD、状态更新、可用性校验及下拉列表等标准服务签名，由 {@code BaseDbServiceResultImpl} 统一实现。
+ * 定义通用 CRUD、状态更新、可用性校验及下拉列表等标准服务签名，由 {@code BaseDbDtoServiceResultImpl} 统一实现。
  * </p>
  *
  * @param <D> 数据传输对象类型
@@ -27,7 +27,7 @@ public interface BaseDbServiceResult<D> {
      *
      * @param id 主键 ID
      * @param columns 查询字段列表
-     * @return 查询结果
+     * @return 查询结果；记录不存在时数据为 null
      */
     AbstractBaseResult<D> getByIdResult(Long id, String... columns);
 
@@ -44,7 +44,7 @@ public interface BaseDbServiceResult<D> {
      * 根据关联 ID 查询关联记录列表
      *
      * @param id 关联 ID
-     * @param relationField 关联字段名
+     * @param relationField 关联字段的 Java 属性名（查询时转为下划线列名）
      * @param columns 查询字段列表
      * @return 关联记录列表
      */
@@ -54,7 +54,7 @@ public interface BaseDbServiceResult<D> {
      * 根据关联 ID 集合批量查询关联记录
      *
      * @param ids 关联 ID 集合
-     * @param relationField 关联字段名
+     * @param relationField 关联字段的 Java 属性名（查询时转为下划线列名）
      * @param columns 查询字段列表
      * @return 以关联 ID 为键、记录列表为值的映射
      */
@@ -94,8 +94,10 @@ public interface BaseDbServiceResult<D> {
      * </p>
      *
      * @param id 主键 ID
-     * @param param 携带目标状态的请求参数，data 为空时抛出参数错误
+     * @param param 携带目标状态的请求参数
      * @return 操作结果
+     * @throws com.maozi.common.result.error.exception.BusinessResultException
+     *         参数、ID 或目标状态为空，或禁用时存在绑定关系时抛出
      */
     AbstractBaseResult<Void> updateStatusResult(Long id, RequestParam<StatusEnum> param);
 
@@ -155,7 +157,7 @@ public interface BaseDbServiceResult<D> {
     /**
      * 根据 ID 集合批量获取下拉选择项
      *
-     * @param ids 主键 ID 集合
+     * @param ids 主键 ID 集合，为空时返回空列表
      * @return 下拉选择列表
      */
     AbstractBaseResult<List<DropDownResult>> dropDownListResult(Collection<Long> ids);

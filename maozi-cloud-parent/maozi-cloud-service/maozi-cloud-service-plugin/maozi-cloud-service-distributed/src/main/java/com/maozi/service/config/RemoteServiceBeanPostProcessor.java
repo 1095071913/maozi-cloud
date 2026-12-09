@@ -25,15 +25,11 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * {@link RemoteService} 服务暴露处理器（微服务模式），分两阶段工作：
+ * {@link RemoteService} 服务暴露处理器（微服务模式）
  * <p>
- * 阶段一（{@link BeanDefinitionRegistryPostProcessor}）：扫描 {@link RemoteService} 标注的类并注册为
- * Spring Bean，标记 {@code autowireCandidate = false}——能被创建且依赖照常注入，
- * 但不参与按类型注入，
- * 避免与同容器并存的业务 {@code @Service} Bean 形成多余装配候选。
- * 阶段二（{@link SmartInitializingSingleton}）：在所有非懒加载单例（含 AOP 代理）创建完毕后，
- * 将标注 {@link RemoteService} 的 bean 统一暴露为 Dubbo 远程服务，
- * 保证暴露引用为代理对象、切面生效。
+ * 分两阶段工作：阶段一（{@link BeanDefinitionRegistryPostProcessor}）扫描 {@link RemoteService} 类并注册为
+ * {@code autowireCandidate = false} 的 Spring Bean，避免干扰业务 {@code @Service} 按类型装配；
+ * 阶段二（{@link SmartInitializingSingleton}）在全部单例（含 AOP 代理）初始化完成后统一暴露为 Dubbo 服务。
  * </p>
  *
  * @author pengjinlong
@@ -61,6 +57,7 @@ public class RemoteServiceBeanPostProcessor
      * </p>
      *
      * @param registry Bean 定义注册表
+     * @throws BeansException 注册 Bean 定义失败时抛出
      */
     @Override
     public void postProcessBeanDefinitionRegistry(@Nonnull BeanDefinitionRegistry registry) throws BeansException {
@@ -79,6 +76,7 @@ public class RemoteServiceBeanPostProcessor
      * 本处理器无需在此阶段处理 BeanFactory
      *
      * @param beanFactory Bean 工厂（未使用）
+     * @throws BeansException 处理 BeanFactory 失败时抛出（本实现不会抛出）
      */
     @Override
     public void postProcessBeanFactory(@Nonnull ConfigurableListableBeanFactory beanFactory) throws BeansException {
@@ -108,6 +106,7 @@ public class RemoteServiceBeanPostProcessor
      * 保存 Spring 应用上下文供阶段二使用
      *
      * @param applicationContext Spring 应用上下文
+     * @throws BeansException 设置上下文失败时抛出（本实现不会抛出）
      */
     @Override
     public void setApplicationContext(@Nonnull ApplicationContext applicationContext) throws BeansException {

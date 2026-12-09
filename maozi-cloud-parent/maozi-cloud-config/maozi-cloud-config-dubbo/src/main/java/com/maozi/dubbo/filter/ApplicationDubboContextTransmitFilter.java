@@ -40,25 +40,21 @@ public class ApplicationDubboContextTransmitFilter implements Filter {
     @Override
     public Result invoke(Invoker<?> invoker, Invocation invocation) throws RpcException {
 
-        // 获取客户端 RPC 附件对象，用于向服务提供者传递附加信息
+        // 将当前线程的链路上下文写入客户端 RPC 附件，透传至服务提供者
         RpcContextAttachment clientAttachment = RpcContext.getClientAttachment();
 
-        // 将当前线程的版本号写入 RPC 附件，供服务提供者读取
         clientAttachment.setAttachment(VersionContext.KEY, VersionContext.CONTEXT.get());
 
-        // 将当前线程的测试流量标记写入 RPC 附件，供服务提供者读取
         clientAttachment.setAttachment(TestFlowContext.KEY, TestFlowContext.CONTEXT.get());
 
-        // 将当前线程的用户信息写入 RPC 附件，供服务提供者读取
+        // 存在登录用户时写入用户信息 JSON
         String currentUserInfoJson = CurrentUserInfoContext.CONTEXT.getJson();
         if (StringUtils.isNotEmpty(currentUserInfoJson)) {
             clientAttachment.setAttachment(CurrentUserInfoContext.KEY, currentUserInfoJson);
         }
 
-        // 将当前线程的链路追踪 ID 写入 RPC 附件，供服务提供者延续同一调用链路
         clientAttachment.setAttachment(TraceIdContext.KEY, TraceIdContext.CONTEXT.get());
 
-        // 执行实际的 RPC 调用，附件信息会随请求一起发送到服务提供者
         return invoker.invoke(invocation);
 
     }

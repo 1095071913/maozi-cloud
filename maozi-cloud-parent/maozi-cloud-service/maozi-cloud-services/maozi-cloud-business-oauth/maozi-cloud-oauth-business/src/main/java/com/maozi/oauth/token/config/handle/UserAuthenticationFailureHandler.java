@@ -38,8 +38,7 @@ public class UserAuthenticationFailureHandler implements AuthenticationFailureHa
     public void onAuthenticationFailure(HttpServletRequest request,
             HttpServletResponse response, AuthenticationException authException) {
 
-        // 获取认证异常的直接原因
-        // （Spring Security会将自定义异常包装在AuthenticationException中）
+        // 获取认证异常的直接原因（自定义异常可能被包装在认证异常链中）
         Throwable causeException = authException.getCause();
 
         // 从异常链第二层提取 BusinessResultException，否则回退为默认认证错误码

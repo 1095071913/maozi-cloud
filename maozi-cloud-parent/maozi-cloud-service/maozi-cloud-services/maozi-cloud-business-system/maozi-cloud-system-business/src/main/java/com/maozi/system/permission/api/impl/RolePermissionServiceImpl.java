@@ -47,7 +47,11 @@ public class RolePermissionServiceImpl extends BaseServiceImpl<RolePermissionMap
     @Resource(name = SystemServiceConstant.PERMISSION_SERVICE)
     private PermissionService permissionService;
 
-    /** 获取资源名称 */
+    /**
+     * 获取资源名称
+     *
+     * @return 资源名称
+     */
     @Override
     public String getResourceName() {
         return RESOURCE_NAME;
@@ -70,8 +74,8 @@ public class RolePermissionServiceImpl extends BaseServiceImpl<RolePermissionMap
 
     /**
      * 更新角色与权限的绑定关系
-     * <p>批量绑定：对每个待绑定权限ID，校验权限存在且尚未绑定后进行保存；
-     * 批量解绑：对每个待解绑权限ID，直接删除对应的绑定记录。</p>
+     * <p>批量绑定：过滤已绑定及不存在的权限后批量新增；
+     * 批量解绑：按待解绑权限ID集合批量删除绑定记录。</p>
      *
      * @param roleId 角色ID，不能为空
      * @param bindPermissionIds 需要绑定的权限ID集合，其中的 null 元素会被跳过
@@ -127,7 +131,7 @@ public class RolePermissionServiceImpl extends BaseServiceImpl<RolePermissionMap
 
         if (CollectionUtil.isNotEmpty(unbindPermissionIds)) {
 
-            // 过滤入参中的 null 元素：否则条件缺失权限维度可能误删该角色的全部权限绑定
+            // 过滤入参中的 null 元素，避免生成含 null 或空的 IN 条件
             Set<Long> validUnbindIds = unbindPermissionIds.stream()
                     .filter(Objects::nonNull)
                     .collect(Collectors.toSet());

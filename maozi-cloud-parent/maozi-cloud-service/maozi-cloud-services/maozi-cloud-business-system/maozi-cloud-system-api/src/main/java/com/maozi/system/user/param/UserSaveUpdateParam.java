@@ -17,8 +17,7 @@ import java.util.List;
 /**
  * 用户保存/更新参数
  * <p>
- * 用于新增或修改用户信息时的请求参数封装。
- * 包含用户的基本信息、所属客户端以及需要绑定/解绑的角色列表。
+ * 新增时校验必填字段；更新时忽略账号与客户端 ID，支持部分字段动态更新并同步维护角色绑定关系。
  * </p>
  *
  * @author maozi
@@ -32,42 +31,42 @@ public class UserSaveUpdateParam implements Serializable {
     @Serial
     private static final long serialVersionUID = 1L;
 
-    /** 用户登录账号 */
+    /** 用户登录账号（新增必填，更新时忽略） */
     @NotEmpty(message = "账号不能为空")
     @Schema(description = "账号")
     private String username;
 
-    /** 用户姓名 */
+    /** 用户姓名（新增必填） */
     @NotEmpty(message = "名称不能为空")
     @Schema(description = "名称")
     private String name;
 
-    /** 用户登录密码 */
+    /** 用户登录密码（新增必填，更新为空时不修改） */
     @NotBlank(message = "密码不能为空")
     @Schema(description = "密码")
     @ToString.Exclude
     private String password;
 
-    /** 所属客户端ID */
+    /** 所属客户端 ID（新增必填，更新时忽略） */
     @NotNull(message = "客户端不能为空")
     @Schema(description = "客户端")
     private Long clientId;
 
-    /** 用户头像图标 */
+    /** 用户头像图标（新增必填） */
     @NotEmpty(message = "图标不能为空")
     @Schema(description = "图标")
     private String icon;
 
-    /** 用户状态（启用/禁用） */
+    /** 用户状态（新增必填，启用/禁用） */
     @NotNull(message = "状态不能为空")
     @Schema(description = "状态")
     private StatusEnum status;
 
-    /** 需要绑定的角色ID列表 */
+    /** 需要绑定的角色 ID 列表 */
     @Schema(description = "绑定角色列表")
     private List<Long> bindRoleIds;
 
-    /** 需要解绑的角色ID列表 */
+    /** 需要解绑的角色 ID 列表 */
     @Schema(description = "解绑角色列表")
     private List<Long> unbindRoleIds;
 

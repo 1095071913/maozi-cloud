@@ -26,9 +26,7 @@ import java.util.Set;
  */
 public interface MachineDiscovery {
 
-    /**
-     * 应用尚未注册（集群未启动）时机器使用的应用名占位符。
-     */
+    /** 应用尚未注册（集群未启动）时机器使用的应用名占位符。 */
     String UNKNOWN_APP_NAME = "CLUSTER_NOT_STARTED";
 
     /**

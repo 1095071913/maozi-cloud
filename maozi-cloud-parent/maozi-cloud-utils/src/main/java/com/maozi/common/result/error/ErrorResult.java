@@ -145,14 +145,13 @@ public class ErrorResult<D> extends AbstractBaseResult<D> {
      * 判断错误码是否在指定列表中
      *
      * @param codes 待检查的错误码列表
-     * @return 包含时返回 true
+     * @return 包含时返回 true，codes 为 null 或不包含时返回 false
      */
     @JsonIgnore
     public boolean isCode(Integer... codes) {
         if (Objects.isNull(codes)) {
             return false;
         }
-        // 直接遍历数组比对，避免每次调用构造临时 ArrayList
         for (Integer targetCode : codes) {
             if (Objects.equals(targetCode, code)) {
                 return true;
@@ -172,14 +171,13 @@ public class ErrorResult<D> extends AbstractBaseResult<D> {
     }
 
     /**
-     * 判断是否为业务错误（错误码大于系统最大错误码）
+     * 判断是否为业务错误（错误码大于系统最大错误码，或属于 400/401/403/429 默认码）
      *
      * @return 业务错误返回 true
      */
     @JsonIgnore
     public boolean isBusinessError() {
-        // 通过 null 安全的 getCode() 取值（未设置编码时兜底为业务默认错误码），
-        // 避免自动拆箱 NPE；缓存取值结果，避免同一方法内重复调用
+        // 通过 getCode() 获取非空错误码，避免拆箱 NPE
         Integer errorCodeValue = getCode();
         return SystemErrorCode.MAX_SYSTEM_ERROR_CODE < errorCodeValue
                 || SystemErrorCode.BUSINESS_ERROR_DEFAULT_CODE.equals(errorCodeValue)

@@ -109,7 +109,6 @@ public class MachineRegistryController {
         }
         String sentinelVersion = StringUtil.isBlank(clientVersion) ? UNKNOWN_VERSION : clientVersion;
 
-        // 缓存本次心跳接收时间戳，缺省版本号与最近心跳时间共用，避免同一方法内重复调用
         long currentTime = System.currentTimeMillis();
         long heartbeatVersion = version == null ? currentTime : version;
         try {

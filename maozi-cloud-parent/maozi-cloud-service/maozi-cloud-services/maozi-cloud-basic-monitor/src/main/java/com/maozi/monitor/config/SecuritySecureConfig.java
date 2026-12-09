@@ -113,13 +113,10 @@ public class SecuritySecureConfig {
     @SuppressWarnings({"java:S4502", "java:S3330"})
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
-        // 登录成功后重定向处理器
+        // 登录成功后重定向处理器：去除 context-path 尾斜杠以适配 Spring 6 PathPattern 精确匹配，避免默认跳转 404
         SavedRequestAwareAuthenticationSuccessHandler successHandler =
                 new SavedRequestAwareAuthenticationSuccessHandler();
         successHandler.setTargetUrlParameter(REDIRECT_TO_PARAMETER);
-        // 首页 UiController 的映射经前缀化后是去尾斜杠的 "/monitor" (Spring 6
-        // PathPattern 不再将 "/monitor/" 归一到 "/monitor"), 而 adminServer.path("/")
-        // 在配置了 context-path 时返回 "/monitor/" —— 直接作默认落点会 404, 需去掉尾斜杠
         String defaultTargetUrl = this.adminServer.path(SymbolConstant.SLASH);
         if (!SymbolConstant.SLASH.equals(defaultTargetUrl)) {
             defaultTargetUrl = StringUtils.trimTrailingCharacter(defaultTargetUrl, SymbolConstant.SLASH_CHAR);
@@ -130,13 +127,12 @@ public class SecuritySecureConfig {
         CsrfTokenRequestAttributeHandler csrfRequestHandler = new CsrfTokenRequestAttributeHandler();
         csrfRequestHandler.setCsrfRequestAttributeName(null);
 
-        // 缓存重复使用的路径，避免同一方法内多次调用 adminServer.path()
         String actuatorPath = this.adminServer.path(ACTUATOR_PATH_PATTERN);
         String loginPagePath = this.adminServer.path(LOGIN_PATH);
         String logoutPagePath = this.adminServer.path(LOGOUT_PATH);
 
         http
-                // 仅对初始 REQUEST 启用安全链，跳过 ASYNC/ERROR 分发，避免 SSE 推流及错误分发触发重复认证异常
+                // 跳过 ASYNC/ERROR 分发，避免 SSE 推流及错误分发触发重复认证异常
                 .securityMatcher((RequestMatcher) request -> {
                     DispatcherType type = request.getDispatcherType();
                     return type != DispatcherType.ASYNC && type != DispatcherType.ERROR;

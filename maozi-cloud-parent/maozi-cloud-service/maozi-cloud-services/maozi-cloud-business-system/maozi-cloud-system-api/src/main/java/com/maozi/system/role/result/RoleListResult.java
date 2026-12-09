@@ -10,10 +10,6 @@ import java.time.LocalDateTime;
 
 /**
  * 角色列表视图对象
- * <p>
- * 用于角色列表展示时的视图对象，包含角色的基本信息，
- * 如ID、名称、描述、创建时间和状态等。
- * </p>
  *
  * @author maozi
  * @date 2026/11/08
@@ -24,7 +20,7 @@ public class RoleListResult implements Serializable {
     @Serial
     private static final long serialVersionUID = 1L;
 
-    /** 角色ID */
+    /** 角色 ID */
     @Schema(description = "标识")
     private Long id;
 

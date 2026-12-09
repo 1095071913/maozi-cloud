@@ -103,7 +103,6 @@ public abstract class BaseGrantAuthenticationConverter<T extends BaseGrantAuthen
     @Override
     public Authentication convert(HttpServletRequest request) {
 
-        // 缓存当前转换器支持的授权类型，避免同一方法内重复调用
         String supportedGrantType = getGrantType();
 
         String grantType = request.getParameter(OAuth2ParameterNames.GRANT_TYPE);
@@ -117,7 +116,7 @@ public abstract class BaseGrantAuthenticationConverter<T extends BaseGrantAuthen
         // 获取请求中的参数
         MultiValueMap<String, String> parameters = getParameters(request);
 
-        // scope 为可选参数；单次读取值列表完成非空与唯一性校验，避免重复查询同一键
+        // scope 为可选参数，校验非空且唯一
         List<String> scopeValues = parameters.get(OAuth2ParameterNames.SCOPE);
         String scope = scopeValues == null || scopeValues.isEmpty() ? null : scopeValues.get(0);
         boolean hasScope = StringUtils.hasText(scope);

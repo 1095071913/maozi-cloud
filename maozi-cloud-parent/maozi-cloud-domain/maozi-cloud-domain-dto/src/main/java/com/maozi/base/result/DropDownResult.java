@@ -9,11 +9,7 @@ import java.io.Serial;
 import java.io.Serializable;
 
 /**
- * 下拉选项结果
- * <p>
- * 通用的下拉选择框数据结构，包含 ID 和名称。
- * 适用于所有需要下拉选项的场景。
- * </p>
+ * 通用下拉选项结果，封装选项 ID 与名称
  *
  * @author maozi
  * @date 2026/11/08

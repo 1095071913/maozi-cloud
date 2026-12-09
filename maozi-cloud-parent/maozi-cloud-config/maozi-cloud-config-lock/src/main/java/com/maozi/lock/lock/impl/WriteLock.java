@@ -39,7 +39,7 @@ public class WriteLock implements Lock {
         try {
             return redissonClient.getReadWriteLock(key).writeLock().tryLock(waitTime, leaseTime, TimeUnit.SECONDS);
         } catch (InterruptedException ignored) {
-            // 等待锁时被中断：恢复线程中断标记，并视为加锁失败交由超时策略处理
+            // 等待被中断时恢复中断标记，并视为加锁失败
             Thread.currentThread().interrupt();
             return false;
         }
@@ -65,13 +65,11 @@ public class WriteLock implements Lock {
         }
 
         try {
-            // 按可重入语义释放当前线程的一次持有（Redisson 内部原子校验持有者），
-            // 不使用强制删除锁键的方式：强制删除会破坏嵌套加锁时外层临界区的保护，
-            // 并可能在锁租约到期、锁被其它线程获取后误删对方的锁
+            // 按可重入语义释放当前线程持有（不强制删键，避免破坏嵌套保护或误删其他线程的锁）
             lock.unlock();
             return true;
         } catch (IllegalMonitorStateException ignored) {
-            // 持有校验通过后锁租约恰好到期且已被其它线程获取：当前线程已不持有，按释放失败处理
+            // 校验后锁租约恰好到期或易主，按释放失败处理
             return false;
         }
 

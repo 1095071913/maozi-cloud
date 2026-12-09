@@ -16,8 +16,7 @@ import java.util.List;
 /**
  * AI 工具查询用户信息结果
  * <p>
- * 供 AI 工具调用查询用户信息时使用的返回结果封装，
- * 包含用户ID、所属客户端ID、用户名称、客户端信息以及该用户拥有的权限列表。
+ * 所属客户端与权限列表通过 {@link QueryMapping} 自动查询填充。
  * </p>
  *
  * @author pengjinlong
@@ -31,12 +30,12 @@ public class AiGetUserInfoResult implements Serializable {
     @Serial
     private static final long serialVersionUID = 1L;
 
-    /** 用户ID，JSON 序列化时字段名为 userId */
+    /** 用户 ID，JSON 序列化时字段名为 userId */
     @Schema(description = "用户ID")
     @JsonProperty("userId")
     private Long id;
 
-    /** 所属客户端ID */
+    /** 所属客户端 ID */
     @Schema(description = "客户端ID")
     private Long clientId;
 

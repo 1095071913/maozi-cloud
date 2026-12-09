@@ -57,25 +57,19 @@ public class ResourceServerConfig {
 
         http.csrf(AbstractHttpConfigurer::disable);
 
-        // 合并系统默认白名单和项目自定义白名单（合并逻辑统一由配置属性类提供）
+        // 合并系统默认与项目自定义白名单路径
         List<String> whitelist = apiWhitelistProperties.getAllWhitelist();
-
-        // 将白名单列表转换为数组，用于Spring Security路径匹配
         String[] requestMatchers = whitelist.toArray(new String[0]);
 
-        // 配置请求授权规则：白名单路径放行，其余所有请求需要认证
+        // 白名单路径放行，其余请求均需认证
         http.authorizeHttpRequests(authorize -> authorize
                 .requestMatchers(requestMatchers).permitAll()
                 .anyRequest().authenticated());
 
-        // 添加BearerTokenAuthenticationFilter，将认证服务当做一个资源服务器，
-        // 解析请求头中的token
+        // 启用 OAuth2 不透明令牌校验，并绑定自定义无权限与未认证处理器
         http.oauth2ResourceServer(resourceServer -> resourceServer
-                // 使用不透明令牌（Opaque Token）方式进行令牌校验
                 .opaqueToken(Customizer.withDefaults())
-                // 自定义权限不足时的响应处理
                 .accessDeniedHandler(new AccessDeniedHandler())
-                // 自定义未认证时的响应处理
                 .authenticationEntryPoint(new AuthenticationEntryPoint())
         );
 
@@ -95,10 +89,9 @@ public class ResourceServerConfig {
     @Bean
     public AuthenticationManagerResolver<HttpServletRequest> tokenAuthenticationManagerResolver(
             OpaqueTokenIntrospector opaqueTokenIntrospector) {
-        // 使用自定义的不透明令牌内省器创建认证提供者，并封装为ProviderManager
+        // 所有请求统一委托给基于不透明令牌内省器的 ProviderManager
         AuthenticationManager opaqueToken =
                 new ProviderManager(new OpaqueTokenAuthenticationProvider(opaqueTokenIntrospector));
-        // 所有请求统一返回同一个AuthenticationManager（不透明令牌认证管理器）
         return request -> opaqueToken;
     }
 

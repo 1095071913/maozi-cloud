@@ -76,11 +76,7 @@ public class AddFlowRuleReqVO extends BaseFlowRuleReqVO {
         this.resourceMode = resourceMode;
     }
 
-    /**
-     * 返回新增网关流控规则请求对象的字符串表示
-     *
-     * @return 字符串表示
-     */
+    /** 返回该 VO 的字符串表示。 */
     @Override
     public String toString() {
         return "AddFlowRuleReqVO{"

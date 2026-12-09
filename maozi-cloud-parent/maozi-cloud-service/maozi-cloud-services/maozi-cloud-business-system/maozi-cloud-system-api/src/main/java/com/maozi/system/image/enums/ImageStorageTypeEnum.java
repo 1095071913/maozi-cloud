@@ -8,9 +8,7 @@ import lombok.Getter;
 /**
  * 图片存储类型枚举
  * <p>
- * 用于标识图片上传后采用的存储渠道，配置项 oss.store-type
- * 通过 {@link #getCode()} 与本枚举匹配，从而路由到对应的存储处理器。
- * 当前支持阿里云对象存储（OSS），后续可扩展本地存储、MinIO 等类型。
+ * 标识图片上传采用的存储渠道，配置项 {@code oss.store-type} 通过 {@link #getCode()} 匹配对应存储处理器。
  * </p>
  *
  * @author maozi

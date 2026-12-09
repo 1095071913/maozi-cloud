@@ -17,7 +17,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
  */
 public final class RedisUtil {
 
-    /** Redis 全局键前缀，格式：maozi-cloud:<服务名>: */
+    /** Redis 全局键前缀，格式：{@code maozi-cloud:{服务名}:} */
     public static final String REDIS_KEY_PREFIX;
 
     /** Redis 项目前缀 */
@@ -29,9 +29,10 @@ public final class RedisUtil {
     /** 私有构造器，防止工具类被实例化 */
     private RedisUtil() {}
 
-    // 类加载时通过 SpringUtil 获取 StringRedisTemplate Bean，并基于服务名拼接全局键前缀
-    // 注意：本类的首次访问必须晚于 Spring 容器就绪，
-    // 否则 SpringUtil.getBean 会因上下文未注入而抛出异常
+    /*
+     * 类加载时通过 SpringUtil 获取 StringRedisTemplate Bean，并基于服务名拼接全局键前缀。
+     * 注意：本类的首次访问必须晚于 Spring 容器就绪，否则 SpringUtil.getBean 会因上下文未注入而抛出异常。
+     */
     static {
         REDIS_CLIENT = SpringUtil.getBean(StringRedisTemplate.class);
 

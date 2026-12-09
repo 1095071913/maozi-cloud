@@ -29,13 +29,11 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * Swagger/OpenAPI 文档聚合全局过滤器。
+ * Swagger/OpenAPI 文档聚合全局过滤器
  * <p>
- * 拦截所有 /v3/api-docs 结尾的请求（即各微服务的 Swagger API 文档请求），
- * 对返回的 OpenAPI JSON 进行改写：
- * 1. 设置 host 为网关地址和端口；
- * 2. 设置 basePath 为对应微服务的路由前缀；
- * 3. 将所有 paths 中的路径添加微服务前缀，使前端 Swagger UI 通过网关访问各服务接口。
+ * 拦截以 {@code /v3/api-docs} 结尾的文档请求，改写下游返回的 OpenAPI JSON：
+ * 将 {@code host} 指向网关地址、设置 {@code basePath} 为微服务路由前缀，
+ * 并为全部 {@code paths} 补齐微服务前缀，使 Swagger UI 经网关正确调用各服务接口。
  * </p>
  *
  * @author maozi
@@ -69,12 +67,7 @@ public class SwaggerGlobalFilter implements GlobalFilter, Ordered {
     private static final int MIN_PATH_SEGMENTS_WITH_PREFIX = 4;
 
     /**
-     * 过滤器核心逻辑
-     * <p>
-     * 仅处理路径以 /v3/api-docs 结尾的请求，其他请求直接放行：从请求路径提取
-     * 微服务标识（basePath），创建响应装饰器拦截响应体，解析原始 OpenAPI JSON
-     * 并改写 host、basePath 与 paths 后返回。
-     * </p>
+     * 拦截带微服务前缀的 {@code /v3/api-docs} 请求，通过响应装饰器改写 OpenAPI JSON，其余请求直接放行
      *
      * @param exchange 服务端 Web 交换上下文
      * @param chain    网关过滤器链
@@ -84,16 +77,14 @@ public class SwaggerGlobalFilter implements GlobalFilter, Ordered {
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
 
         ServerHttpRequest request = exchange.getRequest();
-        // 获取请求路径
         String path = request.getPath().toString();
 
-        // 仅处理 Swagger API 文档请求，其他请求直接放行
+        // 非 Swagger API 文档请求直接放行
         if (!path.endsWith(API_DOC_PATH)) {
             return chain.filter(exchange);
         }
 
-        // 从路径中提取微服务标识，如 /user-service/v3/api-docs -> user-service；
-        // 按 split 结果做索引访问前先校验长度：路径不带微服务前缀（如 /v3/api-docs）时无标识可提取，直接放行
+        // 从路径提取微服务标识（如 /user-service/v3/api-docs -> user-service），不带前缀时直接放行
         String[] pathSegments = PATH_SPLIT_PATTERN.split(path);
         if (pathSegments.length < MIN_PATH_SEGMENTS_WITH_PREFIX) {
             return chain.filter(exchange);
@@ -101,22 +92,15 @@ public class SwaggerGlobalFilter implements GlobalFilter, Ordered {
         String basePath = pathSegments[BASE_PATH_INDEX];
 
         InetSocketAddress localAddress = request.getLocalAddress();
-
-        // 获取网关主机地址
         String host = Objects.requireNonNull(localAddress).getHostString();
-        // 获取网关端口
         int port = localAddress.getPort();
 
         ServerHttpResponse originalResponse = exchange.getResponse();
 
-        // 创建响应装饰器，拦截并改写 Swagger API 文档响应
+        // 通过响应装饰器拦截并改写 200 的 OpenAPI JSON 响应
         ServerHttpResponseDecorator decoratedResponse = new ServerHttpResponseDecorator(originalResponse) {
             /**
-             * 拦截响应体写入，改写 OpenAPI JSON 内容。
-             * <p>
-             * 仅当响应状态为 200 且响应体为 Flux 时才进行改写，
-             * 否则将原始响应体透传给下游处理。
-             * </p>
+             * 拦截响应体写入：响应为 200 且为 Flux 时改写 OpenAPI JSON，否则原样透传
              *
              * @param body 响应体数据流
              * @return 写入完成的 Void Mono
@@ -129,18 +113,15 @@ public class SwaggerGlobalFilter implements GlobalFilter, Ordered {
                     Flux<DataBuffer> fluxBody = Flux.from(body);
                     return DataBufferUtils.join(fluxBody).flatMap(dataBuffer -> {
 
-                        // 读取响应体字节数据
                         byte[] content = new byte[dataBuffer.readableByteCount()];
                         dataBuffer.read(content);
                         DataBufferUtils.release(dataBuffer);
 
-                        // 改写 OpenAPI JSON；统一按 UTF-8 取字节数组，
-                        // 保证 Content-Length 与响应体字节数一致
+                        // 改写后同步更新 Content-Length，避免客户端截断或等待超时
                         byte[] responseBytes = rewriteOpenApiDocument(content, host, port, basePath);
                         HttpHeaders headers = originalResponse.getHeaders();
                         headers.setContentLength(responseBytes.length);
 
-                        // 将改写后的 JSON 包装为 DataBuffer 返回
                         DataBuffer buffer = super.bufferFactory().wrap(responseBytes);
                         return super.writeWith(Mono.just(buffer));
 
@@ -151,17 +132,12 @@ public class SwaggerGlobalFilter implements GlobalFilter, Ordered {
 
         };
 
-        // 使用装饰器替换原始响应，继续执行过滤器链
         return chain.filter(exchange.mutate().response(decoratedResponse).build());
 
     }
 
     /**
-     * 改写 OpenAPI 文档 JSON
-     * <p>
-     * 解析原始 JSON 后设置网关 host、微服务 basePath 前缀，
-     * 并为所有 paths 中的路径添加微服务前缀，使前端 Swagger UI 通过网关访问各服务接口
-     * </p>
+     * 改写 OpenAPI 文档 JSON：设置网关 host、微服务 basePath，并为所有 paths 添加微服务前缀
      *
      * @param content 原始响应体字节数据
      * @param host 网关主机地址
@@ -172,50 +148,37 @@ public class SwaggerGlobalFilter implements GlobalFilter, Ordered {
     private byte[] rewriteOpenApiDocument(byte[] content, String host, int port, String basePath) {
         String response = new String(content, StandardCharsets.UTF_8);
 
-        // 解析 JSON，禁用 fastjson 的特殊 key 检测（DisableSpecialKeyDetect），
-        // 避免特殊 key 被特殊处理
+        // 禁用 fastjson 特殊 key 检测，避免 OpenAPI 字段（如 $ref）被误解析
         JSONObject jsonObject = JSON.parseObject(response, Feature.DisableSpecialKeyDetect);
-
-        // 下游返回空响应体（解析结果为 null）时无法改写，原样透传
         if (Objects.isNull(jsonObject)) {
             return content;
         }
 
-        // 获取原始 paths 对象；文档未包含 paths 或类型不符时无需改写，原样透传
+        // 文档缺少 paths 或类型不符时无需改写，原样透传
         Object pathsValue = jsonObject.get(PATHS_KEY);
         if (!(pathsValue instanceof JSONObject paths)) {
             return content;
         }
 
-        // 设置网关的 host 地址
         jsonObject.put(HOST_KEY, host + SymbolConstant.COLON + port);
 
-        // 微服务路径前缀固定不变，提前拼接一次复用
         String pathPrefix = SymbolConstant.SLASH + basePath;
-
-        // 设置 basePath 为微服务路由前缀
         jsonObject.put(BASE_PATH_KEY, pathPrefix);
 
+        // 为每个 API 路径补齐微服务前缀
         Set<Entry<String, Object>> entries = paths.entrySet();
         JSONObject pathJsonObject = new JSONObject((int) (entries.size() / 0.75F + 1.0F));
-
-        // 为每个 API 路径添加微服务前缀
         for (Entry<String, Object> entry : entries) {
             pathJsonObject.put(pathPrefix + entry.getKey(), entry.getValue());
         }
-
-        // 替换原始 paths 为改写后的 paths
         jsonObject.put(PATHS_KEY, pathJsonObject);
 
-        // 统一按 UTF-8 取字节数组，保证 Content-Length 与响应体字节数一致
+        // 统一按 UTF-8 编码，保证 Content-Length 与字节数一致
         return JSON.toJSONString(jsonObject).getBytes(StandardCharsets.UTF_8);
     }
 
     /**
-     * 获取过滤器执行顺序。
-     * <p>
-     * 设置为 -2，在大多数默认过滤器之前执行。
-     * </p>
+     * 获取过滤器执行顺序（-2，置于大多数默认过滤器之前）
      *
      * @return 过滤器顺序值
      */

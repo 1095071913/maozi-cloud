@@ -10,10 +10,10 @@ import org.slf4j.LoggerFactory;
 import java.util.Properties;
 
 /**
- * 分布式组件运行时配置初始化器
+ * Nacos 运行时配置初始化器
  * <p>
- * 通过 SPI 机制被 BaseApplication 加载，将 Nacos 配置中心与注册中心
- * 连接信息和应用自身配置文件的导入声明写入系统属性。
+ * 通过 SPI 机制被 {@code BaseApplication} 加载，配置 Nacos 配置中心与注册中心的
+ * 连接地址、命名空间及应用自身配置文件导入声明，并在启动前压低 Nacos 客户端日志级别。
  * </p>
  *
  * @author maozi
@@ -27,16 +27,10 @@ public class NacosConfigInitializer implements ConfigInitializer {
     /** 项目自定义的 Nacos 服务地址属性键 */
     private static final String PROJECT_NACOS_SERVER_KEY = "nacos.server";
 
-    /**
-     * Nacos 服务地址默认值占位符：优先取环境变量 APPLICATION_NACOS_SERVER，
-     * 缺省使用内置 Nacos 服务地址
-     */
+    /** Nacos 服务地址默认占位符（优先取环境变量 APPLICATION_NACOS_SERVER） */
     private static final String PROJECT_NACOS_SERVER_VALUE = "${APPLICATION_NACOS_SERVER:maozi-cloud-basic-nacos:8848}";
 
-    /**
-     * Nacos 命名空间默认值占位符：直接引用项目属性 application.environment，
-     * 跟随当前运行环境
-     */
+    /** Nacos 命名空间占位符（跟随 application.environment 运行环境） */
     private static final String PROJECT_NACOS_NAMESPACE_VALUE = "${application.environment}";
 
     /** Nacos 配置中心服务地址属性键 */
@@ -64,12 +58,11 @@ public class NacosConfigInitializer implements ConfigInitializer {
     private static final String PLACEHOLDER_SUFFIX = "}";
 
     /**
-     * 初始化 Nacos 配置中心与注册中心的连接属性。
+     * 初始化 Nacos 配置中心与注册中心连接属性，并导入应用自身配置文件
      * <p>
-     * 通过 {@code spring.config.import} 导入应用自身的配置文件
-     * {@code {spring.application.name}.yml}（Spring Cloud Alibaba 2023.0.3.x 起
-     * 统一走 config data 机制）；若已存在项目属性 {@code nacos.server}，
-     * 地址以占位符引用该值，否则写入默认占位符。
+     * 将 {@code {spring.application.name}.yml} 后插至 {@code spring.config.import} 末尾；
+     * 若已定义 {@code nacos.server} 则以占位符引用该值，否则写入默认地址占位符，
+     * 命名空间统一跟随 {@code application.environment}，并压低启动期 Nacos 客户端日志级别。
      * </p>
      *
      * @param properties 系统属性容器
@@ -77,9 +70,7 @@ public class NacosConfigInitializer implements ConfigInitializer {
     @Override
     public void initialize(Properties properties) {
 
-        // 导入应用自身的配置文件（{spring.application.name}.yml），采用后插方式保证其位于
-        // 导入列表末尾（spring.config.import 中越靠后的导入优先级越高，应用自身配置因此
-        // 优先于各共享配置文件）；optional 前缀保证文件不存在时不阻断启动
+        // 后插应用自身配置文件至导入列表末尾，确保优先级高于共享配置（optional 避免缺失时阻断启动）
         properties.merge(
                 SpringPropertyConstant.SPRING_CONFIG_IMPORT,
                 NACOS_IMPORT_PREFIX + properties.getProperty(SpringPropertyConstant.SPRING_APPLICATION_NAME)
@@ -87,21 +78,18 @@ public class NacosConfigInitializer implements ConfigInitializer {
                 (existing, incoming) -> existing + SymbolConstant.COMMA + incoming
         );
 
-        // 若已存在项目级 nacos.server 定义，
-        // 则配置中心与注册中心地址以占位符方式引用该值
+        // 已定义项目级 nacos.server 时以占位符引用，否则回退默认地址占位符
         if (properties.containsKey(PROJECT_NACOS_SERVER_KEY)) {
-            // 两个地址引用同一属性，占位符只拼接一次
             String projectNacosServerPlaceholder =
                     PLACEHOLDER_PREFIX + PROJECT_NACOS_SERVER_KEY + PLACEHOLDER_SUFFIX;
             properties.setProperty(NACOS_CONFIG_SERVER_KEY, projectNacosServerPlaceholder);
             properties.setProperty(NACOS_DISCOVERY_SERVER_KEY, projectNacosServerPlaceholder);
         } else {
-            // 否则写入默认占位符：优先取环境变量 APPLICATION_NACOS_SERVER，
-            // 缺省使用内置 Nacos 服务地址
             properties.setProperty(NACOS_CONFIG_SERVER_KEY, PROJECT_NACOS_SERVER_VALUE);
             properties.setProperty(NACOS_DISCOVERY_SERVER_KEY, PROJECT_NACOS_SERVER_VALUE);
         }
 
+        // 配置中心与注册中心命名空间均跟随当前运行环境
         properties.setProperty(NACOS_CONFIG_NAMESPACE_KEY, PROJECT_NACOS_NAMESPACE_VALUE);
         properties.setProperty(NACOS_DISCOVERY_NAMESPACE_KEY, PROJECT_NACOS_NAMESPACE_VALUE);
 

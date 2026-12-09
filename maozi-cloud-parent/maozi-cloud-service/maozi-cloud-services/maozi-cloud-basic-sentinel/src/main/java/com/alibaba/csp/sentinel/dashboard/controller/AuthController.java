@@ -77,7 +77,6 @@ public class AuthController {
      */
     @PostMapping("/login")
     public Result<AuthService.AuthUser> login(HttpServletRequest request, String username, String password) {
-        // 缓存认证配置，避免同一方法内重复获取
         String configAuthUsername = DashboardConfig.getAuthUsername();
         String configAuthPassword = DashboardConfig.getAuthPassword();
 

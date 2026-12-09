@@ -24,8 +24,7 @@ public class HttpFilterHandle extends BaseFilterHandle {
             "/v3/api-docs/**"
     );
 
-    /** 与 {@link #EXCLUDED_URL_PATHS} 对应的预编译正则列表（** 转为 .*），
-     * 避免热路径上重复编译 */
+    /** 与 {@link #EXCLUDED_URL_PATHS} 对应的预编译正则列表（{@code **} 转为 {@code .*}） */
     private static final List<Pattern> EXCLUDED_PATH_PATTERNS = EXCLUDED_URL_PATHS.stream()
             .map(excludedPath -> Pattern.compile(excludedPath.replace("**", ".*")))
             .toList();

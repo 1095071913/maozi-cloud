@@ -48,7 +48,6 @@ import java.util.Set;
 @ConditionalOnProperty(
         name = "springdoc.api-docs.enabled",
         havingValue = "true",
-        // 未配置该属性时默认开启
         matchIfMissing = true
 )
 public class SwaggerConfig {
@@ -109,20 +108,18 @@ public class SwaggerConfig {
 
         return (Operation operation, HandlerMethod handlerMethod) -> {
 
-            // 取方法 @RequestMapping 声明的第一个路径（优先 path 属性，未配置时回退 value），
-            // 未声明路径或白名单内的接口不注入认证头
+            // 取方法 @RequestMapping 声明的第一个路径（优先 path，未配置时回退 value），未声明或命中白名单则跳过
             RequestMapping requestMapping = handlerMethod.getMethodAnnotation(RequestMapping.class);
             if (Objects.isNull(requestMapping)) {
                 return operation;
             }
-            // 缓存 path 属性值，避免同一方法内重复调用
             String[] pathAttrs = requestMapping.path();
             String[] paths = pathAttrs.length > 0 ? pathAttrs : requestMapping.value();
             if (paths.length == 0 || whitelist.contains(paths[0])) {
                 return operation;
             }
 
-            // 构建全局 Authorization 请求头参数，示例值便于在 Swagger UI 中直接调试
+            // 为非白名单接口注入必填的 Authorization 请求头参数
             Parameter tokenHeader = new HeaderParameter()
                     .name(AuthorizationConstant.AUTHORIZATION_HEADER)
                     .example(AUTHORIZATION_VALUE)
@@ -157,7 +154,6 @@ public class SwaggerConfig {
                 return;
             }
 
-            // 缓存 schemas，避免同一方法内重复调用
             Map<String, Schema> schemas = components.getSchemas();
             if (CollectionUtil.isEmpty(schemas)) {
                 return;

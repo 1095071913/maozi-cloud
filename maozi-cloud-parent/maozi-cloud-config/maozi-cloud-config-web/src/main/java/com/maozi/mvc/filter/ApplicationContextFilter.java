@@ -25,15 +25,8 @@ import java.util.UUID;
 /**
  * 应用链路上下文过滤器（版本号、测试流量标记、当前用户信息、traceId）
  * <p>
- * 以 Servlet Filter 形式注册，优先级设为最高（{@link Ordered#HIGHEST_PRECEDENCE}），
- * 确保在 Spring Security 过滤器链（包括 {@code BearerTokenAuthenticationFilter}、
- * {@code OpaqueTokenIntrospector} 以及 {@code /oauth/**} 端点）之前执行。
- * </p>
- * <p>
- * 请求进入时从请求头初始化版本号、测试流量标记、当前用户信息和 traceId 上下文
- * （各字段的提取条件见 {@link #doFilterInternal} 内注释），
- * 上下文初始化与请求处理均处于 try-finally 保护范围内：
- * 初始化中途失败也会清理已写入的上下文，防止线程池复用导致的数据泄漏。
+ * 以最高优先级（{@link Ordered#HIGHEST_PRECEDENCE}）在 Spring Security 过滤器链之前执行，
+ * 请求进入时从请求头初始化链路上下文，并在 {@code finally} 中统一清理以防线程池复用导致数据泄漏。
  * </p>
  *
  * @author maozi

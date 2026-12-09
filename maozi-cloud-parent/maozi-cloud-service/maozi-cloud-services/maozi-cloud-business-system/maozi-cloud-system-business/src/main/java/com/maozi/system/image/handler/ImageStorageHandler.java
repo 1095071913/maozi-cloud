@@ -26,10 +26,14 @@ public interface ImageStorageHandler {
 
     /**
      * 上传图片
+     * <p>
+     * 实现类需校验文件非空及保存路径安全性，并将底层存储异常转换为业务异常抛出。
+     * </p>
      *
      * @param file 上传的图片文件
      * @param path 保存路径（对象存储目录前缀）
      * @return 上传结果，包含对象存储路径与访问地址等信息
+     * @throws com.maozi.common.result.error.exception.BusinessResultException 文件为空、路径或扩展名非法、或上传失败时抛出
      */
     ImageUploadResult upload(MultipartFile file, String path);
 

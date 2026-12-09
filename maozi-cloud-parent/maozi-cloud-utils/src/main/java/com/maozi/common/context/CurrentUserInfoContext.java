@@ -10,7 +10,7 @@ import java.util.function.Function;
 /**
  * 当前登录用户信息上下文
  * <p>
- * 存储当前线程的登录用户信息（{@link CurrentUserInfoDTO}，含用户 ID、客户端 ID、用户名），
+ * 存储当前线程的登录用户信息（{@link CurrentUserInfoDTO}），
  * 支持从请求头 JSON 字符串反序列化设置，并提供基于 Function 的属性提取。
  * </p>
  *
@@ -36,7 +36,7 @@ public final class CurrentUserInfoContext extends AbstractRequestContextHolder<C
     /**
      * 以 JSON 字符串形式设置当前线程的登录用户信息
      *
-     * @param currentUserInfoJson 用户信息的 JSON 字符串，为空时不做任何处理
+     * @param currentUserInfoJson 用户信息的 JSON 字符串，为 null 或空字符串时不做任何处理
      */
     public void set(String currentUserInfoJson) {
         if (StringUtils.isNotEmpty(currentUserInfoJson)) {

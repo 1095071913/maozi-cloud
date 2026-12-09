@@ -44,7 +44,11 @@ public class PermissionServiceImpl extends BaseServiceImpl<PermissionMapper, Per
     @Resource(name = SystemServiceConstant.ROLE_PERMISSION_SERVICE)
     private RolePermissionService rolePermissionService;
 
-    /** 获取资源名称 */
+    /**
+     * 获取资源名称
+     *
+     * @return 资源名称
+     */
     @Override
     public String getResourceName() {
         return RESOURCE_NAME;
@@ -113,9 +117,10 @@ public class PermissionServiceImpl extends BaseServiceImpl<PermissionMapper, Per
     @Override
     public List<String> listMarkByIds(Collection<Long> ids) {
 
-        // ID 集合为空时不拼接 IN 条件，否则会生成非法 SQL；
-        // 返回 Collections.emptyList() / ArrayList，
-        // 避免 List.of / Stream.toList 的 ImmutableCollections 在 JDK 17 下导致 Dubbo Hessian2 序列化失败
+        /*
+         * ID 集合为空时不拼接 IN 条件，避免生成非法 SQL；
+         * 返回 Collections.emptyList() / ArrayList，避免 ImmutableCollections 在 JDK 17 下导致 Dubbo Hessian2 序列化失败
+         */
         if (CollectionUtil.isEmpty(ids)) {
             return Collections.emptyList();
         }

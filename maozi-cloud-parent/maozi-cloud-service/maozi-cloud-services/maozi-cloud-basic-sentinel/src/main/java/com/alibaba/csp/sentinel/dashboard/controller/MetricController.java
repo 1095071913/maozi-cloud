@@ -135,7 +135,6 @@ public class MetricController {
             return Result.ofSuccess(null);
         }
 
-        // 缓存资源总数与调试日志开关，避免同一方法内重复调用
         int totalCount = resources.size();
         boolean debugEnabled = LOGGER.isDebugEnabled();
         if (debugEnabled) {
@@ -234,7 +233,6 @@ public class MetricController {
             long startTime, long endTime) {
         Map<String, Iterable<MetricVO>> metrics = new LinkedHashMap<>((int) (resources.size() / 0.75F + 1.0F));
         long beginTime = System.currentTimeMillis();
-        // 缓存调试日志开关，避免在资源循环与耗时输出中重复调用
         boolean debugEnabled = LOGGER.isDebugEnabled();
         for (String resource : resources) {
             List<MetricEntity> entities = metricStore.queryByAppAndResourceBetween(app, resource, startTime, endTime);
@@ -324,7 +322,7 @@ public class MetricController {
             if (metricVo == null) {
                 continue;
             }
-            // 缓存时间戳并跳过空时间戳，避免重复调用 getter 及 TreeMap.get(null) 抛 NPE
+            // 跳过空时间戳，避免 TreeMap.get(null) 抛 NPE
             Long timestamp = metricVo.getTimestamp();
             if (timestamp == null) {
                 continue;

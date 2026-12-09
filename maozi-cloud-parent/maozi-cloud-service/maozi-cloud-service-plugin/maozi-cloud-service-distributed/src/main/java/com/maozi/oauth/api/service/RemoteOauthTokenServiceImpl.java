@@ -18,10 +18,9 @@ import java.util.Map;
 /**
  * 资源服务器进程中的令牌内省服务实现
  * <p>
- * 根据配置模式远程调用授权服务器完成令牌内省：模式为空或 rpc 时走 Dubbo RPC
- * {@link RpcOauthTokenService}，其余走 REST（Feign）{@link RestOauthTokenService}，
- * 供 {@code OpaqueTokenIntrospector} 使用；由 {@link RemoteOauthTokenServiceConfiguration}
- * 在无本地 {@link OauthTokenService} 实现时注册。
+ * 根据配置模式远程调用授权服务器内省令牌：模式为空或 {@code rpc} 时走 Dubbo
+ * {@link RpcOauthTokenService}，其余走 Feign {@link RestOauthTokenService}。
+ * 由 {@link RemoteOauthTokenServiceConfiguration} 在无本地 {@link OauthTokenService} 实现时注册。
  * </p>
  *
  * @author maozi
@@ -50,12 +49,13 @@ public class RemoteOauthTokenServiceImpl implements OauthTokenService {
     /**
      * 远程内省令牌
      * <p>
-     * 模式为空或 {@code rpc} 时走 Dubbo RPC，否则走 REST（Feign）调用；
-     * 内省失败（结果为错误）时直接抛出业务异常。
+     * 模式为空或 {@code rpc} 时走 Dubbo RPC，否则走 REST（Feign）调用并还原时间与用户 ID 类型；
+     * 内省失败或返回数据为空时抛出业务异常。
      * </p>
      *
      * @param token 访问令牌
      * @return 令牌内省声明信息
+     * @throws com.maozi.common.result.error.exception.BusinessResultException 远程内省失败或返回数据为空时抛出
      */
     @Override
     public Map<String, Object> introspect(String token) {

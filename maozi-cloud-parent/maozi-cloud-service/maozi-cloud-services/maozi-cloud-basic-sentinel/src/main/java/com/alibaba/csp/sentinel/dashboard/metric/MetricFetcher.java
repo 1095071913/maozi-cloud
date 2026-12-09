@@ -158,7 +158,12 @@ public class MetricFetcher {
     /** 执行实际拉取任务（HTTP 往返）的线程池。 */
     private ExecutorService fetchWorker;
 
-    /** 注入指标仓储与应用管理服务。 */
+    /**
+     * 注入指标仓储与应用管理服务。
+     *
+     * @param metricStore   指标仓储
+     * @param appManagement 应用管理服务
+     */
     public MetricFetcher(MetricsRepository<MetricEntity> metricStore, AppManagement appManagement) {
         this.metricStore = metricStore;
         this.appManagement = appManagement;
@@ -166,9 +171,6 @@ public class MetricFetcher {
 
     /**
      * 创建拉取线程池与共享异步 HTTP 客户端，并启动定时拉取调度。
-     * <p>
-     * 线程池与客户端的创建启动属于初始化逻辑，放在 init 方法中而不是构造方法里。
-     * </p>
      */
     @PostConstruct
     @SuppressWarnings("PMD.ThreadPoolCreationRule")
@@ -189,7 +191,6 @@ public class MetricFetcher {
         IOReactorConfig ioConfig = IOReactorConfig.custom()
                 .setConnectTimeout(HTTP_CONNECT_TIMEOUT_MS)
                 .setSoTimeout(HTTP_SO_TIMEOUT_MS)
-                // 复用已计算的核数，避免再次查询运行时
                 .setIoThreadCount(cores)
                 .build();
         httpclient = HttpAsyncClients.custom()
@@ -209,11 +210,7 @@ public class MetricFetcher {
     }
 
     /**
-     * 容器销毁时停止定时拉取调度，并释放线程池与异步 HTTP 客户端，避免资源泄漏。
-     * <p>
-     * 初始化（{@link #init}）中途失败时部分资源尚未创建，逐个判空后再释放，
-     * 保证容器销毁阶段不抛出异常。
-     * </p>
+     * 容器销毁时停止定时调度，并逐个判空后释放线程池与异步 HTTP 客户端，防止初始化部分失败时产生异常或资源泄漏。
      */
     @PreDestroy
     public void stop() {
@@ -237,7 +234,7 @@ public class MetricFetcher {
         }
     }
 
-    /** 延迟 10 秒后按 {@link #INTERVAL_SECOND} 秒的周期调度 {@link #fetchAllApp}。 */
+    /** 延迟 {@link #FETCH_INITIAL_DELAY_SECONDS} 秒后按 {@link #INTERVAL_SECOND} 秒周期调度 {@link #fetchAllApp}。 */
     private void start() {
         fetchScheduleService.scheduleAtFixedRate(() -> {
             try {
@@ -250,7 +247,11 @@ public class MetricFetcher {
         }, FETCH_INITIAL_DELAY_SECONDS, INTERVAL_SECOND, TimeUnit.SECONDS);
     }
 
-    /** 为指标批量写入创建/更新时间并持久化，空数据直接忽略。 */
+    /**
+     * 为指标批量写入创建/更新时间并持久化，空数据直接忽略。
+     *
+     * @param map 聚合后的监控指标映射
+     */
     private void writeMetric(Map<String, MetricEntity> map) {
         if (map.isEmpty()) {
             return;
@@ -284,7 +285,14 @@ public class MetricFetcher {
     }
 
     /**
-     * 拉取 [startTime, endTime] 区间（双边均含）的指标数据。
+     * 拉取指定应用在 {@code [startTime, endTime]} 区间（双边均含）的监控指标并持久化，
+     * 同时清理失活应用与不健康机器。
+     *
+     * @param app            应用名
+     * @param startTime      开始时间戳（毫秒）
+     * @param endTime        结束时间戳（毫秒）
+     * @param maxWaitSeconds 等待各机器响应的最大秒数，必须大于 0
+     * @throws IllegalArgumentException {@code maxWaitSeconds <= 0} 时抛出
      */
     private void fetchOnce(String app, long startTime, long endTime, int maxWaitSeconds) {
         if (maxWaitSeconds <= 0) {
@@ -298,7 +306,6 @@ public class MetricFetcher {
             return;
         }
 
-        // 缓存 INFO 日志开关，避免在循环与异常处理中重复判断
         boolean infoEnabled = LOGGER.isInfoEnabled();
 
         // 应用失活时自动移除
@@ -331,7 +338,6 @@ public class MetricFetcher {
                 String machineIp = machine.getIp();
                 Integer machinePort = machine.getPort();
                 if (machinePort != null) {
-                    // 复用方法开头获取的应用信息，避免同一方法内重复调用
                     appInfo.removeMachine(machineIp, machinePort);
                 }
                 if (infoEnabled) {
@@ -362,6 +368,13 @@ public class MetricFetcher {
 
     /**
      * 向指定机器异步发送指标拉取请求，回调中解析响应写入共享指标 Map 并保证计数器递减。
+     *
+     * @param machine   目标机器信息
+     * @param startTime 开始时间戳（毫秒）
+     * @param endTime   结束时间戳（毫秒）
+     * @param metricMap 聚合指标的共享 Map
+     * @param latch     等待全部机器完成的计数器
+     * @param msg       日志操作标签
      */
     private void asyncFetchMachineMetric(final MachineInfo machine, long startTime, long endTime,
             final Map<String, MetricEntity> metricMap, final CountDownLatch latch, final String msg) {
@@ -372,7 +385,11 @@ public class MetricFetcher {
         final HttpGet httpGet = new HttpGet(url);
         httpGet.setHeader(HTTP.CONN_DIRECTIVE, HTTP.CONN_CLOSE);
         httpclient.execute(httpGet, new FutureCallback<HttpResponse>() {
-            /** 将成功响应交给 handleResponse 处理并递减计数器。 */
+            /**
+             * 将成功响应交给 handleResponse 处理并递减计数器。
+             *
+             * @param response HTTP 响应
+             */
             @Override
             public void completed(final HttpResponse response) {
                 try {
@@ -384,7 +401,11 @@ public class MetricFetcher {
                 }
             }
 
-            /** 递减计数器，中止请求并按异常类型记录失败日志。 */
+            /**
+             * 递减计数器，中止请求并按异常类型记录失败日志。
+             *
+             * @param ex 请求异常
+             */
             @Override
             public void failed(final Exception ex) {
                 latch.countDown();
@@ -409,9 +430,10 @@ public class MetricFetcher {
     }
 
     /**
-     * 根据记录的最近拉取时间计算下一次拉取窗口（最多回溯
-     * {@link #MAX_LAST_FETCH_INTERVAL_MS}），并提交到 {@link #fetchWorker} 执行；
-     * 窗口结束时间距今不足 2 秒时跳过本轮，留待下次拉取
+     * 根据记录的最近拉取时间计算下一次拉取窗口（最多回溯 {@link #MAX_LAST_FETCH_INTERVAL_MS}），
+     * 并提交到 {@link #fetchWorker} 执行；窗口结束时间距今不足 2 秒时跳过本轮，留待下次拉取。
+     *
+     * @param app 应用名
      */
     private void doFetchAppMetric(final String app) {
         long now = System.currentTimeMillis();
@@ -450,9 +472,14 @@ public class MetricFetcher {
     }
 
     /**
-     * 处理一次拉取响应：忽略非 200 响应，按 Content-Type 字符集解码
-     * （未声明时回退到 {@link #DEFAULT_CHARSET}），跳过空响应体或
-     * {@link #NO_METRICS} 前缀响应体，其余行交由 {@link #handleBody} 解析
+     * 处理一次拉取响应：忽略非 200 响应，按 Content-Type 字符集解码（未声明时回退到
+     * {@link #DEFAULT_CHARSET}），跳过空响应体或 {@link #NO_METRICS} 前缀响应体，
+     * 其余行交由 {@link #handleBody} 解析。
+     *
+     * @param response  HTTP 响应
+     * @param machine   目标机器信息
+     * @param metricMap 聚合指标的共享 Map
+     * @throws IOException 读取或解码响应体失败时抛出
      */
     private void handleResponse(final HttpResponse response, MachineInfo machine,
             Map<String, MetricEntity> metricMap) throws IOException {
@@ -485,16 +512,18 @@ public class MetricFetcher {
     }
 
     /**
-     * 将每行指标解析为 {@link MetricNode}，跳过排除资源后按
-     * app__resource__timeSecond 为 key 聚合，合并该应用所有机器的
-     * 指标数据（忽略 ip 与端口）
+     * 将每行指标解析为 {@link MetricNode}，跳过排除资源后按 {@code app__resource__timeSecond}
+     * 为 key 聚合，合并该应用所有机器的指标数据（忽略 IP 与端口）。
+     *
+     * @param lines   响应体拆分的指标行数组
+     * @param machine 目标机器信息
+     * @param map     聚合指标的共享 Map
      */
     private void handleBody(String[] lines, MachineInfo machine, Map<String, MetricEntity> map) {
         if (lines.length < 1) {
             return;
         }
 
-        // 缓存机器所属应用名，循环内所有指标行共享同一机器，避免逐行重复调用 getter
         String app = machine.getApp();
 
         for (String line : lines) {
@@ -504,7 +533,6 @@ public class MetricFetcher {
                 if (shouldFilterOut(resource)) {
                     continue;
                 }
-                // 缓存秒级时间戳，聚合 key 与实体初始化共用，避免同一方法内重复调用
                 long timestamp = node.getTimestamp();
                 String key = buildMetricKey(app, resource, timestamp);
 
@@ -531,12 +559,24 @@ public class MetricFetcher {
         }
     }
 
-    /** 生成 {@code app__resource__秒级时间戳} 形式的聚合 key。 */
+    /**
+     * 生成 {@code app__resource__秒级时间戳} 形式的聚合 key。
+     *
+     * @param app       应用名
+     * @param resource  资源名
+     * @param timestamp 指标时间戳（毫秒）
+     * @return 聚合 key
+     */
     private String buildMetricKey(String app, String resource, long timestamp) {
         return app + METRIC_KEY_SEPARATOR + resource + METRIC_KEY_SEPARATOR + (timestamp / ONE_SECOND_MS);
     }
 
-    /** 判断资源是否在排除集合中，命中则跳过该指标。 */
+    /**
+     * 判断资源是否在排除集合中，命中则跳过该指标。
+     *
+     * @param resource 资源名
+     * @return 属于排除资源返回 true，否则返回 false
+     */
     private boolean shouldFilterOut(String resource) {
         return RES_EXCLUSION_SET.contains(resource);
     }

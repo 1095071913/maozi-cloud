@@ -137,14 +137,11 @@ public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationS
     }
 
     /**
-     * 构建受信任的 default typing，收窄 {@link SecurityJackson2Modules} 内置严格白名单的放行范围。
+     * 构建受信任的 default typing，收窄 {@link SecurityJackson2Modules} 内置严格白名单的放行范围
      * <p>
-     * 授权数据由服务端自行序列化写入 Redis（受信任来源），其 attributes 和 token claims 以
-     * {@code Map<String, Object>} 形式存储，default typing 会对声明类型为 {@code Object} 的值
-     * 强制写入类型信息（@class），即便实际值是 {@link Long}、{@link String} 等 final 类型。
-     * 内置的 AllowlistTypeIdResolver 仅放行少数预定义类，对业务对象会抛出 IllegalArgumentException。
-     * 这里按实际存储内容的来源包前缀收窄放行范围（业务包、Spring Security、JDK 集合与时间类型），
-     * 在覆盖全部合法类型的同时保持最小权限安全边界。
+     * 授权数据由服务端自行序列化写入 Redis（受信任来源），其 attributes 与 token claims 以
+     * {@code Map<String, Object>} 存储，default typing 会对声明类型为 Object 的值强制写入 @class，
+     * 而内置的 AllowlistTypeIdResolver 仅放行少数预定义类，故按来源包前缀收窄放行范围。
      * </p>
      *
      * @return 配置好的 TypeResolverBuilder 实例
@@ -184,7 +181,6 @@ public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationS
         String authKey = authorizationKey(id);
         String payload = write(data);
 
-        // 缓存客户端 ID 与用户主体名，避免同一方法内重复调用
         String registeredClientId = data.registeredClientId();
         String principalName = data.principalName();
 
@@ -195,7 +191,6 @@ public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationS
 
         Duration authorizationTtl = resolveAuthorizationTtl(data);
 
-        // 提前获取 String 操作句柄，主键与全部索引写入共用，避免循环内重复获取
         ValueOperations<String, String> valueOperations = this.redisTemplate.opsForValue();
         setValue(valueOperations, authKey, payload, authorizationTtl);
 
@@ -241,7 +236,6 @@ public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationS
             return;
         }
         AuthorizationData data = read(payload);
-        // 缓存令牌索引列表，避免同一方法内重复调用
         List<TokenIndex> indexes = data.indexes();
         // 列表大小已知：主键 1 个 + 全部令牌索引，按此指定初始容量避免扩容
         List<String> keys = CollectionUtil.newArrayList(indexes.size() + 1);
@@ -324,8 +318,6 @@ public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationS
         List<String> types = CollectionUtil.newArrayList(fallbackTypes.length + 1);
         types.add(type);
         Collections.addAll(types, fallbackTypes);
-        // 提前获取 String 操作句柄，并按令牌值单次编码供全部候选类型复用，
-        // 避免在循环内重复获取句柄与重复执行 Base64 编码
         ValueOperations<String, String> valueOperations = this.redisTemplate.opsForValue();
         String encodedToken = encode(token);
         for (String candidateType : types) {
@@ -386,7 +378,6 @@ public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationS
      * @param tokenData 令牌数据，包含令牌类型、值、签发时间、过期时间和元数据
      */
     private void applyToken(OAuth2Authorization.Builder builder, @Nullable TokenData tokenData) {
-        // 缓存令牌值，避免同一方法内重复调用（同时兼容 tokenData 为 null 的场景）
         String tokenValue = tokenData != null ? tokenData.value() : null;
         if (tokenValue == null) {
             return;
@@ -649,21 +640,18 @@ public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationS
             return;
         }
 
-        // 1. 根据每个用户的clientId和username计算主体索引键，
-        // 通过SMEMBERS获取每个用户在该客户端下的所有授权ID
+        // 1. 根据每个用户的clientId和username计算主体索引键，SMEMBERS获取其全部授权ID
         int clientUserSize = clientUsers.size();
 
         List<String> principalIndexKeys = CollectionUtil.newArrayList(clientUserSize);
         // 预估容量：每个用户可能持有多个授权 ID，按用户数放大预分配减少扩容 rehash
         Set<String> allAuthIds = CollectionUtil.newHashSet(
                 Math.max(AUTH_ID_MIN_CAPACITY, clientUserSize * AUTH_IDS_PER_USER));
-        // 提前获取 Set 操作句柄，避免在循环内重复调用 opsForSet()
         SetOperations<String, String> setOperations = this.redisTemplate.opsForSet();
         for (ClientUserParam clientUser : clientUsers) {
             if (clientUser == null) {
                 continue;
             }
-            // 缓存客户端 ID 与用户名，避免校验与组装主体索引键时重复调用 getter
             Long clientId = clientUser.getClientId();
             String username = clientUser.getUsername();
             // 客户端ID或用户名缺失时无法定位授权记录，跳过
@@ -689,9 +677,9 @@ public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationS
         List<String> authKeys = allAuthIds.stream().map(this::authorizationKey).toList();
         List<String> payloads = this.redisTemplate.opsForValue().multiGet(authKeys);
 
-        // 3. 反序列化授权数据，提取令牌索引键（access_token、refresh_token等），
-        // 与授权主键、主体索引键合并为待删除列表
-        // （按 主体索引 + 主键 + 每个授权最多 7 个令牌索引 预分配容量，避免多次扩容拷贝）
+        /* 3. 反序列化授权数据，提取令牌索引键（access_token、refresh_token等），
+         *    与授权主键、主体索引键合并为待删除列表
+         *    （按 主体索引 + 主键 + 每个授权最多 7 个令牌索引 预分配容量，避免多次扩容拷贝） */
         List<String> keysToDelete = CollectionUtil.newArrayList(
                 principalIndexKeys.size() + authKeys.size() + allAuthIds.size() * AuthorizationData.MAX_INDEX_COUNT);
         keysToDelete.addAll(principalIndexKeys);
@@ -776,6 +764,8 @@ public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationS
     /**
      * 令牌索引记录，包含令牌类型和令牌值
      *
+     * @param type  令牌类型标识（如 access_token、refresh_token）
+     * @param value 令牌值
      * @author maozi
      * @date 2026/11/08
      */
@@ -800,11 +790,20 @@ public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationS
 
     /**
      * 授权数据记录，用于Redis中OAuth2Authorization的序列化存储
-     * <p>
-     * 包含授权ID、客户端ID、用户主体名称、授权类型、授权范围、属性、
-     * state以及各类令牌（授权码、AccessToken、IDToken、RefreshToken、UserCode、DeviceCode）的数据。
-     * </p>
      *
+     * @param id                     授权ID
+     * @param registeredClientId     已注册客户端ID
+     * @param principalName          用户主体名称
+     * @param authorizationGrantType 授权类型标识
+     * @param authorizedScopes       已授权的scope集合
+     * @param attributes             授权属性集合
+     * @param state                  state值，可为null
+     * @param authorizationCode      授权码令牌数据，可为null
+     * @param accessToken            访问令牌数据，可为null
+     * @param oidcIdToken            OIDC ID令牌数据，可为null
+     * @param refreshToken           刷新令牌数据，可为null
+     * @param userCode               用户码令牌数据（设备授权流程），可为null
+     * @param deviceCode             设备码令牌数据（设备授权流程），可为null
      * @author maozi
      * @date 2026/11/08
      */
@@ -833,7 +832,6 @@ public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationS
         private static AuthorizationData from(OAuth2Authorization authorization) {
             Map<String, Object> attributes = CollectionUtil.newHashMap(authorization.getAttributes());
             String state = authorization.getAttribute(OAuth2ParameterNames.STATE);
-            // 缓存已授权 scope 集合，避免同一方法内重复调用
             Set<String> authorizedScopes = authorization.getAuthorizedScopes();
             return new AuthorizationData(
                     authorization.getId(),

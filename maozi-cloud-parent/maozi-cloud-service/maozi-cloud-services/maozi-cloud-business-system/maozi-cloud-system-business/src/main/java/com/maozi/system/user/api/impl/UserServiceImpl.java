@@ -108,7 +108,11 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, UserDO> impleme
     @Resource(name = SystemServiceConstant.ROLE_PERMISSION_SERVICE)
     private RolePermissionService rolePermissionService;
 
-    /** 获取资源名称 */
+    /**
+     * 获取资源名称
+     *
+     * @return 资源名称
+     */
     @Override
     public String getResourceName() {
         return RESOURCE_NAME;
@@ -126,10 +130,10 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, UserDO> impleme
 
     /**
      * 根据用户ID获取客户端用户信息
-     * <p>用户不存在时抛出业务异常。</p>
      *
      * @param id 用户ID
      * @return 客户端用户信息（用户名与客户端ID）
+     * @throws BusinessResultException 用户不存在时抛出
      */
     @Override
     public ClientUserParam getClientUserById(Long id) {
@@ -138,17 +142,16 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, UserDO> impleme
 
     /**
      * 根据用户ID列表批量获取客户端用户信息
-     * <p>ID列表为空时抛出业务异常。</p>
      *
-     * @param ids 用户ID列表
+     * @param ids 用户ID列表，不能为空
      * @return 客户端用户信息列表
+     * @throws BusinessResultException 用户ID列表为空时抛出
      */
     @Override
     public List<ClientUserParam> listClientUserByIds(List<Long> ids) {
 
         CollectionUtil.collectionIsEmptyThrowError(ids, getResourceName() + RESOURCE_SUFFIX_LIST);
 
-        // 构建查询条件：按用户 ID 列表查询，仅取用户名与客户端 ID 字段
         LambdaQueryWrapper<UserDO> wrapper = Wrappers.lambdaQuery();
 
         wrapper.select(UserDO::getUsername, UserDO::getClientId);
@@ -171,7 +174,7 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, UserDO> impleme
      * @param id    用户ID，新增时为空，更新时为已有用户ID
      * @param param 用户新增/更新参数
      * @return 新增或更新后的用户ID
-     * @throws BusinessResultException 参数为空、客户端不可用、用户名已占用或数据不存在时抛出
+     * @throws BusinessResultException 参数为空、用户名为空白串、客户端不可用、用户名已占用或数据不存在时抛出
      */
     @Transactional(rollbackFor = Exception.class)
     public Long adminSaveUpdate(Long id, UserSaveUpdateParam param) {
@@ -315,7 +318,6 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, UserDO> impleme
         // 公共方法无法约束调用方传参，先判空防御
         ObjectUtil.isNullThrowError(param, getResourceName());
 
-        // 缓存当前登录用户信息，用户 ID、客户端 ID 与用户名共用，避免同一方法内重复获取
         CurrentUserInfoDTO currentUserInfo = CurrentUserInfoContext.CONTEXT.get();
 
         // 未登录（上下文中无用户信息）时不允许修改
@@ -367,15 +369,14 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, UserDO> impleme
 
     /**
      * 根据用户名获取 OAuth 认证用户信息
-     * <p>返回用户ID、加密密码及该用户的全部权限标识；
-     * 用户名为空或用户不存在时抛出业务异常。</p>
+     * <p>仅查询启用状态用户，返回用户ID、加密密码及全部权限标识。</p>
      *
      * @param username 用户名
      * @return OAuth 认证用户信息（含 ID、密码、权限标识列表）
+     * @throws BusinessResultException 用户名为空或空白串、用户不存在或已被禁用时抛出
      */
     public OauthUserInfoResult getOauthUserInfoByUsername(String username) {
 
-        // 缓存资源名称，避免同一方法内重复调用
         String resourceName = getResourceName();
 
         // 用户名为 null 或空白串时均抛出数据不存在业务异常
@@ -423,7 +424,7 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, UserDO> impleme
     /**
      * 根据用户ID获取该用户的权限标识列表
      * <p>先查用户绑定的角色，再查角色关联的权限并转换为权限标识；
-     * 未绑定角色时返回空列表。</p>
+     * 未绑定角色或未分配权限时返回空列表。</p>
      *
      * @param userId 用户ID
      * @return 该用户拥有的权限标识列表

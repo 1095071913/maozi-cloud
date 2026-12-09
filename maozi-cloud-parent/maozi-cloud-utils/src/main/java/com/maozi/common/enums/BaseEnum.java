@@ -16,9 +16,9 @@ import com.baomidou.mybatisplus.annotation.IEnum;
 public interface BaseEnum extends IEnum<Integer> {
 
     /**
-     * 获取枚举的描述
+     * 获取枚举描述（实现类应返回用于展示、序列化或配置匹配的描述文本）
      *
-     * @return 枚举的描述
+     * @return 枚举描述文本
      */
     String getDesc();
 

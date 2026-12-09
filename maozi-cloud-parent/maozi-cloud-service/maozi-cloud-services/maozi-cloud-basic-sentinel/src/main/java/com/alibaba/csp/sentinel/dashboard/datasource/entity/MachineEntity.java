@@ -76,8 +76,9 @@ public class MachineEntity extends BaseEntity {
     }
 
     /**
-     * 转换为 {@link MachineInfo}，本实体的时间戳同时作为
-     * lastHeartbeat 与 heartbeatVersion。
+     * 转换为 {@link MachineInfo}，本实体的时间戳同时作为 lastHeartbeat 与 heartbeatVersion。
+     *
+     * @return 对应的机器信息
      */
     public MachineInfo toMachineInfo() {
         MachineInfo machineInfo = new MachineInfo();

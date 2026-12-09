@@ -59,7 +59,11 @@ public class ServerFlowConfig {
         this(DEFAULT_NAMESPACE);
     }
 
-    /** 创建指定 namespace 并初始化默认流控参数的配置（兼容调用方按需覆写单项配置）。 */
+    /**
+     * 创建指定 namespace 并初始化默认流控参数的配置（兼容调用方按需覆写单项配置）。
+     *
+     * @param namespace 流控配置所属 namespace
+     */
     public ServerFlowConfig(String namespace) {
         this.namespace = namespace;
         this.exceedCount = DEFAULT_EXCEED_COUNT;

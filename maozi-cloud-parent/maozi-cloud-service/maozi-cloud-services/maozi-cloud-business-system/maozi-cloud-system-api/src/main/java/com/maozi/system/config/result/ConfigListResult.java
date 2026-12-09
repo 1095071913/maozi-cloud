@@ -11,10 +11,6 @@ import java.time.LocalDateTime;
 
 /**
  * 全局配置列表展示对象
- * <p>
- * 用于全局配置分页列表接口的返回数据封装，
- * 默认按排序值升序、创建时间倒序排列。
- * </p>
  *
  * @author maozi
  * @date 2026/11/08
@@ -25,7 +21,7 @@ public class ConfigListResult implements Serializable {
     @Serial
     private static final long serialVersionUID = 1L;
 
-    /** 配置ID */
+    /** 配置 ID */
     @Schema(description = "标识")
     private Long id;
 
@@ -53,7 +49,7 @@ public class ConfigListResult implements Serializable {
     @Schema(description = "创建时间")
     private LocalDateTime createTime;
 
-    /** 状态（启用/禁用） */
+    /** 状态（启用/禁用，以整数形式序列化） */
     @Schema(description = "状态")
     @JsonFormat(shape = JsonFormat.Shape.NUMBER_INT)
     private StatusEnum status;

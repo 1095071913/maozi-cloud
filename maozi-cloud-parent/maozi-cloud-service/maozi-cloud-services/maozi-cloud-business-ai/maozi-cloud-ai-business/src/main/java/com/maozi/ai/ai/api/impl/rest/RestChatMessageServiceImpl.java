@@ -30,38 +30,71 @@ import java.util.List;
 public class RestChatMessageServiceImpl extends BaseServiceResultImpl<ChatServiceImpl>
         implements RestChatMessageService {
 
-    /** AI文生图 */
+    /**
+     * AI文生图
+     *
+     * @param param 文生图请求参数
+     * @return 提示消息与生成图片地址列表的统一响应结果
+     */
     @Override
     public AbstractBaseResult<ChatGenerateImageResult> generateImageResult(ChatGenerateImageParam param) {
         return ResultUtil.success(service.adminGenerateImage(param));
     }
 
-    /** AI流式对话（SSE 分片流，最后追加完成消息） */
+    /**
+     * AI流式对话（SSE 分片流，末尾追加 FINISH 完成消息）
+     *
+     * @param conversationId 会话 ID
+     * @param param 对话请求参数
+     * @return AI 回复的 SSE 分片流
+     */
     @Override
     public Flux<AbstractBaseResult<ChatResult>> chatResult(Long conversationId, ChatParam param) {
         return service.chatResult(conversationId, param);
     }
 
-    /** 查询会话的对话消息列表 */
+    /**
+     * 查询会话的对话消息列表
+     *
+     * @param conversationId 会话 ID
+     * @return 会话进行中状态与对话消息列表的统一响应结果
+     */
     @Override
     public AbstractBaseResult<ChatListResult> listResult(Long conversationId) {
         return ResultUtil.success(service.adminList(conversationId));
     }
 
-    /** 停止会话进行中的对话或文生图 */
+    /**
+     * 停止会话进行中的对话或文生图
+     *
+     * @param conversationId 会话 ID
+     * @return 无数据的统一响应结果
+     */
     @Override
     public AbstractBaseResult<Void> stopResult(Long conversationId) {
         service.adminStop(conversationId);
         return ResultUtil.success();
     }
 
-    /** 查询会话中指定时间之后的增量消息列表 */
+    /**
+     * 查询会话中指定时间之后的增量消息列表
+     *
+     * @param conversationId 会话 ID
+     * @param createTime 写入时刻毫秒时间戳（不含等于）
+     * @return 增量消息列表的统一响应结果
+     */
     @Override
     public AbstractBaseResult<List<ChatItemResult>> getAfterMessagesResult(Long conversationId, Long createTime) {
         return ResultUtil.success(service.adminGetAfterMessages(conversationId, createTime));
     }
 
-    /** 删除会话中的指定消息 */
+    /**
+     * 删除会话中的指定消息
+     *
+     * @param conversationId 会话 ID
+     * @param messageId 消息 ID
+     * @return 无数据的统一响应结果
+     */
     @Override
     public AbstractBaseResult<Void> removeMessageResult(Long conversationId, Long messageId) {
         service.adminRemoveMessage(conversationId, messageId);

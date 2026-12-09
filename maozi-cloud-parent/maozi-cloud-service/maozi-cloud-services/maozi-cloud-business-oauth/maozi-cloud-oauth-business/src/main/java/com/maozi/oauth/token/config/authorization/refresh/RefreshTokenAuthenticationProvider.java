@@ -102,7 +102,6 @@ public class RefreshTokenAuthenticationProvider implements AuthenticationProvide
             return;
         }
 
-        // 缓存用户主体名，加载用户与日志留痕共用，避免同一方法内重复调用
         String principalName = authorization.getPrincipalName();
 
         // 重新加载用户当前权限
@@ -111,7 +110,7 @@ public class RefreshTokenAuthenticationProvider implements AuthenticationProvide
                 .map(GrantedAuthority::getAuthority)
                 .collect(Collectors.toList());
 
-        // 获取已有claims并添加authorities（缓存 claims 取值结果，避免同一方法内重复调用）
+        // 获取已有claims并添加authorities
         OAuth2Authorization.Token<OAuth2AccessToken> accessTokenToken = authorization.getAccessToken();
         Map<String, Object> accessTokenClaims = accessTokenToken != null ? accessTokenToken.getClaims() : null;
         Map<String, Object> existingClaims = accessTokenClaims != null ? accessTokenClaims : Collections.emptyMap();

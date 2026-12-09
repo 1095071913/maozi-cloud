@@ -42,29 +42,17 @@ public interface AuthService<R> {
      * @date 2026/11/22
      */
     enum PrivilegeTypeEnum {
-        /**
-         * 查看规则
-         */
+        /** 查看规则。 */
         READ_RULE,
-        /**
-         * 新增或修改规则
-         */
+        /** 新增或修改规则。 */
         WRITE_RULE,
-        /**
-         * 删除规则
-         */
+        /** 删除规则。 */
         DELETE_RULE,
-        /**
-         * 查看监控数据
-         */
+        /** 查看监控数据。 */
         READ_METRIC,
-        /**
-         * 新增机器
-         */
+        /** 新增机器。 */
         ADD_MACHINE,
-        /**
-         * 拥有以上全部权限
-         */
+        /** 拥有以上全部权限。 */
         ALL
     }
 

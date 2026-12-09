@@ -28,13 +28,9 @@ public abstract class BasePatternItemVO {
     protected String pattern;
 
     /**
-     * 匹配策略，常量定义在 SentinelGatewayConstants 类中。
-     *
-     * <ul>
-     *     <li>0(URL_MATCH_STRATEGY_EXACT)：精确匹配</li>
-     *     <li>1(URL_MATCH_STRATEGY_PREFIX)：前缀匹配</li>
-     *     <li>2(URL_MATCH_STRATEGY_REGEX)：正则匹配</li>
-     * </ul>
+     * 匹配策略（常量定义见 SentinelGatewayConstants）：
+     * URL 断言取值 0-精确、1-前缀、2-正则（URL_MATCH_STRATEGY_*）；
+     * 参数限流取值 0-精确、1-前缀、2-正则、3-包含（PARAM_MATCH_STRATEGY_*）。
      */
     protected Integer matchStrategy;
 

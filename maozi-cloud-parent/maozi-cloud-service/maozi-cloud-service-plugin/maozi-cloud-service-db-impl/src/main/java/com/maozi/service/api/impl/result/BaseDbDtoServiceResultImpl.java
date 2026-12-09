@@ -69,13 +69,12 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
     /**
      * 获取结果 DTO 的 Class 对象
      * <p>
-     * 首次调用时沿继承链向上查找带泛型参数的父类，
-     * 反射解析第二个泛型实参作为结果 DTO 类型；
-     * 如果 resultClass 为 Void 类型，说明未设置响应类型，抛出系统错误。
+     * 首次调用时沿继承链向上解析第二个泛型实参并缓存；
+     * 未解析到有效类型或类型为 {@link Void} 时抛出业务异常。
      * </p>
      *
      * @return 结果 DTO 的 Class 对象
-     * @throws BusinessResultException 当未设置响应类型时抛出异常
+     * @throws BusinessResultException 未设置有效响应类型时抛出
      */
     public Class<D> getResultClass() {
 
@@ -270,7 +269,7 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
 
         List<D> responseItems = CglibUtil.copyList(domains, () -> ReflectUtil.newInstance(dtoClass));
 
-        // 按关联字段值分组；提前取出关联字段值复用，避免先判空再分组导致同一元素重复反射取值（跳过 null 键）
+        // 按关联字段值分组，跳过 null 键并复用反射取值结果
         Map<Long, List<D>> relationIdToItems = CollectionUtil.newHashMap(ids.size());
         for (D resultData : responseItems) {
             Long relationId = ReflectUtil.invokeGet(resultData, relationField);
@@ -286,8 +285,7 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
     /**
      * 将 Java 属性名转为数据库下划线列名
      * <p>
-     * 入参是 Java 属性名（如 userId），用于反射取值；拼接查询条件时需转换为下划线列名（如 user_id），
-     * 否则多单词属性会因列名不匹配导致 SQL 报错。单单词属性转换前后相同。
+     * 入参为 Java 属性名（如 userId），拼接 SQL 条件时需转为下划线列名（如 user_id）。
      * </p>
      *
      * @param property Java 属性名
@@ -351,9 +349,9 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
      * </p>
      *
      * @param id 实体 ID，不能为空
-     * @param param 携带目标状态的请求参数（为空或 data 为空时抛出参数错误异常）
+     * @param param 携带目标状态的请求参数
      * @return 统一响应结果
-     * @throws BusinessResultException 参数或目标状态为空时抛出
+     * @throws BusinessResultException 参数、ID 或目标状态为空，或禁用时存在绑定关系时抛出
      */
     @Override
     @Transactional(rollbackFor = Exception.class)

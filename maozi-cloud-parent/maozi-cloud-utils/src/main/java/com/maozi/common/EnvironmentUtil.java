@@ -40,7 +40,7 @@ public final class EnvironmentUtil {
      * 判断当前环境是否不为指定类型
      *
      * @param type 目标环境类型
-     * @return 不一致时返回 true，一致时返回 false
+     * @return 不一致或 type 为 null 时返回 true，一致时返回 false
      */
     public static boolean notEnvironment(EnvironmentTypeEnum type) {
         return !isEnvironment(type);

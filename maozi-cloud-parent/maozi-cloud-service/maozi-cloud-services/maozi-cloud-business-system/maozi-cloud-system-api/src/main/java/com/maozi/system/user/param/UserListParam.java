@@ -18,9 +18,7 @@ import java.util.Objects;
 /**
  * 用户列表查询参数
  * <p>
- * 用于用户列表分页查询时的请求参数封装。
- * 支持按用户名称模糊查询，并实现了排序参数接口以支持自定义排序。
- * 默认按创建时间倒序排列。
+ * 支持按用户名称前缀模糊查询与自定义排序，默认按创建时间倒序排列。
  * </p>
  *
  * @author maozi
@@ -38,7 +36,7 @@ public class UserListParam implements OrderParam, Serializable {
     @QueryPlugin(value = QueryBaseTypeEnum.LIKE)
     private String name;
 
-    /** 排序字段映射，key为字段名，value为排序方向（true 降序、false 升序、null 不排序） */
+    /** 排序字段映射，key 为字段名，value 为排序方向（true 降序、false 升序、null 不排序） */
     private Map<String, Boolean> orderFieldMap;
 
     /** 升序排序字段映射 */
@@ -51,9 +49,9 @@ public class UserListParam implements OrderParam, Serializable {
     private Map<String, Map<String, Boolean>> orderMainFieldsMap;
 
     /**
-     * 获取主排序字段映射，未设置时按默认规则兜底（默认表别名 + 创建时间倒序）
+     * 获取主排序字段映射，未设置时默认按创建时间倒序
      * <p>
-     * 表别名经非空兜底，避免配置未注入时 Map.of 拒绝 null 键抛出空指针。
+     * 对默认表别名做非空兜底，避免配置未注入时出现 null 键。
      * </p>
      *
      * @return 主排序字段映射

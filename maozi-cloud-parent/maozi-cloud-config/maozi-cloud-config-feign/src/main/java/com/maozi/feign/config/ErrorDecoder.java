@@ -27,14 +27,12 @@ public class ErrorDecoder implements feign.codec.ErrorDecoder {
      *
      * @param methodKey Feign 方法键
      * @param response HTTP 响应对象
-     * @return 响应体解析成功时返回携带原始 HTTP 状态码和响应体内容的
-     *         {@link BusinessResultException}；
-     *         读取响应体失败时返回原始 {@link IOException}
+     * @return 解析成功时返回携带原始 HTTP 状态码及响应体内容（无响应体时取状态描述）的
+     *         {@link BusinessResultException}；读取响应体失败时返回原始 {@link IOException}
      */
     @Override
     public Exception decode(String methodKey, Response response) {
 
-        // 缓存 HTTP 状态码，避免同一方法内重复调用
         int status = response.status();
 
         // 无响应体（如网关直接返回错误状态、204 等）时 body 为 null，不能解引用，回退为状态描述

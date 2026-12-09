@@ -5,15 +5,8 @@ import com.alibaba.ttl.TransmittableThreadLocal;
 /**
  * SnailJob 任务参数上下文
  * <p>
- * 保存当前任务的业务参数，由 {@code SnailJobEntranceLogAop} 在任务派发阶段
- * （{@code AbstractJobExecutor#jobExecute} 入口）解析 {@code JobContext} 后写入，
- * 任务方法执行时通过 {@link #getJobParams()} 直接读取当前任务参数。
- * </p>
- * <p>
- * 跨线程传递机制：任务执行线程池由 SnailJob 在派发线程上（本上下文写入之后）
- * 按任务批次创建，{@code TransmittableThreadLocal} 继承
- * {@code InheritableThreadLocal}，池线程创建时继承当前值快照，
- * 故任务执行线程可读取到派发阶段写入的参数。
+ * 保存当前任务的业务参数，由 {@code SnailJobEntranceLogAop} 在任务派发入口写入，
+ * 借助 {@code TransmittableThreadLocal} 传递至任务执行线程，供任务方法通过 {@link #getJobParams()} 读取。
  * </p>
  *
  * @author maozi

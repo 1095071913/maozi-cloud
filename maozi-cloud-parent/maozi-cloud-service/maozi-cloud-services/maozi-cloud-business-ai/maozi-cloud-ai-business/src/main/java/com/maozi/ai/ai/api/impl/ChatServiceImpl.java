@@ -173,7 +173,8 @@ public class ChatServiceImpl implements ChatService {
      * @param conversationId 会话 ID
      * @param param 对话参数（会话 ID、消息内容、图片列表、提示词配置 key）
      * @return AI 回复的分片流（SSE），最后追加一条对话完成（FINISH）消息
-     * @throws BusinessResultException 会话不存在、图片类型不受支持或提示词配置获取失败时抛出
+     * @throws BusinessResultException 会话不存在或不属于当前登录用户、图片类型不受支持、
+     * 图片地址非法或提示词配置获取失败时抛出
      */
     public Flux<AbstractBaseResult<ChatResult>> chatResult(Long conversationId, ChatParam param) {
 
@@ -201,28 +202,26 @@ public class ChatServiceImpl implements ChatService {
                 .stream()
                 .chatResponse()
 
-                // 请求前处理：写入对话进行中标记
-                // （60 秒过期兜底，防止异常导致标记残留）
+                // 请求前写入对话进行中标记（60 秒过期兜底，防止异常导致标记残留）
                 .doFirst(() -> stringValueOperations.setIfAbsent(
                         chatStopLockKey, Boolean.TRUE.toString(), CHAT_STOP_KEY_EXPIRE_SECONDS, TimeUnit.SECONDS))
 
-                // 异常时处理：清除对话进行中标记
+                // 异常时清除对话进行中标记
                 .doOnError(throwable -> redisClient.delete(chatStopLockKey))
 
-                // 请求正常结束后处理：清除对话进行中标记
+                // 正常结束后清除对话进行中标记
                 .doOnComplete(() -> redisClient.delete(chatStopLockKey))
 
-                // 对话进行中标记被删除（调用 stop 停止对话）时结束对话流通道
+                // 标记被删除（调用 stop 接口）时终止流
                 .takeWhile(chatResponse -> Boolean.TRUE.equals(redisClient.hasKey(chatStopLockKey)))
 
-                // 客户端取消订阅（断开连接）后执行：
-                // 将已生成的部分回复写入会话记忆，并清除对话进行中标记
+                // 客户端断开连接时保存已生成的部分回复并清除进行中标记
                 .doOnCancel(() -> {
                     chatMemory.add(conversationIdFinal, new AssistantMessage(aiChatOutputMessage.toString()));
                     redisClient.delete(chatStopLockKey);
                 })
 
-                // 每次获取到流数据后的处理：累积回复内容并向下发送分片
+                // 累积回复内容并向下游发送分片
                 .map(chatResponse -> {
 
                     Generation result = chatResponse.getResult();
@@ -262,7 +261,6 @@ public class ChatServiceImpl implements ChatService {
         List<String> images = param.getImages();
         if (CollectionUtil.isNotEmpty(images)) {
             List<Media> medias = CollectionUtil.newArrayList(images.size());
-            // 缓存图片后缀与 MIME 类型映射条目，避免遍历图片列表时重复调用 entrySet()
             Set<Map.Entry<String, MimeType>> imageMimeTypeEntries = IMAGE_MIME_TYPE_MAP.entrySet();
             for (String image : images) {
                 // 根据图片后缀解析对应的 MIME 类型
@@ -298,13 +296,14 @@ public class ChatServiceImpl implements ChatService {
      * 构建对话客户端请求
      * <p>
      * 有图片时切换为图生文（视觉理解）模型并启用多模态与高分辨率图片处理；
-     * 配置了提示词 key 时，从系统配置服务获取提示词内容作为系统消息
+     * 配置了提示词 key 时，从系统配置服务获取提示词内容作为系统消息。
      * </p>
      *
      * @param userMessage 用户消息
      * @param hasImage 是否携带图片
      * @param param 对话参数
      * @return 对话客户端请求
+     * @throws BusinessResultException 提示词配置 RPC 调用失败时抛出
      */
     private ChatClient.ChatClientRequestSpec buildChatClientRequest(UserMessage userMessage,
             boolean hasImage, ChatParam param) {
@@ -357,7 +356,6 @@ public class ChatServiceImpl implements ChatService {
      */
     protected List<ChatItemResult> convertMessageList(List<Message> messages) {
 
-        // 缓存系统默认时区，避免遍历消息列表转换时间戳时重复获取
         ZoneId systemZoneId = ZoneId.systemDefault();
 
         return messages.stream()
@@ -365,8 +363,7 @@ public class ChatServiceImpl implements ChatService {
 
                     Map<String, Object> metadata = message.getMetadata();
 
-                    // 元数据缺失 ID/写入时间的消息视为脏数据（历史/外部写入），
-                    // 跳过避免级联调用 NPE
+                    // 元数据缺失 ID 或写入时间的脏数据直接跳过，避免 NPE
                     Object idValue = metadata.get(ChatMessageConstant.ID);
                     Object createTimeValue = metadata.get(ChatMessageConstant.CREATE_TIME);
                     if (idValue == null || createTimeValue == null) {
@@ -428,7 +425,7 @@ public class ChatServiceImpl implements ChatService {
      * @param param 文生图参数（继承对话参数，另有生成数量与宽高）
      * @return 提示消息与生成图片的地址列表（被停止时提示消息为 null、图片列表为空）
      * @throws BusinessResultException 会话不存在或不属于当前登录用户、
-     * 生成数量或图片尺寸非法、模型未返回生成结果时抛出
+     * 生成数量或图片尺寸非法、模型未返回生成结果或图片地址非法时抛出
      */
     public ChatGenerateImageResult adminGenerateImage(ChatGenerateImageParam param) {
 
@@ -453,8 +450,7 @@ public class ChatServiceImpl implements ChatService {
         String chatStopLockKey = AI_CHAT_STOP_KEY + conversationId;
         String chatGenerateImageStopLockKey = AI_CHAT_GENERATE_IMAGE_STOP_KEY + conversationId;
 
-        // 缓存标记值，避免同一方法内重复调用；
-        // 过期时间按生成数量放大，防止异常导致标记残留
+        // 写入进行中标记，过期时间按生成数量放大，防止异常导致标记残留
         String stopFlag = Boolean.TRUE.toString();
         stringValueOperations.setIfAbsent(chatStopLockKey, stopFlag,
                 CHAT_STOP_KEY_EXPIRE_SECONDS * count, TimeUnit.SECONDS);
@@ -615,7 +611,7 @@ public class ChatServiceImpl implements ChatService {
      * 查询会话中指定时间之后的消息列表
      *
      * @param conversationId 会话 ID
-     * @param createTime 时间毫秒值，查询写入时间晚于该值的消息
+     * @param createTime 时间毫秒值，查询写入时间晚于该值的消息（不含等于）
      * @return 该时间之后写入的增量消息列表
      * @throws BusinessResultException 会话不存在或不属于当前登录用户时抛出
      */

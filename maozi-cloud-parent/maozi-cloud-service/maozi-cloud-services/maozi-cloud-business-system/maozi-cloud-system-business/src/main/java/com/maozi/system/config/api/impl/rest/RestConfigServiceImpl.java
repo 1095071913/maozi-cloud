@@ -60,6 +60,7 @@ public class RestConfigServiceImpl extends BaseDbServiceResultImpl<ConfigService
      *
      * @param type 配置类型
      * @return 配置下拉列表数据
+     * @throws BusinessResultException 配置类型为空或空白串时抛出
      */
     @Override
     public AbstractBaseResult<List<ConfigDropDownResult>> dropDownListResult(String type) {
@@ -69,11 +70,12 @@ public class RestConfigServiceImpl extends BaseDbServiceResultImpl<ConfigService
     /**
      * 根据配置名称获取配置
      * <p>
-     * 配置名称业务上全局唯一，为空时抛出业务异常。
+     * 配置名称业务上全局唯一，为空或空白串时抛出业务异常。
      * </p>
      *
      * @param name 配置名称
      * @return 配置信息，包含配置 ID、名称、别名与配置值；配置不存在时 data 为 null
+     * @throws BusinessResultException 配置名称为空或空白串时抛出
      */
     @Override
     public AbstractBaseResult<ConfigDropDownResult> dropDownResult(String name) {

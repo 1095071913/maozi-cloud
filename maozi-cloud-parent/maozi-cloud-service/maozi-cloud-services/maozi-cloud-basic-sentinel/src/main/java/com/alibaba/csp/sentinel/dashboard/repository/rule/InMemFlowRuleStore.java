@@ -33,7 +33,11 @@ public class InMemFlowRuleStore extends AbstractInMemoryRuleRepository<FlowRuleE
     /** 存储实体的静态 id 生成器。 */
     private static final AtomicLong IDS = new AtomicLong(0);
 
-    /** 使用静态计数器生成下一个自增 id。 */
+    /**
+     * 使用静态计数器生成下一个自增 id。
+     *
+     * @return 下一个自增 id
+     */
     @Override
     protected long nextId() {
         return IDS.incrementAndGet();
@@ -42,6 +46,9 @@ public class InMemFlowRuleStore extends AbstractInMemoryRuleRepository<FlowRuleE
     /**
      * 实体处于集群模式时确保其存在集群流控配置，
      * 并将规则 id 写入配置作为集群流控 id。
+     *
+     * @param entity 待预处理的流控规则实体
+     * @return 预处理后的流控规则实体
      */
     @Override
     protected FlowRuleEntity preProcess(FlowRuleEntity entity) {

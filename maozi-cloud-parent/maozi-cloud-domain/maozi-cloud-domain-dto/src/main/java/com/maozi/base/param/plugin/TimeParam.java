@@ -9,10 +9,7 @@ import java.io.Serial;
 import java.io.Serializable;
 
 /**
- * 时间范围查询参数
- * <p>
- * 用于时间范围查询的公共参数对象，包含开始时间和结束时间（时间戳格式）。
- * </p>
+ * 时间范围查询参数，以时间戳表示起止闭区间（{@code >= startTime} 且 {@code <= endTime}）
  *
  * @author maozi
  * @date 2026/11/08

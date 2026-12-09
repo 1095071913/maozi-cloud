@@ -384,7 +384,7 @@ public class ClusterConfigController {
     }
 
     /**
-     * 判断机器的客户端版本是否支持集群流控（>= 1.4.0）；
+     * 判断机器的客户端版本是否支持集群流控（{@code >= 1.4.0}）；
      * 机器信息不可用或出错时返回 true。
      *
      * @param app  应用名称

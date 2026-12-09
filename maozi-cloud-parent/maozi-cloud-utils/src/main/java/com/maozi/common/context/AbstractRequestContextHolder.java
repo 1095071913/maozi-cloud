@@ -7,15 +7,11 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * 请求链路上下文持有器父类
+ * 请求链路上下文持有器基类
  * <p>
- * 内部持有线程上下文载体，封装上下文值的获取、设置与清理。
- * 默认使用 {@link TransmittableThreadLocal}，支持线程池和异步场景下的上下文传递；
- * 不需要跨线程传递的上下文（如 SQL 日志）可通过
- * {@link #AbstractRequestContextHolder(ThreadLocal)} 注入普通 {@link ThreadLocal}，
- * 避免子线程在创建时继承父线程的同一对象引用造成数据串积。
- * 子类在单例初始化后通过 {@link #register()} 注册到持有器注册表，
- * 供 {@link #removeAll()} 循环清理所有继承了本类的上下文。
+ * 封装线程上下文的读写与清理，默认基于 {@link TransmittableThreadLocal} 支持跨线程传递，
+ * 也可通过有参构造注入普通 {@link ThreadLocal} 仅限当前线程使用。
+ * 子类单例初始化后需调用 {@link #register()} 注册，以便 {@link #removeAll()} 统一清理。
  * </p>
  *
  * @param <T> 上下文值类型
@@ -24,28 +20,21 @@ import java.util.concurrent.CopyOnWriteArrayList;
  */
 public abstract class AbstractRequestContextHolder<T> {
 
-    /** 所有继承了本类的上下文持有器（由子类单例初始化后注册） */
+    /** 已注册的上下文持有器列表 */
     private static final List<AbstractRequestContextHolder<?>> HOLDERS = new CopyOnWriteArrayList<>();
 
-    /** 当前线程的上下文值 */
+    /** 当前线程的上下文载体 */
     private final ThreadLocal<T> context;
 
     /**
-     * 构造方法，不包含任何业务逻辑
-     * <p>
-     * 默认使用 {@link TransmittableThreadLocal}，支持线程池和异步场景下的上下文传递。
-     * </p>
+     * 默认构造方法，使用 {@link TransmittableThreadLocal} 支持异步/线程池上下文传递
      */
     protected AbstractRequestContextHolder() {
         this(new TransmittableThreadLocal<>());
     }
 
     /**
-     * 构造方法，注入自定义的线程上下文载体
-     * <p>
-     * 供不需要跨线程传递的上下文（如 SQL 日志构建器）使用普通 {@link ThreadLocal}，
-     * 保证值仅当前线程可见，不被新建线程继承。
-     * </p>
+     * 使用自定义线程上下文载体的构造方法（适用于无需跨线程传递的场景）
      *
      * @param context 线程上下文载体
      */
@@ -54,10 +43,7 @@ public abstract class AbstractRequestContextHolder<T> {
     }
 
     /**
-     * 将当前持有器注册到持有器注册表
-     * <p>
-     * 由子类单例初始化完成后显式调用，避免在构造方法中加入业务逻辑。
-     * </p>
+     * 将当前持有器注册到全局注册表（由子类单例初始化完成后显式调用）
      */
     protected void register() {
         HOLDERS.add(this);
@@ -89,14 +75,14 @@ public abstract class AbstractRequestContextHolder<T> {
     }
 
     /**
-     * 循环清理所有继承了本类的上下文持有器中当前线程的上下文值
+     * 清理所有已注册上下文持有器在当前线程中的值
      */
     public static void removeAll() {
         HOLDERS.forEach(AbstractRequestContextHolder::remove);
     }
 
     /**
-     * 清理当前线程的链路上下文（含所有上下文持有器及 MDC）
+     * 清理当前线程的链路上下文（含所有已注册上下文持有器及 MDC）
      */
     public static void clearContext() {
         AbstractRequestContextHolder.removeAll();

@@ -3,10 +3,7 @@ package com.maozi.base.plugin.join;
 import lombok.Getter;
 
 /**
- * JOIN 关联类型枚举
- * <p>
- * 定义支持的 JOIN 查询类型，包括内连接、左连接、右连接。
- * </p>
+ * JOIN 关联类型枚举，定义内连接、左连接与右连接
  *
  * @author maozi
  * @date 2026/11/08

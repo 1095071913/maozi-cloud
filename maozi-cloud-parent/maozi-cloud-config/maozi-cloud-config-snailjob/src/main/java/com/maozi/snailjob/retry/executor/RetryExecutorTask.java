@@ -35,16 +35,8 @@ import java.util.Objects;
 /**
  * 自定义统一重试处理器
  * <p>
- * SnailJob 服务端调度重试任务时的统一回调入口。依据上报时保存的
- * {@link RetryTaskParam} 方法信息，从 Spring 容器动态获取 Bean 反射回调目标方法，
- * 实现任意 {@code @RetryTask} 方法共用一个执行器场景上报与调度。
- * </p>
- * <p>
- * 回调前通过 {@code RetryContextHolder} 标记重试流量（目标方法上的
- * {@code RetryTaskReportAop} 据此放行执行结果，避免重复本地重试与上报），
- * 并恢复上报时保存的链路上下文（链路追踪 Id、版本号、测试流量标记）；
- * 回调结束后统一清理，
- * 避免线程复用污染正常流量。
+ * SnailJob 服务端调度重试任务时的统一回调入口。根据 {@link RetryTaskParam} 从 Spring 容器动态获取 Bean
+ * 并反射回调目标方法；回调前标记重试流量并恢复链路上下文，结束后统一清理，防止线程复用污染正常流量。
  * </p>
  *
  * @author maozi
@@ -92,6 +84,9 @@ public class RetryExecutorTask implements ExecutorMethod {
      *
      * @param params 回调参数数组，第一个元素为 {@link RetryTaskParam}
      * @return 固定返回 true（执行失败时直接抛出异常）
+     * @throws IllegalArgumentException 回调参数缺失或类型不是 {@link RetryTaskParam}，或判断器类非法时抛出
+     * @throws BusinessResultException  目标方法结果经判断器判定仍需重试时抛出
+     * @throws IllegalStateException    目标方法抛出受检异常时包装抛出
      */
     @Override
     public Object doExecute(Object params) {
@@ -136,7 +131,6 @@ public class RetryExecutorTask implements ExecutorMethod {
             // 其余异常（如带原因的业务异常）保留自身，避免丢失外层上下文
             Throwable cause = e;
             if (e instanceof InvocationTargetException invocationTargetException) {
-                // 缓存目标异常，避免判空与取值时重复调用 getTargetException()
                 Throwable targetException = invocationTargetException.getTargetException();
                 if (Objects.nonNull(targetException)) {
                     cause = targetException;
@@ -197,6 +191,7 @@ public class RetryExecutorTask implements ExecutorMethod {
      * @param task 重试任务参数
      * @return true 表示重试方法执行成功 false 表示结果集仍需重试
      * @throws ReflectiveOperationException 反射查找或调用目标方法及加载判断器类失败时抛出
+     * @throws IllegalArgumentException     判断器类不是 {@link RetryCondition} 实现时抛出
      */
     private boolean executeTask(RetryTaskParam task) throws ReflectiveOperationException {
 
@@ -206,7 +201,7 @@ public class RetryExecutorTask implements ExecutorMethod {
 
         Object result = method.invoke(bean, task.getData());
 
-        // 缓存重试结果判断器类名，避免同一方法内重复调用；为空白时视为未配置判断器（兼容旧版本任务参数）
+        // 为空白时视为未配置判断器（兼容旧版本任务参数）
         String retryIfResultClassName = task.getRetryIfResultClassName();
         if (StringUtils.isNotBlank(retryIfResultClassName)
                 && !RetryCondition.NoRetry.class.getName().equals(retryIfResultClassName)) {

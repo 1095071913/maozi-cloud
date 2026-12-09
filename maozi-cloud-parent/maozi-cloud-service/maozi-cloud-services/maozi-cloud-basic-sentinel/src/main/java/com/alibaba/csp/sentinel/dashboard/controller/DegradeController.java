@@ -165,7 +165,6 @@ public class DegradeController {
             LOGGER.error("Failed to add new degrade rule, app={}, ip={}", entity.getApp(), entity.getIp(), e);
             return Result.ofThrowable(Result.CODE_ERROR, e);
         }
-        // 缓存应用名，规则推送与失败日志共用，避免同一方法内重复调用
         String app = saved.getApp();
         if (!publishRules(app)) {
             LOGGER.warn(PUBLISH_FAILED_LOG, app);
@@ -218,7 +217,6 @@ public class DegradeController {
             LOGGER.error("Failed to save degrade rule, id={}, rule={}", id, entity, e);
             return Result.ofThrowable(Result.CODE_ERROR, e);
         }
-        // 缓存应用名，规则推送与失败日志共用，避免同一方法内重复调用
         String app = saved.getApp();
         if (!publishRules(app)) {
             LOGGER.warn(PUBLISH_FAILED_LOG, app);
@@ -250,7 +248,6 @@ public class DegradeController {
             LOGGER.error("Failed to delete degrade rule, id={}", id, e);
             return Result.ofThrowable(Result.CODE_ERROR, e);
         }
-        // 缓存应用名，规则推送与失败日志共用，避免同一方法内重复调用
         String app = oldEntity.getApp();
         if (!publishRules(app)) {
             LOGGER.warn(PUBLISH_FAILED_LOG, app);

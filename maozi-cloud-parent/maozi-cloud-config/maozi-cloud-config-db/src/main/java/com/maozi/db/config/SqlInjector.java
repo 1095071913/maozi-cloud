@@ -39,12 +39,10 @@ public class SqlInjector extends DefaultSqlInjector {
     public List<AbstractMethod> getMethodList(Configuration configuration,
             Class<?> mapperClass, TableInfo tableInfo) {
 
-        // 获取 MyBatis-Plus 默认提供的所有方法（如 insert、selectById、updateById 等）
+        // 获取 MyBatis-Plus 默认注入的 CRUD 方法
         List<AbstractMethod> methodList = super.getMethodList(configuration, mapperClass, tableInfo);
 
-        // 添加批量插入方法，过滤条件：排除字段填充类型为 UPDATE 的字段
-        // （即只插入非更新填充的字段）
-        // 这样在批量插入时，不会包含仅用于更新时填充的字段（如 updateTime）
+        // 追加批量插入方法，排除仅在更新时自动填充的字段（如 updateTime）
         methodList.add(new InsertBatchSomeColumn(i -> i.getFieldFill() != FieldFill.UPDATE));
 
         return methodList;

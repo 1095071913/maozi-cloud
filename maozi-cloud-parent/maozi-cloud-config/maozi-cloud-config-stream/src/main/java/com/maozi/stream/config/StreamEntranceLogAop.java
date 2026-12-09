@@ -72,7 +72,8 @@ public class StreamEntranceLogAop {
      *
      * @param proceedingJoinPoint AOP 连接点
      * @return 包装后的消息消费者
-     * @throws Throwable 切面或业务异常
+     * @throws IllegalStateException 目标方法返回值不是 {@link Consumer} 类型时抛出
+     * @throws Throwable             切面或业务异常
      */
     @SuppressWarnings("unchecked")
     @Around(POINT)
@@ -116,8 +117,7 @@ public class StreamEntranceLogAop {
         Throwable ex = null;
         try {
 
-            // 从消息头中恢复版本号、测试流量标记与当前登录用户信息到链路上下文；
-            // 放在 try 内：恢复过程中任一步失败，已在 try 之前写入的上下文也能在 finally 中被清理
+            // 从消息头恢复链路上下文（置于 try 内，确保任一步失败时已写入的部分上下文也能在 finally 中清理）
             restoreContextFromHeaders(headers);
 
             // 执行消息消费逻辑

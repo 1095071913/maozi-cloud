@@ -31,15 +31,14 @@ import org.springframework.web.bind.annotation.RequestBody;
 @Tag(name = "用户模块")
 public interface RestUserService {
 
-    /** 基础路径常量，用户模块的统一请求路径前缀 */
+    /** 用户模块请求路径前缀 */
     String PATH = "/user";
 
     /**
      * 获取用户分页列表
      *
-     * @param pageParam 分页查询参数，包含页码、每页数量以及用户搜索条件（如用户名称）
-     * @return 返回用户分页列表数据，包含用户 ID、姓名、所属客户端、状态、
-     *         创建时间等信息
+     * @param pageParam 分页查询参数（支持按用户名称前缀模糊查询）
+     * @return 用户分页列表
      */
     @Post(value = PATH + "/list", description = "列表")
     @PreAuthorize("hasAuthority('system:user:list')")
@@ -47,9 +46,12 @@ public interface RestUserService {
 
     /**
      * 保存新增用户
+     * <p>
+     * 校验客户端可用性与同客户端下用户名唯一性，加密密码并同步建立角色绑定关系。
+     * </p>
      *
-     * @param param 用户保存参数，包含账号、密码、姓名、关联角色等必要信息
-     * @return 返回新增用户的 ID
+     * @param param 用户保存参数
+     * @return 新增用户 ID
      */
     @Post(value = PATH + "/save", description = "保存")
     @PreAuthorize("hasAuthority('system:user:save')")
@@ -57,14 +59,17 @@ public interface RestUserService {
 
     // ================== 指定资源 ===================
 
-    /** 单资源路径常量，用于指定具体用户 ID 的请求路径前缀 */
+    /** 单用户资源请求路径前缀 */
     String CURRENT_PATH = PATH + "/{id}";
 
     /**
      * 获取用户详情
+     * <p>
+     * 用户不存在时抛出业务异常。
+     * </p>
      *
-     * @param id 用户 ID，用于查询指定用户的详细信息
-     * @return 返回用户详细信息，包含账号、姓名、所属客户端、状态、关联角色等完整属性
+     * @param id 用户 ID
+     * @return 用户详情（含所属客户端与关联角色 ID 列表）
      */
     @Get(value = CURRENT_PATH + "/get", description = "详情")
     @PreAuthorize("hasAuthority('system:user:get')")
@@ -72,9 +77,12 @@ public interface RestUserService {
 
     /**
      * 删除用户
+     * <p>
+     * 解除角色绑定并销毁该用户全部 OAuth2 令牌（强制下线）；用户不存在时静默返回。
+     * </p>
      *
-     * @param id 用户 ID，指定需要删除的用户记录
-     * @return 无返回数据，仅返回操作结果状态
+     * @param id 用户 ID
+     * @return 操作结果
      */
     @Post(value = CURRENT_PATH + "/remove", description = "删除")
     @PreAuthorize("hasAuthority('system:user:remove')")
@@ -82,10 +90,13 @@ public interface RestUserService {
 
     /**
      * 更新用户状态（启用/禁用）
+     * <p>
+     * 状态未变化时直接返回；变更为禁用时销毁该用户全部 OAuth2 令牌（强制下线）。
+     * </p>
      *
-     * @param id    用户 ID，指定需要更新状态的用户记录
-     * @param param 状态参数，包含需要更新的目标状态值（启用/禁用）
-     * @return 无返回数据，仅返回操作结果状态
+     * @param id    用户 ID
+     * @param param 目标状态参数（启用/禁用）
+     * @return 操作结果
      */
     @Post(value = CURRENT_PATH + "/updateStatus", description = "更新状态")
     @PreAuthorize("hasAuthority('system:user:update')")
@@ -93,10 +104,13 @@ public interface RestUserService {
 
     /**
      * 更新用户信息
+     * <p>
+     * 更新时忽略账号与客户端 ID，同步维护角色绑定；目标状态为禁用时销毁该用户全部 OAuth2 令牌。
+     * </p>
      *
-     * @param id    用户 ID，指定需要更新的用户记录
-     * @param param 用户更新参数，包含需要修改的用户属性信息
-     * @return 无返回数据，仅返回操作结果状态
+     * @param id    用户 ID
+     * @param param 用户更新参数
+     * @return 操作结果
      */
     @Post(value = CURRENT_PATH + "/update", description = "更新")
     @PreAuthorize("hasAuthority('system:user:update')")
@@ -104,16 +118,16 @@ public interface RestUserService {
 
     // ====================== 个人 =========================
 
-    /** 个人信息路径常量，用于当前登录用户个人信息相关的请求路径前缀 */
+    /** 当前登录用户个人信息请求路径前缀 */
     String INDIVIDUAL_PATH = PATH + "/individual";
 
     /**
      * 获取当前登录用户的个人详情
      * <p>
-     * 无需传入用户 ID，系统会根据当前登录的认证信息自动获取对应用户的详细信息。
+     * 基于当前登录认证上下文自动定位用户，未登录或用户不存在时抛出业务异常。
      * </p>
      *
-     * @return 返回当前登录用户的个人信息，包含姓名、头像、权限标识等个人相关数据
+     * @return 当前登录用户个人信息（含姓名、头像与权限标识列表）
      */
     @Get(value = INDIVIDUAL_PATH + "/get", description = "个人详情")
     AbstractBaseResult<UserIndividualInfoResult> individualGetResult();
@@ -121,12 +135,12 @@ public interface RestUserService {
     /**
      * 更新当前登录用户的个人信息
      * <p>
-     * 无需传入用户 ID，系统会根据当前登录的认证信息自动定位对应用户
-     * 并更新其个人信息。
+     * 基于当前登录认证上下文更新姓名、头像或密码（修改密码需同时传入旧密码与新密码）；
+     * 更新成功后销毁当前客户端下的全部 OAuth2 令牌并指示前端跳转登录页。
      * </p>
      *
-     * @param param 个人信息更新参数，包含需要修改的个人属性（如姓名、头像、密码等）
-     * @return 无返回数据，仅返回操作结果状态
+     * @param param 个人信息更新参数
+     * @return 操作结果
      */
     @Post(value = INDIVIDUAL_PATH + "/update", description = "个人信息更新")
     AbstractBaseResult<Void> individualUpdateResult(@RequestBody UserIndividualUpdateParam param);

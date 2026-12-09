@@ -26,13 +26,13 @@ import java.util.List;
 @Tag(name = "角色模块")
 public interface RestRoleService {
 
-    /** 基础路径常量，角色模块的统一请求路径前缀 */
+    /** 角色模块请求路径前缀 */
     String PATH = "/role";
 
     /**
      * 获取角色列表
      *
-     * @return 返回角色列表数据，包含角色 ID、名称、描述、状态与创建时间
+     * @return 角色列表
      */
     @Get(value = PATH + "/list", description = "列表")
     @PreAuthorize("hasAuthority('system:role:list')")
@@ -40,9 +40,12 @@ public interface RestRoleService {
 
     /**
      * 保存新增角色
+     * <p>
+     * 保存角色并按参数同步建立角色与权限的绑定关系。
+     * </p>
      *
-     * @param param 角色保存参数，包含角色名称、描述、关联权限等必要信息
-     * @return 返回新增角色的 ID
+     * @param param 角色保存参数
+     * @return 新增角色 ID
      */
     @Post(value = PATH + "/save", description = "保存")
     @PreAuthorize("hasAuthority('system:role:save')")
@@ -54,7 +57,7 @@ public interface RestRoleService {
      * 用于新增或更新用户时选择角色。
      * </p>
      *
-     * @return 返回角色下拉列表结果，包含角色 ID 和名称信息
+     * @return 角色下拉列表（含 ID 与名称）
      */
     @Get(value = PATH + "/dropDownList", description = "下拉列表")
     @PreAuthorize("hasAuthority('system:role:save') or hasAuthority('system:role:update')")
@@ -62,14 +65,17 @@ public interface RestRoleService {
 
     // ===================== 单资源 =======================
 
-    /** 单资源路径常量，用于指定具体角色 ID 的请求路径前缀 */
+    /** 单角色资源请求路径前缀 */
     String CURRENT_PATH = PATH + "/{id}";
 
     /**
      * 获取角色详情
+     * <p>
+     * 角色不存在时抛出业务异常。
+     * </p>
      *
-     * @param id 角色 ID，用于查询指定角色的详细信息
-     * @return 返回角色详细信息，包含角色名称、描述、状态及关联的权限ID列表等属性
+     * @param id 角色 ID
+     * @return 角色详情（含关联权限 ID 列表）
      */
     @Get(value = CURRENT_PATH + "/get", description = "详情")
     @PreAuthorize("hasAuthority('system:role:get')")
@@ -77,9 +83,12 @@ public interface RestRoleService {
 
     /**
      * 删除角色
+     * <p>
+     * 角色已被用户绑定时抛出业务异常；删除时级联解除关联权限。
+     * </p>
      *
-     * @param id 角色 ID，指定需要删除的角色记录
-     * @return 无返回数据，仅返回操作结果状态
+     * @param id 角色 ID
+     * @return 操作结果
      */
     @Post(value = CURRENT_PATH + "/remove", description = "删除")
     @PreAuthorize("hasAuthority('system:role:remove')")
@@ -87,10 +96,13 @@ public interface RestRoleService {
 
     /**
      * 更新角色信息
+     * <p>
+     * 更新角色并按参数同步维护角色与权限的绑定关系。
+     * </p>
      *
-     * @param id    角色 ID，指定需要更新的角色记录
-     * @param param 角色更新参数，包含需要修改的角色属性信息
-     * @return 无返回数据，仅返回操作结果状态
+     * @param id    角色 ID
+     * @param param 角色更新参数
+     * @return 操作结果
      */
     @Post(value = CURRENT_PATH + "/update", description = "更新")
     @PreAuthorize("hasAuthority('system:role:update')")
@@ -98,10 +110,13 @@ public interface RestRoleService {
 
     /**
      * 更新角色状态
+     * <p>
+     * 禁用已被用户绑定的角色时抛出业务异常。
+     * </p>
      *
-     * @param id    角色 ID，指定需要更新状态的角色记录
-     * @param param 状态参数，包含需要更新的目标状态值（启用/禁用）
-     * @return 无返回数据，仅返回操作结果状态
+     * @param id    角色 ID
+     * @param param 目标状态参数（启用/禁用）
+     * @return 操作结果
      */
     @Post(value = CURRENT_PATH + "/updateStatus", description = "更新状态")
     @PreAuthorize("hasAuthority('system:role:update')")

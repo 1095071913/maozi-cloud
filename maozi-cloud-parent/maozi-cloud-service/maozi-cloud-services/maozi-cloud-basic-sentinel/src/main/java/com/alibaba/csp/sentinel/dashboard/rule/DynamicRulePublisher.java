@@ -28,9 +28,9 @@ public interface DynamicRulePublisher<T> {
     /**
      * 将规则发布到指定应用的远端规则配置中心。
      *
-     * @param app 应用名
-     * @param rules 待推送的规则列表
-     * @throws Exception 出现错误时抛出
+     * @param app   应用名
+     * @param rules 待推送的规则数据
+     * @throws Exception 发布规则出现错误时抛出
      */
     void publish(String app, T rules) throws Exception;
 }

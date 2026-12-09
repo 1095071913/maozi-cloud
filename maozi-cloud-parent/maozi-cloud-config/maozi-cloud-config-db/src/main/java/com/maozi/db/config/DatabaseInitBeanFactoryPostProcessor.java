@@ -18,17 +18,11 @@ import java.sql.Statement;
 import java.util.regex.Pattern;
 
 /**
- * 数据库自动初始化处理器（基于 BeanFactoryPostProcessor）
+ * 数据库自动初始化处理器（基于 {@link BeanFactoryPostProcessor}）
  * <p>
- * 在所有 Bean 实例化之前执行（此时 Environment 已完全就绪，包括 Nacos 远程配置），
- * 检查目标 MySQL 数据库是否存在，不存在则自动创建
- * （字符集 utf8mb4，排序规则 utf8mb4_general_ci），
- * 确保 DataSource 和 Flyway Bean 创建时数据库已存在。
- * </p>
- * <p>
- * 之所以选择在 BeanFactoryPostProcessor 扩展点执行本逻辑，
- * 而非依赖普通 Bean 的生命周期回调，是为了避免触发
- * {@code @Configuration} 配置类提前实例化的问题。
+ * 在所有 Bean 实例化之前执行（此时 {@link Environment} 已含 Nacos 远程配置，且不会触发
+ * {@code @Configuration} 类提前实例化），检测目标 MySQL 数据库并在缺失时自动创建
+ * （字符集 utf8mb4，排序规则 utf8mb4_general_ci），确保 DataSource 与 Flyway 初始化时库已存在。
  * </p>
  *
  * @author maozi
@@ -66,17 +60,15 @@ public class DatabaseInitBeanFactoryPostProcessor implements BeanFactoryPostProc
     }
 
     /**
-     * 在 Bean 工厂后处理阶段执行数据库初始化
+     * 在 Bean 工厂后处理阶段检测目标 MySQL 数据库，不存在则自动创建
      * <p>
-     * 从环境配置中读取数据源连接信息，连接到 MySQL 服务器，
-     * 检查目标数据库是否存在，不存在则自动创建。
-     * 该方法在所有 Bean 定义加载完成后、Bean 实例化之前执行，
-     * 确保 DataSource 和 Flyway 等 Bean 创建时数据库已存在。
+     * 仅处理 {@code jdbc:mysql://} 数据源且已配置用户名与库名的场景，其余情况直接跳过。
      * </p>
      *
      * @param beanFactory Bean 工厂（未使用，由 Spring 框架传入）
-     * @throws IllegalStateException 连接 MySQL 或执行检查/创建数据库语句失败时抛出
-     *                              （消息携带目标数据库名）
+     * @throws BeansException Spring BeanFactory 后处理契约声明异常
+     * @throws IllegalArgumentException 数据库名称未通过白名单校验时抛出
+     * @throws IllegalStateException 连接 MySQL 或执行检查/建库语句失败时抛出
      */
     @Override
     public void postProcessBeanFactory(@Nonnull ConfigurableListableBeanFactory beanFactory) throws BeansException {
@@ -118,20 +110,16 @@ public class DatabaseInitBeanFactoryPostProcessor implements BeanFactoryPostProc
     }
 
     /**
-     * 创建目标数据库
+     * 创建目标数据库（utf8mb4 字符集、utf8mb4_general_ci 排序规则）
      * <p>
-     * 使用 utf8mb4 字符集创建（支持完整的 Unicode 字符，包括 Emoji）。
-     * DDL 中的库名为标识符，无法通过 PreparedStatement 占位符绑定（JDBC 不支持
-     * 标识符参数化），只能在校验后拼接：拼接前以 {@link #VALID_DB_NAME_PATTERN}
-     * 白名单校验库名，仅放行字母、数字、下划线与连字符，不含反引号、引号、
-     * 分号等任何 SQL 元字符；且库名来源于内部数据源配置而非外部用户输入，
-     * 动态拼接无注入风险。
+     * JDBC 不支持 DDL 库名标识符参数化，拼接前通过 {@link #VALID_DB_NAME_PATTERN}
+     * 白名单校验（仅放行字母、数字、下划线与连字符）以防 SQL 注入。
      * </p>
      *
      * @param connection 数据库连接
      * @param dbName 数据库名称
      * @throws IllegalArgumentException 数据库名称未通过白名单校验时抛出
-     * @throws SQLException 执行建库语句失败时抛出，由调用方统一捕获处理
+     * @throws SQLException 执行建库语句失败时抛出
      */
     @SuppressWarnings("java:S2077")
     private void createDatabase(Connection connection, String dbName) throws SQLException {

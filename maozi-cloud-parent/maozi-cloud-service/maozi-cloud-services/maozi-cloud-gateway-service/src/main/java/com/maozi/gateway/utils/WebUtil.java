@@ -47,11 +47,8 @@ public final class WebUtil {
     /**
      * 获取客户端真实 IP 地址
      * <p>
-     * 按优先级依次从 X-Forwarded-For、Proxy-Client-IP、WL-Proxy-Client-IP、
-     * HTTP_CLIENT_IP、HTTP_X_FORWARDED_FOR、X-Real-IP 请求头中获取，
-     * 均无效时取请求远程地址兜底（远程地址无法解析出 IP 时返回 unknown）；
-     * X-Forwarded-For 含多个 IP（客户端IP, 代理1, 代理2...）时取第一个，
-     * IPv6 本地回环地址（0:0:0:0:0:0:0:1）转换为 IPv4 的 127.0.0.1。
+     * 按 {@link #CLIENT_IP_HEADERS} 优先级从反向代理请求头提取 IP，均无效时回退至远程地址
+     * （仍无法解析时返回 unknown）；多 IP 场景取首段，IPv6 本地回环地址转为 {@code 127.0.0.1}。
      * </p>
      *
      * @param request 服务端 HTTP 请求对象
@@ -61,10 +58,8 @@ public final class WebUtil {
 
         HttpHeaders headers = request.getHeaders();
 
-        // 按优先级依次从反向代理 header 中获取
+        // 按优先级依次从反向代理请求头中提取
         String requestHost = null;
-
-        // 缓存判空结果，避免同一方法内重复调用（循环终止与兜底判断共用）
         boolean requestHostBlankOrUnknown = true;
         for (String header : CLIENT_IP_HEADERS) {
             requestHost = headers.getFirst(header);
@@ -74,22 +69,19 @@ public final class WebUtil {
             }
         }
 
-        // 兜底：直接获取远程地址
+        // 代理头均无效时回退至远程连接地址
         if (requestHostBlankOrUnknown) {
             requestHost = getRemoteHostAddress(request.getRemoteAddress());
         }
 
-        // 处理多 IP 情况（x-forwarded-for 会返回 客户端IP,代理1,代理2...）
+        // 多 IP 场景（如 x-forwarded-for）取首段作为客户端真实 IP，全逗号时返回 unknown
         if (requestHost != null && requestHost.contains(SymbolConstant.COMMA)) {
-            // 固定取第一段并去除首尾空白（x-forwarded-for 首位即客户端真实 IP）
             String[] hosts = COMMA_SPLIT_PATTERN.split(requestHost);
-
-            // 按 split 结果做索引访问前先校验长度：请求头仅由逗号组成时切分结果为空数组
             requestHost = hosts.length > CLIENT_IP_INDEX
                     ? hosts[CLIENT_IP_INDEX].trim() : com.maozi.common.WebUtil.UNKNOWN;
         }
 
-        // 处理 IPv6 本地回环地址，转换为 IPv4 格式
+        // 将 IPv6 本地回环地址统一转换为 IPv4 格式
         if (com.maozi.common.WebUtil.LOCAL_LOOPBACK_IP.equals(requestHost)) {
             requestHost = com.maozi.common.WebUtil.LOCAL_IP;
         }
@@ -102,9 +94,7 @@ public final class WebUtil {
      * 解析用于网关日志的链路追踪 ID
      * <p>
      * OpenTelemetry 已生成有效 traceId 时返回 {@code null}（由其 MDC 集成接管，不覆盖）；
-     * 否则优先复用请求头中携带的 traceId（格式非法时视为缺失，防止外部请求头污染日志与 MDC），
-     * 缺失时生成随机 UUID。
-     * 网关内各处需要向 MDC 写入 traceId 时统一调用本方法，避免重复实现判断逻辑。
+     * 否则优先复用请求头中格式合法的 traceId，缺失或非法时生成随机 UUID（防止外部请求头污染日志）。
      * </p>
      *
      * @param request 服务端 HTTP 请求对象
@@ -119,7 +109,7 @@ public final class WebUtil {
             return null;
         }
 
-        // 请求头来自外部请求，属不可信入参：优先复用格式合法的 traceId，缺失或非法时生成 UUID
+        // 请求头属外部不可信入参：优先复用格式合法的 traceId，缺失或非法时生成 UUID
         String traceId = request.getHeaders().getFirst(TraceIdContext.KEY);
         boolean traceIdValid = StringUtils.isNotEmpty(traceId) && TRACE_ID_PATTERN.matcher(traceId).matches();
         return traceIdValid ? traceId : UUID.randomUUID().toString();
@@ -134,12 +124,10 @@ public final class WebUtil {
      */
     private static String getRemoteHostAddress(InetSocketAddress remoteAddress) {
 
-        // 远程地址为空时无法获取 IP，返回 unknown
         if (Objects.isNull(remoteAddress)) {
             return com.maozi.common.WebUtil.UNKNOWN;
         }
 
-        // 缓存解析出的 IP 地址，避免判空与获取主机地址字符串时重复调用 getAddress()
         InetAddress address = remoteAddress.getAddress();
         if (Objects.isNull(address)) {
             return com.maozi.common.WebUtil.UNKNOWN;

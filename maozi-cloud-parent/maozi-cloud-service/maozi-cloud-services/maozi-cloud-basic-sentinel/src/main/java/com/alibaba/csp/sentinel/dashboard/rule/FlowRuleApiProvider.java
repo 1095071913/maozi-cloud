@@ -28,7 +28,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * 默认流控规则提供者：从最健康机器的 Sentinel 传输 API 拉取规则，
+ * 默认流控规则提供者：从心跳最新的健康机器的 Sentinel 传输 API 拉取规则，
  * 而非从远端仓库拉取。
  *
  * @author Eric Zhao
@@ -42,15 +42,23 @@ public class FlowRuleApiProvider implements DynamicRuleProvider<List<FlowRuleEnt
     /** 提供各应用机器信息的注册表。 */
     private final AppManagement appManagement;
 
-    /** 使用 Sentinel API 客户端与应用注册表创建提供者。 */
+    /**
+     * 使用 Sentinel API 客户端与应用注册表创建提供者。
+     *
+     * @param sentinelApiClient Sentinel 传输客户端
+     * @param appManagement     应用机器注册表
+     */
     public FlowRuleApiProvider(SentinelApiClient sentinelApiClient, AppManagement appManagement) {
         this.sentinelApiClient = sentinelApiClient;
         this.appManagement = appManagement;
     }
 
     /**
-     * 从应用的 Sentinel 客户端拉取当前流控规则。健康机器按最近心跳时间排序，
-     * 从心跳最新的机器读取规则；应用名为空、应用未注册或无健康机器时返回空列表。
+     * 从应用心跳最新的健康机器（端口非空）的 Sentinel 客户端拉取当前流控规则；
+     * 应用名为空、应用未注册或无满足条件的机器时返回空列表。
+     *
+     * @param appName 应用名
+     * @return 流控规则实体列表
      */
     @Override
     public List<FlowRuleEntity> getRules(String appName) {

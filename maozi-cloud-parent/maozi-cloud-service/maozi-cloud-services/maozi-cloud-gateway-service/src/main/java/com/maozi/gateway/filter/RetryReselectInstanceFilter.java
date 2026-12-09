@@ -34,12 +34,7 @@ public class RetryReselectInstanceFilter implements GlobalFilter, Ordered {
     private static final int FILTER_ORDER = 10140;
 
     /**
-     * 返回过滤器执行顺序
-     * <p>
-     * 取 10140：必须小于 ReactiveLoadBalancerClientFilter 的 10150，
-     * 保证负载均衡解析地址之前能将地址恢复为 lb://；同时大于 Retry 的 2，
-     * 保证重试进入本过滤器时仍可执行恢复逻辑。
-     * </p>
+     * 返回过滤器执行顺序（10140：介于 Retry 的 2 与负载均衡过滤器的 10150 之间）
      *
      * @return 过滤器顺序值
      */
@@ -49,12 +44,7 @@ public class RetryReselectInstanceFilter implements GlobalFilter, Ordered {
     }
 
     /**
-     * 重试时将请求地址恢复为原始 lb:// 地址
-     * <p>
-     * 首次请求（地址 scheme 为 lb）时记录原始 lb 地址；重试时地址已被负载均衡
-     * 过滤器替换为具体节点地址（如 http://A），此处恢复为记录的 lb:// 地址，
-     * 使后续的负载均衡过滤器重新选择节点，实现 A 不可用时重试到 B。
-     * </p>
+     * 首次请求记录原始 lb:// 地址，重试时将已解析的具体节点地址恢复为原始 lb:// 地址
      *
      * @param exchange 当前请求上下文
      * @param chain 过滤器链
@@ -66,16 +56,14 @@ public class RetryReselectInstanceFilter implements GlobalFilter, Ordered {
 
         Map<String, Object> attributes = exchange.getAttributes();
 
-        // 缓存首次尝试时记录的 lb 地址，避免同一方法内重复调用
         URI originalLbUrl = exchange.getAttribute(ORIGINAL_LB_URL_ATTR);
 
         if (url != null && SCHEME_LB.equals(url.getScheme())) {
-            // 首次尝试：LB 还没解析，记录 lb 地址
+            // 首次尝试：负载均衡尚未解析，保存原始 lb:// 地址
             attributes.put(ORIGINAL_LB_URL_ATTR, url);
 
         } else if (url != null && originalLbUrl != null) {
-            // 重试：地址已被 LB 替换成具体节点(http://A)，恢复成 lb://，
-            // 后续 LB 过滤器会重新 choose() → RoundRobin 轮到下一个节点
+            // 重试场景：地址已被替换为具体节点，恢复为 lb:// 供负载均衡过滤器轮询重选下一个节点
             attributes.put(ServerWebExchangeUtils.GATEWAY_REQUEST_URL_ATTR, originalLbUrl);
         }
         return chain.filter(exchange);

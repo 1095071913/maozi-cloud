@@ -10,8 +10,8 @@ import java.util.Properties;
  * 监控服务运行时配置初始化器
  * <p>
  * 通过 SPI 机制被 {@link com.maozi.BaseApplication} 加载，将监控服务的
- * Nacos 共享配置文件清单追加到系统属性 {@code spring.config.import} 导入列表，
- * 属性已存在时以逗号前插合并。
+ * Nacos 共享配置文件清单写入系统属性 {@code spring.config.import}，
+ * 属性已存在时以逗号前插合并，确保应用自身配置始终优先级最高。
  * </p>
  *
  * @author maozi
@@ -24,8 +24,7 @@ public class MonitorConfigInitializer implements ConfigInitializer {
             + "optional:nacos:boot-monitor.yml,optional:nacos:cloud-default.yml";
 
     /**
-     * 追加监控服务的 Nacos 共享配置文件清单（前插合并，保证应用自身
-     * 配置文件始终位于导入列表末尾、优先级最高）
+     * 将监控服务的 Nacos 共享配置文件清单前插合并到配置导入列表
      *
      * @param properties 系统属性
      */

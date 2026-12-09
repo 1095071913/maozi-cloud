@@ -55,19 +55,20 @@ public final class ClusterEntityUtils {
      * 将机器状态封装为应用级 Token 服务端状态：先处理运行在本应用机器上的
      * Token 服务端（含连接数），再处理从客户端配置推断出的外部 Token 服务端
      * （标记为不属于本应用）。
+     *
+     * @param list 应用内各机器的集群通用状态列表
+     * @return 应用级 Token 服务端状态列表
      */
     public static List<AppClusterServerStateWrapVO> wrapToAppClusterServerState(
             List<ClusterUniversalStatePairVO> list) {
         if (list == null || list.isEmpty()) {
             return new ArrayList<>();
         }
-        // 缓存列表容量，避免多处集合初始化重复调用 size()
         int listSize = list.size();
         int initialCapacity = (int) (listSize / 0.75F + 1.0F);
         Map<String, AppClusterServerStateWrapVO> map = new HashMap<>(initialCapacity);
         Set<String> tokenServerSet = new HashSet<>(initialCapacity);
-        // 首轮遍历顺带收集客户端状态，避免第二轮重复遍历并重复调用
-        // state/stateInfo/mode getter
+        // 首轮遍历同步收集客户端状态，供下方识别外部 Token 服务端
         List<ClusterUniversalStateVO> clientStates = new ArrayList<>(listSize);
         // 处理属于本应用的 Token 服务端
         for (ClusterUniversalStatePairVO stateVO : list) {
@@ -90,7 +91,6 @@ public final class ClusterEntityUtils {
                 ClusterServerStateVO serverStateVO = state.getServer();
                 Integer serverStatePort = serverStateVO.getPort();
                 map.computeIfAbsent(serverId, v -> {
-                    // 缓存连接分组列表，避免判空与求连接总数时重复调用 getter
                     List<ConnectionGroupVO> connections = serverStateVO.getConnection();
                     int connectedCount = connections == null ? 0
                             : connections.stream()
@@ -141,8 +141,10 @@ public final class ClusterEntityUtils {
     }
 
     /**
-     * 将机器状态封装为应用级 Token 客户端状态，
-     * 每台运行在 Token 客户端模式的机器生成一个条目。
+     * 将机器状态封装为应用级 Token 客户端状态，每台运行在 Token 客户端模式的机器生成一个条目。
+     *
+     * @param list 应用内各机器的集群通用状态列表
+     * @return 应用级 Token 客户端状态列表
      */
     public static List<AppClusterClientStateWrapVO> wrapToAppClusterClientState(
             List<ClusterUniversalStatePairVO> list) {
@@ -182,8 +184,10 @@ public final class ClusterEntityUtils {
 
     /**
      * 将机器状态按 Token 服务端地址分组为集群分组：每台服务端机器创建一个分组，
-     * 随后把每个 Token 客户端加入其指向服务端的分组（服务端不在机器列表中时
-     * 隐式创建分组）。
+     * 随后把每个 Token 客户端加入其指向服务端的分组（服务端不在机器列表中时隐式创建分组）。
+     *
+     * @param list 应用内各机器的集群通用状态列表
+     * @return 集群分组实体列表
      */
     public static List<ClusterGroupEntity> wrapToClusterGroup(List<ClusterUniversalStatePairVO> list) {
         if (list == null || list.isEmpty()) {
@@ -191,8 +195,7 @@ public final class ClusterEntityUtils {
         }
         int listSize = list.size();
         Map<String, ClusterGroupEntity> map = new HashMap<>((int) (listSize / 0.75F + 1.0F));
-        // 首轮先处理服务端并暂存客户端绑定信息，避免二次遍历重复调用
-        // state/stateInfo/mode/ip/commandPort
+        // 首轮先建立服务端分组并暂存客户端绑定信息，待全部服务端就绪后再挂载
         List<ClientBinding> pendingClients = new ArrayList<>(listSize);
         for (ClusterUniversalStatePairVO stateVO : list) {
             ClusterUniversalStateVO state = stateVO.getState();
@@ -264,7 +267,12 @@ public final class ClusterEntityUtils {
         return new ArrayList<>(map.values());
     }
 
-    /** 返回 {@code ip:port} 字符串的 ip 部分，不含冒号时返回整个字符串。 */
+    /**
+     * 返回 {@code ip:port} 字符串的 IP 部分，不含冒号时返回整个字符串。
+     *
+     * @param str IP 或 {@code ip:port} 格式字符串
+     * @return 提取出的 IP，仅由分隔符组成时返回空串
+     */
     private static String getIp(String str) {
         if (!str.contains(ADDRESS_SEPARATOR)) {
             return str;
@@ -280,8 +288,7 @@ public final class ClusterEntityUtils {
     private ClusterEntityUtils() {}
 
     /**
-     * 待挂载到 Token 服务端分组的客户端绑定信息（首轮遍历暂存，
-     * 避免二次遍历重复取值）。
+     * 待挂载到 Token 服务端分组的客户端绑定信息（首轮遍历暂存，避免二次遍历重复取值）。
      */
     private static final class ClientBinding {
         /** 目标服务端主机地址。 */
@@ -291,6 +298,13 @@ public final class ClusterEntityUtils {
         /** 客户端机器标识（ip@commandPort）。 */
         private final String clientId;
 
+        /**
+         * 构造客户端绑定信息。
+         *
+         * @param targetServer 目标服务端主机地址
+         * @param targetPort   目标服务端端口
+         * @param clientId     客户端机器标识（{@code ip@commandPort}）
+         */
         private ClientBinding(String targetServer, Integer targetPort, String clientId) {
             this.targetServer = targetServer;
             this.targetPort = targetPort;

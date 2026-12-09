@@ -34,10 +34,7 @@ public final class SystemErrorCode extends BaseErrorCode {
     /** 系统最大错误码，大于此值的为业务错误 */
     public static final Integer MAX_SYSTEM_ERROR_CODE = 99999;
 
-    /**
-     * 无此错误编码（code=0，对外表现为「服务网络异常」，
-     * 内部异常信息为「没有此编码」），用于错误码未定义的兜底
-     */
+    /** 无此错误编码（code=0，对外提示「网络服务异常」，用于错误码未定义的兜底） */
     public static final ErrorCode NOT_EXIST_CODE_ERROR = new ErrorCode(0, SYSTEM_EXCEPTION_MESSAGE, "没有此编码");
 
     /** 服务调用失败 */
@@ -94,7 +91,7 @@ public final class SystemErrorCode extends BaseErrorCode {
     /** 资源已存在 */
     public static final ErrorCode DATA_EXIST_ERROR = new ErrorCode(100002, "资源已存在");
 
-    /** 私有构造器，防止常量类被实例化（错误码以静态常量形式提供，无需实例） */
+    /** 私有构造器，防止常量类被实例化 */
     private SystemErrorCode() {}
 
 }

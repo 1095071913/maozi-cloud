@@ -12,10 +12,6 @@ import java.io.Serializable;
 
 /**
  * 权限详情视图对象
- * <p>
- * 用于展示权限的详细信息，包括层级关系、基本信息、
- * 路由配置、服务地址、权限类型及排序等。
- * </p>
  *
  * @author maozi
  * @date 2026/11/08
@@ -28,7 +24,7 @@ public class PermissionInfoResult implements Serializable {
     @Serial
     private static final long serialVersionUID = 1L;
 
-    /** 上级权限ID */
+    /** 上级权限 ID */
     @Schema(description = "上级ID")
     private Long parentId;
 
@@ -48,11 +44,11 @@ public class PermissionInfoResult implements Serializable {
     @Schema(description = "路由")
     private String route;
 
-    /** 后端服务地址URI */
+    /** 后端服务地址 URI */
     @Schema(description = "服务地址")
     private String serviceUri;
 
-    /** 权限类型，以整数形式序列化 */
+    /** 权限类型（目录/菜单/按钮，以整数形式序列化） */
     @Schema(description = "类型")
     @JsonFormat(shape = JsonFormat.Shape.NUMBER_INT)
     private PermissionTypeEnum type;

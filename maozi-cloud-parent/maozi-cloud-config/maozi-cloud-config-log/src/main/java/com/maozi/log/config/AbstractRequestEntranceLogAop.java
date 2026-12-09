@@ -48,44 +48,41 @@ public abstract class AbstractRequestEntranceLogAop {
     private static final int LOG_MAP_INITIAL_CAPACITY = 16;
 
     /**
-     * 环绕通知：记录请求日志、执行业务逻辑并记录响应日志。
+     * 环绕通知：记录请求日志、执行业务逻辑并记录响应日志
      * <p>
      * 业务异常与系统异常捕获后转换为统一错误结果返回；容器中注册的透传异常与
-     * Error 记录日志后原样上抛；finally 块中记录并清理 SQL 日志后按结果分类输出。
+     * Error 记录日志后原样上抛；finally 块中采集并清理 SQL 日志后按结果分类输出。
      * </p>
      *
      * @param proceedingJoinPoint AOP 连接点
-     * @return 业务方法执行结果
+     * @return 业务方法执行结果或统一错误结果
      * @throws Throwable 仅透传异常与 Error 原样上抛，交由对应框架处理
      */
     protected Object doAround(ProceedingJoinPoint proceedingJoinPoint) throws Throwable {
 
-        // 日志信息集合
         Map<String, String> logs = requestLog(proceedingJoinPoint);
 
-        // 方法返回结果，初始为 null
         Object resultData = null;
         Throwable ex = null;
 
-        // 是否已在异常分支输出过日志（透传异常与 Error）：为 true 时 finally 中不再按结果输出日志，避免被误记为成功
+        // 透传异常与 Error 是否已在 catch 分支输出日志，为 true 时 finally 不再输出，避免误记为成功
         boolean loggedInCatch = false;
 
-        // 执行目标业务方法
         try {
             resultData = proceedingJoinPoint.proceed();
 
+            // 非生产环境记录入参，便于排查问题
             if (EnvironmentUtil.notEnvironment(EnvironmentTypeEnum.PROD)) {
                 logs.put(LogTag.PARAM, Arrays.toString(proceedingJoinPoint.getArgs()));
             }
 
-        // 业务异常：封装为业务错误结果（已包含错误码和错误信息），不记录 error 日志
         } catch (BusinessResultException businessResultException) {
+            // 业务异常：转换为业务错误结果，由 finally 按 warn 级别记录
             resultData = businessResultException.getErrorResult();
 
-        // 未预期的系统异常：封装为统一的系统错误结果，并记录详细的错误日志
         } catch (Throwable e) {
 
-            // Error 属于严重的虚拟机级错误：记录请求信息与异常后原样上抛，不转换为错误结果
+            // 虚拟机级 Error：记录请求参数与异常后原样上抛，不转换为错误结果
             if (e instanceof Error) {
                 logs.put(LogTag.PARAM, Arrays.toString(proceedingJoinPoint.getArgs()));
                 LogUtil.error(log, logs, e);
@@ -93,41 +90,37 @@ public abstract class AbstractRequestEntranceLogAop {
                 throw e;
             }
 
-            // 透传异常（如 Spring Security 权限拒绝异常）原样上抛，交由对应框架处理；
-            // 以 warn 记录请求信息与异常，避免 finally 中因无返回结果而被记为成功日志
+            // 透传异常（如权限拒绝异常）：记录 warn 日志后原样上抛，交由对应框架处理
             if (PassThroughExceptionContainer.contains(e)) {
                 log.warn(LogUtil.convertLog(logs), e);
                 loggedInCatch = true;
                 throw e;
             }
 
-            // 记录异常堆栈日志，便于排查问题
+            // 暂存系统异常，交由 finally 统一输出 error 日志
             ex = e;
 
-            // 构建系统级错误响应
+            // 构建系统级错误响应并补充入参及当前用户 ID
             resultData = ResultUtil.error(SystemErrorCode.SYSTEM_ERROR)
                     .setHttpCode(SystemErrorCode.SYSTEM_ERROR_DEFAULT_CODE);
 
             logs.put(LogTag.PARAM, Arrays.toString(proceedingJoinPoint.getArgs()));
 
-            // 获取当前登录用户 ID
             Long userId = CurrentUserInfoContext.CONTEXT.get(CurrentUserInfoDTO::getUserId);
             if (ObjectUtil.isNotNull(userId)) {
-                // 记录当前操作用户
                 logs.put(LogTag.ERROR_USER, userId.toString());
             }
 
         } finally {
 
-            // 记录本次请求过程中执行的 SQL 日志（从 ThreadLocal 中获取），记录完成后立即清理：
-            // 保证 SQL 日志与请求一一对应，避免线程复用时残留内容累积到后续请求的入口日志
+            // 采集并清理本次请求的 SQL 日志，避免线程复用时污染后续请求
             StringBuilder sqlLog = SqlLogContext.CONTEXT.get();
             if (ObjectUtil.isNotNull(sqlLog)) {
                 logs.put(LogTag.SQL, sqlLog.toString());
                 SqlLogContext.CONTEXT.remove();
             }
 
-            // 透传异常与 Error 已在异常分支记录日志，不再重复输出（finally 中不使用 return，避免丢弃返回值）
+            // 透传异常与 Error 已在 catch 分支记录日志，此处不再重复输出
             if (!loggedInCatch) {
                 outputResultLog(resultData, logs, ex);
             }
@@ -154,9 +147,9 @@ public abstract class AbstractRequestEntranceLogAop {
         // 判断结果是否为框架统一响应类型且请求失败（业务或系统错误）
         if (resultData instanceof AbstractBaseResult<?> result && !result.isSuccess()) {
 
-            // 获取错误详情，判空防御避免非 ErrorResult 子类返回 null 时在 finally 中抛 NPE
+            // 判空防御：非 ErrorResult 子类可能返回 null
             ErrorResult<?> errorResult = result.getErrorResult();
-            // 业务错误使用 warn 级别，系统错误（含缺少 ErrorResult 详情的场景）使用 error 级别
+            // 业务错误使用 warn 级别，系统错误（含缺少错误详情的场景）使用 error 级别
             if (ObjectUtil.isNotNull(errorResult) && errorResult.autoIdentifyHttpCode().isBusinessError()) {
                 log.warn(LogUtil.convertLog(logs));
             } else {
@@ -171,7 +164,7 @@ public abstract class AbstractRequestEntranceLogAop {
     }
 
     /**
-     * 构建 {@link LinkedHashMap} 结构的日志信息，保证字段输出顺序与插入顺序一致。
+     * 构建初始入口日志字段
      *
      * @param proceedingJoinPoint AOP 连接点
      * @return 日志字段集合
@@ -183,13 +176,12 @@ public abstract class AbstractRequestEntranceLogAop {
         // 记录请求类型标识（WEB 或 RPC）
         logs.put(LogTag.TYPE, getType().getDesc());
 
-        // 记录来源地址：HTTP 请求取客户端真实 IP，RPC 调用取当前服务（Dubbo 提供方）地址
+        // 记录来源地址：HTTP 请求取客户端真实 IP，RPC 调用取当前服务地址
         logs.put(LogTag.IP, getLocalHost());
 
-        // 仅 HTTP 请求记录完整的请求 URL
+        // 子类追加的专属日志字段（如 HTTP 请求的完整 URL）
         requestLog(logs);
 
-        // 缓存方法签名信息，避免同一方法内重复调用
         Signature signature = proceedingJoinPoint.getSignature();
 
         // 记录被调用的方法全路径，格式为 "类全限定名:方法名"

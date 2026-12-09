@@ -88,10 +88,8 @@ public class MybatisPlusLog implements Log {
     /**
      * 收集 SQL 日志
      * <p>
-     * 将 SQL 的 Preparing 和 Parameters 信息收集到线程变量中，
-     * 并将参数值替换到 SQL 的占位符中，形成完整的可执行 SQL。
-     * 仅当日志内容为 SQL 准备语句或参数信息时才初始化线程变量，
-     * 避免非 SQL 的 debug 输出（如启动阶段框架日志）在线程上留下空构建器。
+     * 提取 Preparing 与 Parameters 日志并替换占位符，拼装完整 SQL 写入线程变量；
+     * 仅匹配 SQL 日志时才延迟初始化线程变量，避免非 SQL 输出残留空构建器。
      * </p>
      *
      * @param s SQL 日志内容
@@ -104,48 +102,45 @@ public class MybatisPlusLog implements Log {
             return;
         }
 
-        // 是否为 SQL 准备语句（结果复用，避免分支内重复调用 contains）
+        // 复用判断结果，非 SQL 准备语句或参数行直接忽略
         boolean preparing = s.contains(PREPARING_PREFIX);
-
-        // 是否为 SQL 参数信息（与准备语句互斥；两者皆否时为非 SQL 内容，直接返回不收集）
         boolean parameters = !preparing && s.contains(PARAMETERS_PREFIX);
         if (!preparing && !parameters) {
             return;
         }
 
-        // 从线程变量中获取 SQL 日志构建器；确认是 SQL 内容后才创建并设置到线程变量
+        // 确认是 SQL 日志后再延迟初始化线程变量构建器
         StringBuilder sqlLog = SqlLogContext.CONTEXT.get();
         if (Objects.isNull(sqlLog)) {
             sqlLog = new StringBuilder();
             SqlLogContext.CONTEXT.set(sqlLog);
         }
 
-        // 处理 SQL 准备语句：提取 SQL 模板（包含 ? 占位符）
+        // 准备语句：提取含 ? 占位符的 SQL 模板
         if (preparing) {
             String preparingSql = s.replace(PREPARING_PREFIX, SymbolConstant.EMPTY);
             sqlLog.append(preparingSql);
 
-        // 处理 SQL 参数：将参数值替换到 SQL 模板中的 ? 占位符位置（与准备语句互斥）
+        // 参数行：按序将参数值替换至 SQL 模板的 ? 占位符（与准备语句互斥）
         } else {
 
             String parameterLine = s.replace(PARAMETERS_PREFIX, SymbolConstant.EMPTY);
 
             if (StringUtils.isNotEmpty(parameterLine)) {
 
-                // 参数格式为 "value(Type),value(Type),..." 按 "),"(右括号+逗号) 拆分
+                // 参数格式为 "value(Type),value(Type),..."，按 ")," 拆分
                 String[] params = PARAM_SPLIT_PATTERN.split(parameterLine);
 
                 for (String param : params) {
 
-                    // 提取参数值部分（"(" 之前的字符串），并加上单引号包裹；
-                    // 参数为 null 或不含 "(类型)" 后缀时无法按括号截取，直接保留原值
+                    // 提取 "(" 前的参数值并加单引号；不含 "(类型)" 后缀（如 MyBatis 输出的 null）时保留原值
                     int typeIndex = param.indexOf(SymbolConstant.LEFT_PARENTHESIS);
                     String formattedParam = typeIndex != -1
                             ? SymbolConstant.SINGLE_QUOTE + param.substring(0, typeIndex)
                                     + SymbolConstant.SINGLE_QUOTE
                             : param;
 
-                    // 在 SQL 模板中找到第一个 "?" 占位符，用参数值替换
+                    // 替换 SQL 模板中首个 "?" 占位符
                     int index = sqlLog.indexOf(SymbolConstant.QUESTION_MARK);
                     if (index != -1) {
                         sqlLog.replace(index, index + 1, formattedParam);
@@ -155,7 +150,7 @@ public class MybatisPlusLog implements Log {
 
             }
 
-            // 一条完整的 SQL 拼接完成后，追加分号分隔符
+            // 单条 SQL 拼接完成后追加分号分隔
             sqlLog.append(SymbolConstant.SEMICOLON);
 
         }

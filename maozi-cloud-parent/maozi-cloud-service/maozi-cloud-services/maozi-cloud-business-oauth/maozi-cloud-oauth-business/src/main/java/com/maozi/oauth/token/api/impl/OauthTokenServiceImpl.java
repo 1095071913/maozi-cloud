@@ -86,7 +86,7 @@ public class OauthTokenServiceImpl implements OauthTokenService {
     private static Map<String, Object> getClaims(OAuth2Authorization authorization,
             RegisteredClient authorizedClient, OAuth2Authorization.Token<OAuth2AccessToken> accessToken) {
 
-        // 合并令牌原有claims，并移除iss（issuer）声明
+        // 读取令牌原有claims（可能为null）
         Map<String, Object> oldClaims = accessToken.getClaims();
 
         // 固定写入基础声明并合并原有 claims，按此预估容量
@@ -98,6 +98,7 @@ public class OauthTokenServiceImpl implements OauthTokenService {
         claims.put(OAuth2TokenIntrospectionClaimNames.CLIENT_ID, authorizedClient.getId());
         claims.put(OAuth2TokenIntrospectionClaimNames.TOKEN_TYPE, accessToken.getToken().getTokenType().getValue());
 
+        // 合并令牌原有claims，并移除iss（issuer）声明
         if (oldClaims != null) {
             claims.putAll(oldClaims);
             claims.remove(OAuth2TokenIntrospectionClaimNames.ISS);

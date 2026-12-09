@@ -325,200 +325,112 @@ public class FlowControllerV1 extends AbstractFlowRuleController {
         /** 匀速排队最大等待时间（毫秒）。 */
         private Integer maxQueueingTimeMs;
 
-        /**
-         * 获取规则 ID。
-         *
-         * @return 规则 ID
-         */
+        /** 获取规则 ID。 */
         public Long getId() {
             return id;
         }
 
-        /**
-         * 设置规则 ID。
-         *
-         * @param id 规则 ID
-         */
+        /** 设置规则 ID。 */
         public void setId(Long id) {
             this.id = id;
         }
 
-        /**
-         * 获取应用名称。
-         *
-         * @return 应用名称
-         */
+        /** 获取应用名称。 */
         public String getApp() {
             return app;
         }
 
-        /**
-         * 设置应用名称。
-         *
-         * @param app 应用名称
-         */
+        /** 设置应用名称。 */
         public void setApp(String app) {
             this.app = app;
         }
 
-        /**
-         * 获取调用来源应用。
-         *
-         * @return 调用来源应用
-         */
+        /** 获取调用来源应用。 */
         public String getLimitApp() {
             return limitApp;
         }
 
-        /**
-         * 设置调用来源应用。
-         *
-         * @param limitApp 调用来源应用
-         */
+        /** 设置调用来源应用。 */
         public void setLimitApp(String limitApp) {
             this.limitApp = limitApp;
         }
 
-        /**
-         * 获取资源名称。
-         *
-         * @return 资源名称
-         */
+        /** 获取资源名称。 */
         public String getResource() {
             return resource;
         }
 
-        /**
-         * 设置资源名称。
-         *
-         * @param resource 资源名称
-         */
+        /** 设置资源名称。 */
         public void setResource(String resource) {
             this.resource = resource;
         }
 
-        /**
-         * 获取阈值类型。
-         *
-         * @return 阈值类型
-         */
+        /** 获取阈值类型。 */
         public Integer getGrade() {
             return grade;
         }
 
-        /**
-         * 设置阈值类型。
-         *
-         * @param grade 阈值类型
-         */
+        /** 设置阈值类型。 */
         public void setGrade(Integer grade) {
             this.grade = grade;
         }
 
-        /**
-         * 获取限流阈值。
-         *
-         * @return 限流阈值
-         */
+        /** 获取限流阈值。 */
         public Double getCount() {
             return count;
         }
 
-        /**
-         * 设置限流阈值。
-         *
-         * @param count 限流阈值
-         */
+        /** 设置限流阈值。 */
         public void setCount(Double count) {
             this.count = count;
         }
 
-        /**
-         * 获取流控策略。
-         *
-         * @return 流控策略
-         */
+        /** 获取流控策略。 */
         public Integer getStrategy() {
             return strategy;
         }
 
-        /**
-         * 设置流控策略。
-         *
-         * @param strategy 流控策略
-         */
+        /** 设置流控策略。 */
         public void setStrategy(Integer strategy) {
             this.strategy = strategy;
         }
 
-        /**
-         * 获取关联资源名称。
-         *
-         * @return 关联资源名称
-         */
+        /** 获取关联资源名称。 */
         public String getRefResource() {
             return refResource;
         }
 
-        /**
-         * 设置关联资源名称。
-         *
-         * @param refResource 关联资源名称
-         */
+        /** 设置关联资源名称。 */
         public void setRefResource(String refResource) {
             this.refResource = refResource;
         }
 
-        /**
-         * 获取流控效果。
-         *
-         * @return 流控效果
-         */
+        /** 获取流控效果。 */
         public Integer getControlBehavior() {
             return controlBehavior;
         }
 
-        /**
-         * 设置流控效果。
-         *
-         * @param controlBehavior 流控效果
-         */
+        /** 设置流控效果。 */
         public void setControlBehavior(Integer controlBehavior) {
             this.controlBehavior = controlBehavior;
         }
 
-        /**
-         * 获取 Warm Up 预热时长（秒）。
-         *
-         * @return 预热时长（秒）
-         */
+        /** 获取 Warm Up 预热时长（秒）。 */
         public Integer getWarmUpPeriodSec() {
             return warmUpPeriodSec;
         }
 
-        /**
-         * 设置 Warm Up 预热时长（秒）。
-         *
-         * @param warmUpPeriodSec 预热时长（秒）
-         */
+        /** 设置 Warm Up 预热时长（秒）。 */
         public void setWarmUpPeriodSec(Integer warmUpPeriodSec) {
             this.warmUpPeriodSec = warmUpPeriodSec;
         }
 
-        /**
-         * 获取匀速排队最大等待时间（毫秒）。
-         *
-         * @return 最大排队等待时间（毫秒）
-         */
+        /** 获取匀速排队最大等待时间（毫秒）。 */
         public Integer getMaxQueueingTimeMs() {
             return maxQueueingTimeMs;
         }
 
-        /**
-         * 设置匀速排队最大等待时间（毫秒）。
-         *
-         * @param maxQueueingTimeMs 最大排队等待时间（毫秒）
-         */
+        /** 设置匀速排队最大等待时间（毫秒）。 */
         public void setMaxQueueingTimeMs(Integer maxQueueingTimeMs) {
             this.maxQueueingTimeMs = maxQueueingTimeMs;
         }

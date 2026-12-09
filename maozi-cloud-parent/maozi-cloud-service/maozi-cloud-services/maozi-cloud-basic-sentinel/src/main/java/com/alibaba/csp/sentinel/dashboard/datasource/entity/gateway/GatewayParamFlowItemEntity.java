@@ -54,7 +54,12 @@ public class GatewayParamFlowItemEntity extends BasePatternItemEntity {
         this.fieldName = fieldName;
     }
 
-    /** 判断指定对象是否与本条目全部字段相同。 */
+    /**
+     * 判断指定对象是否与本条目全部字段相同。
+     *
+     * @param o 待比较对象
+     * @return 全部字段相同返回 true，否则返回 false
+     */
     @Override
     public boolean equals(Object o) {
         if (this == o) {

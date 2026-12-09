@@ -14,6 +14,9 @@ public interface Lock {
 
     /**
      * 尝试获取分布式锁
+     * <p>
+     * 实现类在等待期间被线程中断时，应恢复中断标记并返回 {@code false}。
+     * </p>
      *
      * @param key 锁的键名
      * @param waitTime 等待获取锁的最大时间（秒）
@@ -24,6 +27,9 @@ public interface Lock {
 
     /**
      * 释放分布式锁
+     * <p>
+     * 实现类应仅按可重入语义释放当前线程持有的锁，未持有或已过期时返回 {@code false}。
+     * </p>
      *
      * @param key 锁的键名
      * @return 是否成功释放锁
@@ -34,7 +40,7 @@ public interface Lock {
      * 判断锁是否处于锁定状态
      *
      * @param key 锁的键名
-     * @return 是否处于锁定状态
+     * @return 锁是否正被任意线程持有
      */
     boolean isLocked(String key);
 

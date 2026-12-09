@@ -41,7 +41,12 @@ public class ServerTransportConfig {
         this(DEFAULT_PORT, DEFAULT_IDLE_SECONDS);
     }
 
-    /** 创建指定端口和空闲时间的配置。 */
+    /**
+     * 创建指定端口和空闲时间的配置。
+     *
+     * @param port        集群 server 传输端口
+     * @param idleSeconds 集群 server 传输空闲时间，单位秒
+     */
     public ServerTransportConfig(Integer port, Integer idleSeconds) {
         this.port = port;
         this.idleSeconds = idleSeconds;

@@ -10,9 +10,7 @@ import java.util.List;
 /**
  * API 白名单配置属性
  * <p>
- * 定义不需要认证即可访问的 API 路径列表。包含系统默认白名单
- * （OAuth2 内省端点、Swagger 文档、Actuator 监控端点等）和
- * 通过配置文件自定义的项目级白名单。
+ * 管理免认证访问的 API 路径，由系统默认白名单与配置项 {@code application-project-whitelist} 组成。
  * </p>
  *
  * @author maozi
@@ -43,21 +41,17 @@ public class ApiWhitelistProperties {
 
     /**
      * 获取完整白名单（系统默认白名单 + 项目自定义白名单）
-     * <p>
-     * 供安全配置与接口文档配置共用，避免各自重复实现合并逻辑。
-     * </p>
      *
      * @return 完整白名单路径列表
      */
     public List<String> getAllWhitelist() {
 
-        // 合并项目自定义白名单（可能未配置）：未配置时按空列表处理
+        // 未配置自定义白名单时直接返回默认白名单副本
         List<String> customWhitelist = getConfigWhitelist();
         if (CollectionUtil.isEmpty(customWhitelist)) {
             return CollectionUtil.newArrayList(DEFAULT_WHITE_LIST);
         }
 
-        // 按两段总长度预留容量
         List<String> whitelist = CollectionUtil.newArrayList(DEFAULT_WHITE_LIST.size() + customWhitelist.size());
         whitelist.addAll(DEFAULT_WHITE_LIST);
         whitelist.addAll(customWhitelist);

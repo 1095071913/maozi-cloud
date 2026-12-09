@@ -40,8 +40,13 @@ public class ApiDefinitionEntity extends BaseRuleEntity {
     private Set<ApiPredicateItemEntity> predicateItems;
 
     /**
-     * 由指定 {@link ApiDefinition} 构建实体，取每个 {@link ApiPathPredicateItem}
-     * 的 pattern 与 matchStrategy 作为断言条目。
+     * 由指定 {@link ApiDefinition} 构建实体，取每个 {@link ApiPathPredicateItem} 的 pattern 与 matchStrategy 作为断言条目。
+     *
+     * @param app           应用名
+     * @param ip            机器 IP
+     * @param port          机器端口
+     * @param apiDefinition 网关 API 分组定义
+     * @return 构建得到的 API 分组实体
      */
     public static ApiDefinitionEntity fromApiDefinition(String app, String ip, Integer port,
             ApiDefinition apiDefinition) {
@@ -77,8 +82,9 @@ public class ApiDefinitionEntity extends BaseRuleEntity {
     }
 
     /**
-     * 转换为 {@link ApiDefinition}，每个断言条目转换为
-     * {@link ApiPathPredicateItem}。
+     * 转换为 {@link ApiDefinition}，每个断言条目转换为 {@link ApiPathPredicateItem}。
+     *
+     * @return 对应的网关 API 分组定义
      */
     public ApiDefinition toApiDefinition() {
         ApiDefinition apiDefinition = new ApiDefinition();
@@ -95,7 +101,7 @@ public class ApiDefinitionEntity extends BaseRuleEntity {
                     continue;
                 }
                 ApiPathPredicateItem apiPredicateItem = new ApiPathPredicateItem();
-                // 缓存匹配策略并判空，避免重复调用 getter 与自动拆箱 NPE
+                // 匹配策略判空后再设置，防止自动拆箱 NPE
                 Integer matchStrategy = predicateItem.getMatchStrategy();
                 if (matchStrategy != null) {
                     apiPredicateItem.setMatchStrategy(matchStrategy);
@@ -112,7 +118,12 @@ public class ApiDefinitionEntity extends BaseRuleEntity {
     /** 构造空实体。 */
     public ApiDefinitionEntity() {}
 
-    /** 以指定 API 名称与断言条目构造实体。 */
+    /**
+     * 以指定 API 名称与断言条目构造实体。
+     *
+     * @param apiName        API 名称
+     * @param predicateItems 断言条目集合
+     */
     public ApiDefinitionEntity(String apiName, Set<ApiPredicateItemEntity> predicateItems) {
         this.apiName = apiName;
         this.predicateItems = predicateItems;
@@ -138,13 +149,22 @@ public class ApiDefinitionEntity extends BaseRuleEntity {
         this.predicateItems = predicateItems;
     }
 
-    /** 始终返回 null，因为 API 分组不是通用 Sentinel 规则。 */
+    /**
+     * 始终返回 null，因为 API 分组不是通用 Sentinel 规则。
+     *
+     * @return 始终返回 null
+     */
     @Override
     public Rule toRule() {
         return null;
     }
 
-    /** 判断指定对象是否与本实体全部字段相同。 */
+    /**
+     * 判断指定对象是否与本实体全部字段相同。
+     *
+     * @param o 待比较对象
+     * @return 全部字段相同返回 true，否则返回 false
+     */
     @Override
     public boolean equals(Object o) {
         if (this == o) {

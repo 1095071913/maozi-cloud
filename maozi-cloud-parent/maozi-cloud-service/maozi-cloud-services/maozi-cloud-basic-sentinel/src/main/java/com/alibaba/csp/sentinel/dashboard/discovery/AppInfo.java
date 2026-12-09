@@ -49,12 +49,21 @@ public class AppInfo {
     /** 默认构造方法。 */
     public AppInfo() {}
 
-    /** 创建指定应用名的应用信息。 */
+    /**
+     * 创建指定应用名的应用信息。
+     *
+     * @param app 应用名
+     */
     public AppInfo(String app) {
         this.app = app;
     }
 
-    /** 创建指定应用名和应用类型的应用信息。 */
+    /**
+     * 创建指定应用名和应用类型的应用信息。
+     *
+     * @param app     应用名
+     * @param appType 应用类型
+     */
     public AppInfo(String app, Integer appType) {
         this.app = app;
         this.appType = appType;
@@ -148,9 +157,11 @@ public class AppInfo {
     }
 
     /**
-     * 判断应用在指定心跳超时阈值（毫秒）内是否仍有存活机器。
-     * <p>无机器视为失活；阈值大于 0 时，存在任一健康机器即存活，
-     * 无健康机器时仅当全部机器中最新的心跳距当前时间在阈值内才视为存活。
+     * 判断应用在指定心跳超时阈值（毫秒）内是否仍有存活机器：无机器视为失活；
+     * 阈值大于 0 且无健康机器时，仅当最新心跳距今小于阈值才视为存活。
+     *
+     * @param threshold 心跳超时阈值（毫秒）
+     * @return 仍有存活机器返回 true，否则返回 false
      */
     private boolean heartbeatJudge(final int threshold) {
         Collection<MachineInfo> machineValues = machines.values();

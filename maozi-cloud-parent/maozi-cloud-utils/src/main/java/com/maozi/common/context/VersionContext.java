@@ -48,7 +48,7 @@ public final class VersionContext extends AbstractRequestContextHolder<String> {
     /**
      * 设置当前线程的版本号
      *
-     * @param version 版本号，为空时存入默认版本
+     * @param version 版本号，为空白时存入默认版本
      */
     @Override
     public void set(String version) {
@@ -56,10 +56,10 @@ public final class VersionContext extends AbstractRequestContextHolder<String> {
     }
 
     /**
-     * 获取版本号，为空时返回默认版本
+     * 获取版本号，为空白时返回默认版本
      *
-     * @param version 版本号（取其字符串形式判空）
-     * @return 非空版本号或默认版本
+     * @param version 版本号（取其字符串形式判空白）
+     * @return 非空白版本号或默认版本
      */
     private String getVersionOrDefault(Object version) {
         String versionStr = ObjectUtil.isNotNull(version) ? version.toString() : null;

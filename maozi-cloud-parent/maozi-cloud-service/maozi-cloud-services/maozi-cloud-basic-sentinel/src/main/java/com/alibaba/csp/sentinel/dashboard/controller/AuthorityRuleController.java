@@ -196,7 +196,6 @@ public class AuthorityRuleController {
             LOGGER.error("Failed to add authority rule", e);
             return Result.ofThrowable(Result.CODE_ERROR, e);
         }
-        // 缓存应用名，规则推送与失败日志共用，避免同一方法内重复调用
         String app = saved.getApp();
         if (!publishRules(app)) {
             LOGGER.warn("Publish authority rules failed after rule add, app={}", app);
@@ -236,7 +235,6 @@ public class AuthorityRuleController {
             LOGGER.error(SAVE_RULE_FAILED_MSG, e);
             return Result.ofThrowable(Result.CODE_ERROR, e);
         }
-        // 缓存应用名，规则推送与失败日志共用，避免同一方法内重复调用
         String app = saved.getApp();
         if (!publishRules(app)) {
             LOGGER.warn("Publish authority rules failed after rule update, app={}", app);
@@ -267,7 +265,6 @@ public class AuthorityRuleController {
             LOGGER.error("Failed to delete authority rule, id={}", id, e);
             return Result.ofFail(Result.CODE_ERROR, e.getMessage());
         }
-        // 缓存应用名，规则推送与失败日志共用，避免同一方法内重复调用
         String app = oldEntity.getApp();
         if (!publishRules(app)) {
             LOGGER.warn("Publish authority rules failed after rule delete, app={}", app);

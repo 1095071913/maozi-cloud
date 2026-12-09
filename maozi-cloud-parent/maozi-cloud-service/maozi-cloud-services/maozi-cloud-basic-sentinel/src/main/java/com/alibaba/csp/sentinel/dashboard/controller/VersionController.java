@@ -38,7 +38,11 @@ public class VersionController {
     @Value("${sentinel.dashboard.version:}")
     private String sentinelDashboardVersion;
 
-    /** 返回截取首个 "-" 之前的控制台版本号，未配置时返回错误结果。 */
+    /**
+     * 获取 Sentinel 控制台版本号（截取首个 "-" 之前的部分）；未配置时返回失败结果。
+     *
+     * @return 控制台版本号结果
+     */
     @GetMapping("/version")
     public Result<String> apiGetVersion() {
         if (StringUtil.isBlank(sentinelDashboardVersion)) {

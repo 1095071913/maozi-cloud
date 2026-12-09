@@ -18,17 +18,14 @@ import java.util.Properties;
  */
 public class DbConfigInitializer implements ConfigInitializer {
 
-    /**
-     * 数据库相关 Nacos 共享配置文件导入清单（optional 前缀保证文件不存在时不阻断启动）
-     */
+    /** 数据库相关 Nacos 共享配置文件导入清单（optional 前缀保证文件不存在时不阻断启动） */
     private static final String NACOS_IMPORTS = "optional:nacos:boot-db.yml";
 
     /**
      * 初始化数据库运行时配置
      * <p>
-     * 将数据库相关 Nacos 共享配置文件追加到系统属性
-     * {@code spring.config.import}；采用前插方式合并，保证应用自身配置文件
-     * （由 maozi-cloud-config-nacos 后插）始终位于列表末尾、优先级最高。
+     * 采用前插方式将数据库共享配置合并到 {@code spring.config.import}，
+     * 保证后插的应用自身配置始终位于列表末尾、优先级最高。
      * </p>
      *
      * @param properties 系统属性容器

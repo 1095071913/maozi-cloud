@@ -76,7 +76,6 @@ public class RestTemplate extends org.springframework.web.client.RestTemplate {
         Throwable ex = null;
 
         // 使用有序 Map 收集请求全链路日志信息
-        // （后续固定写入 IP/TYPE/URL/METHOD 等标签，指定初始容量）
         Map<String, String> logs = new LinkedHashMap<>(LOG_MAP_INITIAL_CAPACITY);
 
         // HTTP 请求与响应对象，用于 finally 中统一关闭

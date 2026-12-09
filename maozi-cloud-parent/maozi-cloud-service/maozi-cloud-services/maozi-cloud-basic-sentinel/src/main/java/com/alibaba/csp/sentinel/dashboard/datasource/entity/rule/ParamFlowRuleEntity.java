@@ -37,12 +37,25 @@ public class ParamFlowRuleEntity extends AbstractRuleEntity<ParamFlowRule> {
         super();
     }
 
-    /** 创建包装指定规则的实体，规则不能为空。 */
+    /**
+     * 创建包装指定规则的实体。
+     *
+     * @param rule 热点参数限流规则，不能为 null
+     * @throws IllegalArgumentException 规则为 null 时抛出
+     */
     public ParamFlowRuleEntity(ParamFlowRule rule) {
         super(rule);
     }
 
-    /** 创建包装指定规则并携带应用名、IP、端口的实体。 */
+    /**
+     * 创建包装指定规则并携带应用名、IP、端口的实体。
+     *
+     * @param app  应用名
+     * @param ip   机器 IP
+     * @param port 机器端口
+     * @param rule 热点参数限流规则，不能为 null
+     * @throws IllegalArgumentException 规则为 null 时抛出
+     */
     public ParamFlowRuleEntity(String app, String ip, Integer port, ParamFlowRule rule) {
         super(app, ip, port, rule);
     }

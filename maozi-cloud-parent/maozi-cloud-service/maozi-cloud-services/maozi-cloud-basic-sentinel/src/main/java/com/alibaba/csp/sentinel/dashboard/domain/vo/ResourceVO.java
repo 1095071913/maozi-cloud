@@ -45,7 +45,12 @@ public class ResourceVO extends BaseResourceMetricsVO {
     public ResourceVO() {
     }
 
-    /** 将节点 VO 列表转换为资源 VO 列表，列表为 null 或空时返回空列表。 */
+    /**
+     * 将节点 VO 列表转换为资源 VO 列表。
+     *
+     * @param nodeVos 客户端上报的节点 VO 列表
+     * @return 转换后的资源 VO 列表，入参为 null 或空时返回空列表
+     */
     public static List<ResourceVO> fromNodeVoList(List<NodeVo> nodeVos) {
         if (nodeVos == null || nodeVos.isEmpty()) {
             return Collections.emptyList();
@@ -72,8 +77,10 @@ public class ResourceVO extends BaseResourceMetricsVO {
     }
 
     /**
-     * 从指定根节点遍历资源树，将可见节点收集为 VO 列表，根节点为 null 时返回空列表，
-     * 根节点本身不会被收集。
+     * 从指定根节点深度遍历资源树，将可见的非根节点收集为 VO 列表。
+     *
+     * @param root 资源树根节点
+     * @return 可见节点对应的资源 VO 列表，根节点为 null 时返回空列表
      */
     public static List<ResourceVO> fromResourceTreeNode(ResourceTreeNode root) {
         if (root == null) {
@@ -85,10 +92,14 @@ public class ResourceVO extends BaseResourceMetricsVO {
     }
 
     /**
-     * 递归收集可见节点的 VO：节点自身或任一父节点可见即视为可见，根节点本身不收集。
+     * 深度优先递归收集可见节点的 VO：非根节点在自身可见或存在已收集的可见祖先时被收集，根节点本身不收集。
+     *
+     * @param node          当前遍历的树节点
+     * @param list          收集结果的资源 VO 列表
+     * @param parentVisible 父节点是否已判定为可见并被收集
+     * @param isRoot        当前节点是否为根节点
      */
     private static void visit(ResourceTreeNode node, List<ResourceVO> list, boolean parentVisible, boolean isRoot) {
-        // 缓存节点可见性，避免同一方法内重复调用
         boolean nodeVisible = Boolean.TRUE.equals(node.getVisible());
         boolean visible = !isRoot && (nodeVisible || parentVisible);
         if (visible) {

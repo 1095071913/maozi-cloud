@@ -32,16 +32,20 @@ public final class MachineUtils {
     public static final String MACHINE_ID_SEPARATOR = "@";
 
     /**
-     * 从 {@code ip@commandPort} 形式的机器 ID 解析命令端口，
-     * ID 无端口或无法解析时返回 empty。
+     * 从 {@code ip@commandPort} 形式的机器 ID 解析命令端口，ID 无端口或无法解析时返回 empty。
+     *
+     * @param machineIp {@code ip@commandPort} 形式的机器 ID
+     * @return 解析出的命令端口，解析失败时返回 {@link Optional#empty()}
      */
     public static Optional<Integer> parseCommandPort(String machineIp) {
         return parseCommandIpAndPort(machineIp).map(ipPort -> ipPort.r2);
     }
 
     /**
-     * 从 {@code ip@commandPort} 形式的机器 ID 解析 ip 与命令端口，
-     * ID 为空、无端口或无法解析时返回 empty。
+     * 从 {@code ip@commandPort} 形式的机器 ID 解析 IP 与命令端口，ID 为空、无端口或无法解析时返回 empty。
+     *
+     * @param machineIp {@code ip@commandPort} 形式的机器 ID
+     * @return 解析出的 {@code (ip, commandPort)} 二元组，解析失败时返回 {@link Optional#empty()}
      */
     public static Optional<Tuple2<String, Integer>> parseCommandIpAndPort(String machineIp) {
         try {

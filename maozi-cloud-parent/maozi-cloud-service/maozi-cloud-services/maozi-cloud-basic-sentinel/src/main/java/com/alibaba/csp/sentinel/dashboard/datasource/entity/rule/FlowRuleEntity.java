@@ -192,6 +192,8 @@ public class FlowRuleEntity extends BaseRuleEntity {
 
     /**
      * 转换为 {@link FlowRule}，数值类包装字段仅在非空时设置，避免自动拆箱 NPE。
+     *
+     * @return 对应的流控规则
      */
     @Override
     public FlowRule toRule() {

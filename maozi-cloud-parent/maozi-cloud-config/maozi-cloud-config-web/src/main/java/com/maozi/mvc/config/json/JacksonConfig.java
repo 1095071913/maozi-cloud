@@ -49,7 +49,6 @@ public class JacksonConfig {
     @Bean
     public MappingJackson2HttpMessageConverter httpMessageConverter(ObjectMapper objectMapper) {
 
-        // 提前构造不可变的整数序列化格式，避免遍历枚举类时重复创建
         JsonFormat.Value numberIntFormat = JsonFormat.Value.forShape(JsonFormat.Shape.NUMBER_INT);
 
         // 扫描项目基础包下的所有类，将枚举类统一配置为输出整数值（而非字符串名称）

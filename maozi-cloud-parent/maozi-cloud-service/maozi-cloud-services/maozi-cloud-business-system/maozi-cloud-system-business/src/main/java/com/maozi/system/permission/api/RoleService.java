@@ -23,7 +23,7 @@ public interface RoleService {
     /**
      * 批量查询存在的角色ID集合
      *
-     * @param ids 待校验的角色ID集合
+     * @param ids 待校验的角色ID集合，为空时返回空集合
      * @return 数据库中实际存在的角色ID集合
      */
     Set<Long> listExistingIds(Collection<Long> ids);

@@ -24,7 +24,7 @@ public interface PermissionService {
     /**
      * 批量查询存在的权限ID集合
      *
-     * @param ids 待校验的权限ID集合
+     * @param ids 待校验的权限ID集合，为空时返回空集合
      * @return 数据库中实际存在的权限ID集合
      */
     Set<Long> listExistingIds(Collection<Long> ids);
@@ -32,7 +32,7 @@ public interface PermissionService {
     /**
      * 根据权限ID集合获取权限标识列表
      *
-     * @param ids 权限ID集合
+     * @param ids 权限ID集合，为空时返回空列表
      * @return 权限标识（mark）列表
      */
     List<String> listMarkByIds(Collection<Long> ids);

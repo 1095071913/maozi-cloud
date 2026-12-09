@@ -13,13 +13,9 @@ import java.lang.reflect.Field;
  * 通用 JSON 字段处理器
  * <p>
  * 继承 MyBatis-Plus {@link com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler}，
- * 通过反射获取字段泛型类型，
- * 自动完成数据库 JSON 列与 Java 对象的双向转换。
- * 支持任意类型：普通对象、List、Map 等。
- * </p>
- * <p>
- * 使用方式：在实体字段上标注 {@code @TableField(typeHandler = JacksonTypeHandler.class)}，
- * 实体类需设置 {@code @TableName(autoResultMap = true)}。
+ * 复用全局 {@link JacksonUtil#getObjectMapper()} 并通过反射解析字段泛型，支持普通对象、
+ * List、Map 等类型与数据库 JSON 列的双向转换；需配合字段 {@code @TableField(typeHandler = JacksonTypeHandler.class)}
+ * 及实体类 {@code @TableName(autoResultMap = true)} 使用。
  * </p>
  *
  * @author maozi
@@ -49,20 +45,18 @@ public class JacksonTypeHandler extends com.baomidou.mybatisplus.extension.handl
     /**
      * 将 JSON 字符串解析为 Java 对象
      * <p>
-     * 通过 {@link #getFieldType()} 获取字段的完整泛型类型（包括 List&lt;Long&gt; 等），
-     * 使用 Jackson 进行精确反序列化。
+     * 通过 {@link #getFieldType()} 获取字段完整泛型类型（如 {@code List<Long>}）进行精确反序列化。
      * </p>
      *
      * @param json JSON 字符串
      * @return Java 对象
+     * @throws IllegalStateException JSON 反序列化失败时抛出
      */
     @Override
     public Object parse(String json) {
-        // 获取全局共享的 ObjectMapper 实例，保证序列化配置一致性
+        // 复用全局 ObjectMapper，按字段完整泛型构造目标 JavaType
         ObjectMapper objectMapper = JacksonUtil.getObjectMapper();
         TypeFactory typeFactory = objectMapper.getTypeFactory();
-        // 通过 getFieldType() 获取字段的完整泛型类型（如 List<Long>），
-        // 确保反序列化后类型精确匹配
         JavaType javaType = typeFactory.constructType(super.getFieldType());
 
         try {
@@ -77,6 +71,7 @@ public class JacksonTypeHandler extends com.baomidou.mybatisplus.extension.handl
      *
      * @param obj Java 对象
      * @return JSON 字符串
+     * @throws IllegalStateException JSON 序列化失败时抛出
      */
     @Override
     public String toJson(Object obj) {

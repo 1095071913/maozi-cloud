@@ -24,11 +24,11 @@ public class RpcUserServiceImpl extends BaseDbServiceResultImpl<UserServiceImpl>
 
     /**
      * 根据用户名获取 OAuth 认证所需的用户信息
-     * <p>供授权服务器加载用户详情进行认证与权限填充；
-     * 用户名为空或用户不存在时抛出业务异常。</p>
+     * <p>供授权服务器加载启用状态用户的详情进行认证与权限填充。</p>
      *
      * @param username 用户名
      * @return OAuth 认证用户信息（含 ID、密码、权限标识列表）
+     * @throws com.maozi.common.result.error.exception.BusinessResultException 用户名为空或空白串、用户不存在或已被禁用时抛出
      */
     @Override
     public AbstractBaseResult<OauthUserInfoResult> getOauthUserInfoByUsernameResult(String username) {
@@ -37,11 +37,11 @@ public class RpcUserServiceImpl extends BaseDbServiceResultImpl<UserServiceImpl>
 
     /**
      * 根据用户ID查询AI工具所需的用户信息
-     * <p>自动填充所属客户端信息及该用户的权限标识列表；
-     * 用户不存在时抛出业务异常。</p>
+     * <p>自动填充所属客户端信息及该用户的权限标识列表。</p>
      *
      * @param userId 用户ID
      * @return AI工具用户信息封装的统一结果
+     * @throws com.maozi.common.result.error.exception.BusinessResultException 用户不存在时抛出
      */
     @Override
     public AbstractBaseResult<AiGetUserInfoResult> aiGetUserInfoResult(Long userId) {

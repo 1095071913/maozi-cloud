@@ -33,9 +33,9 @@ import java.util.Objects;
 /**
  * Feign 结果解码器
  * <p>
- * 自定义 Feign 响应解码逻辑，将远程调用的响应体反序列化为统一的结果对象。
- * 当返回类型为 {@link AbstractBaseResult} 时，封装为 {@link SuccessResult}；
- * 否则直接反序列化为目标类型。内置 Feign 响应到 Spring ClientHttpResponse 的适配器。
+ * 自定义 Feign 响应解码逻辑，将远程调用的响应体反序列化为统一结果对象：
+ * 返回类型包含 {@link AbstractBaseResult} 时封装为 {@link SuccessResult}，
+ * 否则反序列化为其首个泛型参数类型；内置 Feign 响应到 Spring {@link ClientHttpResponse} 的适配器。
  * </p>
  *
  * @author maozi
@@ -51,17 +51,16 @@ public class ResultDecoder implements Decoder {
     /**
      * 解码 Feign 响应
      * <p>
-     * 要求目标返回类型为参数化类型（如 {@code Result<T>}），
-     * 取其第一个泛型参数作为实际数据类型进行反序列化，
-     * 非参数化类型将抛出解码异常。
+     * 要求目标返回类型为参数化类型（如 {@code Result<T>}），取其首个泛型参数提取响应体，
+     * 非参数化类型或响应体非 JSON 对象时抛出 {@link DecodeException}。
      * </p>
      *
      * @param response Feign 响应对象
      * @param type 目标返回类型（须为参数化类型）
-     * @return 反序列化后的对象；
-     *         返回类型包含 {@link AbstractBaseResult} 时封装为 {@link SuccessResult}
-     * @throws IOException IO 异常
-     * @throws FeignException Feign 异常
+     * @return 反序列化后的对象；返回类型包含 {@link AbstractBaseResult} 时封装为 {@link SuccessResult}
+     * @throws IOException 读取响应体发生 IO 异常时抛出
+     * @throws DecodeException 返回类型非参数化类型或响应体非 JSON 对象时抛出
+     * @throws FeignException Feign 解码异常
      */
     @Override
     public Object decode(Response response, Type type) throws IOException, FeignException {
@@ -175,7 +174,7 @@ public class ResultDecoder implements Decoder {
         /**
          * 获取响应体输入流
          *
-         * @return Feign 响应体对应的输入流
+         * @return Feign 响应体对应的输入流（无响应体时返回空输入流）
          * @throws IOException 打开响应体流失败时抛出
          */
         @NonNull

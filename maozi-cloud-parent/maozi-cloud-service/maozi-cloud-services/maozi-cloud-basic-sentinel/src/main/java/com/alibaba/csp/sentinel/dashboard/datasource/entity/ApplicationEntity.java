@@ -64,7 +64,11 @@ public class ApplicationEntity extends BaseEntity {
         this.activeConsole = activeConsole;
     }
 
-    /** 转换为携带本实体应用名与应用类型的 {@link AppInfo}。 */
+    /**
+     * 转换为携带本实体应用名与应用类型的 {@link AppInfo}。
+     *
+     * @return 对应的应用信息
+     */
     public AppInfo toAppInfo() {
         return new AppInfo(app, appType);
     }

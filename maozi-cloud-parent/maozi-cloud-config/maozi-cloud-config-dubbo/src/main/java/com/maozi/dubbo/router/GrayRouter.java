@@ -51,38 +51,34 @@ public class GrayRouter extends AbstractRouter {
             return new RouterResult<>(Collections.emptyList());
         }
 
-        // 从线程上下文中获取当前请求的版本号，用于灰度匹配
         String version = VersionContext.CONTEXT.get();
 
+        // 按实例数预分配容量，分别收集主版本兜底节点与灰度匹配节点
         int invokerSize = invokers.size();
-        // 主版本节点列表（默认版本的服务实例），按实例数预分配容量避免扩容
         List<Invoker<T>> mainApplicationClients = CollectionUtil.newArrayList(invokerSize);
-        // 灰度节点列表（与请求版本匹配的服务实例）
         List<Invoker<T>> grayApplicationClients = CollectionUtil.newArrayList(invokerSize);
 
-        // 请求版本是否非空在循环内保持不变，提到循环外只判断一次
         boolean hasVersion = StringUtils.isNotBlank(version);
 
-        // 遍历所有可用的服务实例，按版本号分类
+        // 遍历可用实例，按 application.version 分组
         invokers.forEach(invoker -> {
 
-            // 获取服务实例的 application.version 参数，用于版本匹配
             String clientApplicationVersion =
                     invoker.getUrl().getParameter(ProviderFirstParams.APPLICATION_VERSION_KEY);
 
-            // 如果请求版本号非空且与服务实例版本完全匹配，则归为灰度节点
+            // 命中请求版本归入灰度节点
             if (hasVersion && Objects.equals(version, clientApplicationVersion)) {
                 grayApplicationClients.add(invoker);
             }
 
-            // 如果服务实例版本为默认版本，则归为主版本节点
+            // 默认版本归入主版本兜底节点
             if (VersionContext.APPLICATION_DEFAULT_VERSION.equals(clientApplicationVersion)) {
                 mainApplicationClients.add(invoker);
             }
 
         });
 
-        // 优先返回灰度节点，若无灰度节点则回退到主版本节点，保证服务可用性
+        // 优先返回灰度节点，无匹配节点时回退主版本节点
         return new RouterResult<>(CollectionUtil.isNotEmpty(grayApplicationClients)
                 ? grayApplicationClients : mainApplicationClients);
 

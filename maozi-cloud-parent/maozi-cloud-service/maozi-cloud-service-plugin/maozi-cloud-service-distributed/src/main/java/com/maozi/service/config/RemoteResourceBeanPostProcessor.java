@@ -20,17 +20,11 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
 /**
- * {@link RemoteResource} 字段注入处理器（微服务模式）。
+ * {@link RemoteResource} 字段注入处理器（微服务模式）
  * <p>
- * {@link RemoteResource} 未组合 {@code @DubboReference}，无法借助 Dubbo 元注解方式完成注入；
- * 本处理器扫描其标注的字段，通过 Dubbo 编程式 API
- * （{@link ReferenceConfig} + {@link DubboBootstrap}）
- * 创建远程引用代理并反射写入（代理按接口类型缓存），
- * 代理写入前经 Spring 自动代理创建器包装，消费端调用可被
- * {@code DubboInvokeErrorAop} 等切面拦截，
- * 同时按字段名将代理注册为 Spring 单例，
- * 供 {@code SpringUtil.getBean(字段名)} 等按名查找使用（如 {@code BaseServiceImpl} 的
- * {@code @QueryMapping(serviceName=...)} 关联数据解析机制）。
+ * 扫描 {@link RemoteResource} 标注的非静态字段，通过 Dubbo 编程式 API（{@link ReferenceConfig} +
+ * {@link DubboBootstrap}）创建并缓存远程引用代理，经 Spring 自动代理创建器织入消费端 AOP 切面后反射注入；
+ * 同时按字段名注册为 Spring 单例，支持 {@code SpringUtil.getBean} 按名查找（如 {@code @QueryMapping}）。
  * </p>
  *
  * @author pengjinlong
@@ -56,6 +50,7 @@ public class RemoteResourceBeanPostProcessor implements InstantiationAwareBeanPo
      * 保存 Bean 工厂供单例注册使用
      *
      * @param beanFactory Spring Bean 工厂
+     * @throws IllegalStateException {@code beanFactory} 不是 {@link ConfigurableListableBeanFactory} 时抛出
      */
     @Override
     public void setBeanFactory(@Nonnull BeanFactory beanFactory) {
@@ -67,16 +62,16 @@ public class RemoteResourceBeanPostProcessor implements InstantiationAwareBeanPo
     }
 
     /**
-     * 在属性注入阶段为 {@link RemoteResource} 标注的字段写入 Dubbo 引用代理
+     * 在属性注入阶段为 {@link RemoteResource} 非静态字段写入 Dubbo 引用代理
      * <p>
-     * 跳过静态字段；代理按接口类型缓存，
-     * 并按字段名注册为 Spring 单例后反射写入目标字段。
+     * 代理按接口类型缓存，按字段名注册为 Spring 单例后反射写入目标字段。
      * </p>
      *
      * @param pvs 原始属性值
      * @param bean 当前正在创建的 bean 实例
      * @param beanName bean 名称
      * @return 原始属性值（不修改常规属性注入流程）
+     * @throws BeansException 创建引用代理或注入字段失败时抛出
      */
     @Override
     public PropertyValues postProcessProperties(@Nonnull PropertyValues pvs, @Nonnull Object bean,
@@ -93,13 +88,9 @@ public class RemoteResourceBeanPostProcessor implements InstantiationAwareBeanPo
     }
 
     /**
-     * 按名称将引用代理注册为 Spring 单例（若尚未注册）。
-     * <p>
-     * 使 {@code SpringUtil.getBean(字段名)} 等按名查找可用，兼容项目中
-     * {@code BaseServiceImpl} 通过 {@code @QueryMapping(serviceName=...)} 解析关联数据的机制。
-     * </p>
+     * 按名称将引用代理注册为 Spring 单例（若尚未注册），支持 {@code SpringUtil.getBean} 按名查找
      *
-     * @param name     单例名称（取自字段名）
+     * @param name      单例名称（取自字段名）
      * @param singleton 引用代理实例
      */
     private void registerSingletonIfAbsent(String name, Object singleton) {
@@ -109,15 +100,10 @@ public class RemoteResourceBeanPostProcessor implements InstantiationAwareBeanPo
     }
 
     /**
-     * 为指定接口创建 Dubbo 远程引用代理，并补充 Spring AOP 包装。
+     * 为指定接口创建 Dubbo 远程引用代理并补充 Spring AOP 包装
      * <p>
-     * 调用 {@link ReferenceConfig#get(boolean)} 会自动触发 Dubbo 模块的初始化与启动，
-     * 无需关心启动时序；代理通过 {@link DubboBootstrap#reference(ReferenceConfig)} 注册，
-     * 由 Dubbo 统一管理生命周期。
-     * Dubbo 生成的引用代理（类名形如 {@code xxx.api.rpc.XxxServiceDubboProxy0}，
-     * 位于接口同包下）不是容器创建的 Bean，不经过自动代理后处理器；
-     * 此处将其交给 {@link AbstractAutoProxyCreator} 补做一次标准的初始化后处理，
-     * 使 {@code DubboInvokeErrorAop} 等匹配 {@code api.rpc} 包的切面在消费端调用时生效。
+     * 通过 {@link DubboBootstrap#reference(ReferenceConfig)} 托管生命周期，
+     * 调用 {@link ReferenceConfig#get(boolean)} 按需启动后再交由 Spring 自动代理补做 AOP 包装。
      * </p>
      *
      * @param interfaceClass 远程服务接口类型
@@ -132,20 +118,15 @@ public class RemoteResourceBeanPostProcessor implements InstantiationAwareBeanPo
     }
 
     /**
-     * 将 Dubbo 引用代理交给 Spring 自动代理创建器补做初始化后处理。
+     * 将 Dubbo 引用代理交给 Spring 自动代理创建器补做初始化后处理
      * <p>
-     * {@code ReferenceConfig#get} 产生的代理绕过了容器生命周期，
-     * 直接调用 {@link AbstractAutoProxyCreator#postProcessAfterInitialization}
-     * 等价于让该代理走一遍容器标准后置处理：切点匹配（如
-     * {@code DubboInvokeErrorAop} 的 {@code api.rpc} 包表达式，Dubbo 代理类
-     * 恰好生成在接口同包下故可命中）的切面会被织入；
-     * 无任何切面匹配时原样返回代理，行为不变。
+     * 编程式创建的 Dubbo 代理绕过了容器生命周期，通过 {@link AbstractAutoProxyCreator#postProcessAfterInitialization}
+     * 织入匹配的消费端切面（如 {@code DubboInvokeErrorAop}）；无切面匹配时原样返回。
      * </p>
      *
-     * @param interfaceClass 远程服务接口类型，
-     *                       其全限定名用作代理缓存键（保证接口维度唯一）
+     * @param interfaceClass 远程服务接口类型，全限定名用作代理缓存键
      * @param dubboReference Dubbo 原始引用代理
-     * @return Spring AOP 包装后的代理；无切面匹配时为原始代理
+     * @return Spring AOP 包装后的代理；无切面匹配时返回原始代理
      */
     private Object applySpringAop(Class<?> interfaceClass, Object dubboReference) {
         if (beanFactory == null) {

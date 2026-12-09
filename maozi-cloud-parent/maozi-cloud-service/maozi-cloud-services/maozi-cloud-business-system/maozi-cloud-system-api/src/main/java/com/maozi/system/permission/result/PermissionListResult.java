@@ -11,10 +11,6 @@ import java.io.Serializable;
 
 /**
  * 权限列表视图对象
- * <p>
- * 用于权限列表展示时的视图对象，包含权限的基本信息，
- * 如ID、上级ID、名称、图标、标识和类型等。
- * </p>
  *
  * @author maozi
  * @date 2026/11/08
@@ -27,11 +23,11 @@ public class PermissionListResult implements Serializable {
     @Serial
     private static final long serialVersionUID = 1L;
 
-    /** 权限ID */
+    /** 权限 ID */
     @Schema(description = "标识")
     private Long id;
 
-    /** 上级权限ID */
+    /** 上级权限 ID */
     @Schema(description = "上级ID")
     private Long parentId;
 

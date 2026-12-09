@@ -45,11 +45,14 @@ public class SimpleMachineDiscovery implements MachineDiscovery {
 
     /**
      * 将机器加入其所属应用，应用不存在时先创建，固定返回 1。
+     *
+     * @param machineInfo 机器信息
+     * @return 固定返回 1
+     * @throws IllegalArgumentException 机器信息为 null 或应用名为空白时抛出
      */
     @Override
     public long addMachine(MachineInfo machineInfo) {
         AssertUtil.notNull(machineInfo, "machineInfo cannot be null");
-        // 缓存应用名与应用类型，避免同一方法内重复获取
         String appName = machineInfo.getApp();
         AssertUtil.assertNotBlank(appName, APP_NAME_BLANK_MSG);
         Integer appType = machineInfo.getAppType();
@@ -59,7 +62,13 @@ public class SimpleMachineDiscovery implements MachineDiscovery {
     }
 
     /**
-     * 从应用中移除指定 ip 和 port 的机器，应用或机器不存在时返回 false。
+     * 从应用中移除指定 IP 和端口的机器，应用或机器不存在时返回 false。
+     *
+     * @param app  应用名
+     * @param ip   机器 IP
+     * @param port 机器端口
+     * @return 移除成功返回 true，否则返回 false
+     * @throws IllegalArgumentException 应用名为空白时抛出
      */
     @Override
     public boolean removeMachine(String app, String ip, int port) {
@@ -77,7 +86,13 @@ public class SimpleMachineDiscovery implements MachineDiscovery {
         return new ArrayList<>(apps.keySet());
     }
 
-    /** 获取指定名称的应用信息，应用不存在时返回 null。 */
+    /**
+     * 获取指定名称的应用信息，应用不存在时返回 null。
+     *
+     * @param app 应用名
+     * @return 应用信息，不存在时返回 null
+     * @throws IllegalArgumentException 应用名为空白时抛出
+     */
     @Override
     public AppInfo getDetailApp(String app) {
         AssertUtil.assertNotBlank(app, APP_NAME_BLANK_MSG);
@@ -90,7 +105,12 @@ public class SimpleMachineDiscovery implements MachineDiscovery {
         return new HashSet<>(apps.values());
     }
 
-    /** 移除指定名称的应用。 */
+    /**
+     * 移除指定名称的应用。
+     *
+     * @param app 应用名
+     * @throws IllegalArgumentException 应用名为空白时抛出
+     */
     @Override
     public void removeApp(String app) {
         AssertUtil.assertNotBlank(app, APP_NAME_BLANK_MSG);

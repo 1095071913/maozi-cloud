@@ -15,10 +15,8 @@ import java.util.Map;
 /**
  * 排序参数接口
  * <p>
- * 提供通用的排序功能定义，支持多表多字段排序。
- * 通过 {@link #getOrderFieldMap()} 获取前端传入的排序规则，
- * 并结合 {@link #getOrderMainFieldsMap()} 定义的主表可排序字段，
- * 自动将排序字段按升序/降序分组，转换为下划线命名的 SQL 排序字段。
+ * 定义多表多字段排序契约：结合前端排序规则（{@link #getOrderFieldMap()}）与各表可排序字段配置
+ * （{@link #getOrderMainFieldsMap()}），由 {@link #initOrderParam()} 按升序/降序分组并转为下划线 SQL 排序字段。
  * </p>
  *
  * @author maozi
@@ -26,57 +24,63 @@ import java.util.Map;
  */
 public interface OrderParam {
 
-    /** 排序字段 key：创建时间（构建排序条件时转换为下划线列名 create_time） */
+    /** 排序字段 key：创建时间（构建排序条件时转为列名 create_time） */
     String CREATE_TIME_KEY = "createTime";
 
-    /** 排序字段 key：更新时间（构建排序条件时转换为下划线列名 update_time） */
+    /** 排序字段 key：更新时间（构建排序条件时转为列名 update_time） */
     String UPDATE_TIME_KEY = "updateTime";
 
     /**
-     * 获取排序字段映射
+     * 获取前端传入的排序字段映射
+     * <p>
+     * 允许返回 {@code null} 或空 Map，表示全部使用默认排序规则。
+     * </p>
      *
-     * @return key 为排序字段，value 为排序方向（true 降序、false 升序、null 不排序）
+     * @return key 为排序字段名，value 为排序方向（{@code true} 降序、{@code false} 升序、{@code null} 不排序）
      */
     @Schema(description = "排序组件 key:排序字段"
             + " value: true降序、false升序、null不做排序、空字符串字段")
     Map<String, Boolean> getOrderFieldMap();
 
     /**
-     * 获取主表可排序字段映射
+     * 获取各表可排序字段及默认排序方向映射
+     * <p>
+     * 实现类须保证外层及内层 Map 均非 {@code null}（否则 {@link #initOrderParam()} 会抛出空指针异常）。
+     * </p>
      *
-     * @return key 为主表别名，value 为该表下可排序的字段及默认排序方向
+     * @return key 为表别名，value 为该表可排序字段及默认排序方向（{@code true} 降序、{@code false} 升序、{@code null} 默认不排序）
      */
     @JsonIgnore
     Map<String, Map<String, Boolean>> getOrderMainFieldsMap();
 
     /**
-     * 获取升序排序字段映射
+     * 获取升序排序字段映射（由 {@link #initOrderParam()} 计算并写入）
      *
-     * @return key 为主表别名，value 为该表下需要升序排序的字段列表
+     * @return key 为表别名，value 为该表升序 SQL 排序字段列表
      */
     @JsonIgnore
     Map<String, List<String>> getOrderAscFieldsMap();
 
     /**
-     * 设置升序排序字段映射
+     * 设置升序排序字段映射（供 {@link #initOrderParam()} 回写结果）
      *
-     * @param orderAscFieldsMap 升序排序字段映射
+     * @param orderAscFieldsMap key 为表别名、value 为升序 SQL 排序字段列表的映射
      */
     @JsonIgnore
     void setOrderAscFieldsMap(Map<String, List<String>> orderAscFieldsMap);
 
     /**
-     * 获取降序排序字段映射
+     * 获取降序排序字段映射（由 {@link #initOrderParam()} 计算并写入）
      *
-     * @return key 为主表别名，value 为该表下需要降序排序的字段列表
+     * @return key 为表别名，value 为该表降序 SQL 排序字段列表
      */
     @JsonIgnore
     Map<String, List<String>> getOrderDescFieldsMap();
 
     /**
-     * 设置降序排序字段映射
+     * 设置降序排序字段映射（供 {@link #initOrderParam()} 回写结果）
      *
-     * @param orderDescFieldsMap 降序排序字段映射
+     * @param orderDescFieldsMap key 为表别名、value 为降序 SQL 排序字段列表的映射
      */
     @JsonIgnore
     void setOrderDescFieldsMap(Map<String, List<String>> orderDescFieldsMap);
@@ -84,8 +88,8 @@ public interface OrderParam {
     /**
      * 初始化排序参数
      * <p>
-     * 遍历主表可排序字段，结合前端传入的排序规则，将排序字段按升序/降序分组，
-     * 并转换为 "表别名.下划线字段名" 格式存储。
+     * 遍历 {@link #getOrderMainFieldsMap()}，优先采用前端排序方向，按升序/降序分组并转为
+     * {@code 下划线表别名.下划线字段名} 格式（表别名为空时退化为空字符串），回写至升降序字段映射。
      * </p>
      */
     default void initOrderParam() {
@@ -98,7 +102,7 @@ public interface OrderParam {
 
         Map<String, List<String>> orderDescFieldsMap = CollectionUtil.newHashMap(orderMainFieldsMapSize);
 
-        // 前端传入的排序规则（无状态取值），循环外获取一次即可；未传入时使用不可变空 Map 避免空指针与冗余分配
+        // 前端未传排序规则时以空 Map 兜底，避免循环内判空
         Map<String, Boolean> orderFieldMap = getOrderFieldMap();
         if (CollectionUtil.isEmpty(orderFieldMap)) {
             orderFieldMap = Collections.emptyMap();
@@ -116,7 +120,7 @@ public interface OrderParam {
 
             List<String> orderDescFields = CollectionUtil.newArrayList(orderMainFieldsSize);
 
-            // 表别名及其判空结果仅取决于当前主表，内层循环外计算一次
+            // 表别名转下划线，供内层字段拼接复用
             boolean keyEmpty = StringUtils.isEmpty(key);
             String underlineCase = StrUtil.toUnderlineCase(key);
 
@@ -124,14 +128,13 @@ public interface OrderParam {
 
                 String orderMainField = orderMainFieldEntry.getKey();
 
-                // 优先使用前端传入的排序方向，未指定时使用字段默认排序方向
+                // 优先采用前端传入的排序方向，未传该字段时回退到默认方向
                 Boolean orderMainFieldValue =
                         orderFieldMap.getOrDefault(orderMainField, orderMainFieldEntry.getValue());
 
                 if (ObjectUtil.isNotNull(orderMainFieldValue)) {
 
-                    // 表别名非空时拼接为 "表别名.下划线字段名"；
-                    // 为空时仅取表别名的下划线形式（结果不含字段名）
+                    // 表别名非空时拼接为 "下划线表别名.下划线字段名"，为空时退化为空字符串
                     String field = keyEmpty
                             ? underlineCase
                             : String.join(SymbolConstant.DOT, underlineCase, StrUtil.toUnderlineCase(orderMainField));

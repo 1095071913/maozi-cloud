@@ -13,20 +13,11 @@ import org.springframework.core.type.filter.AnnotationTypeFilter;
 import org.springframework.stereotype.Component;
 
 /**
- * 单体服务 {@code @RemoteService} 本地 Bean 注册器。
+ * 单体服务 {@code @RemoteService} 本地 Bean 注册器
  * <p>
- * 单体服务（maozi-cloud-all-service）不引入 maozi-cloud-service-distributed（Dubbo 模块），
- * {@link RemoteService} 标注的 RPC 实现类不会被任何处理器注册为 Spring Bean，
- * 导致 {@code @RemoteResource} 字段即使有处理器也找不到可注入的实例。
- * </p>
- * <p>
- * 本注册器在 Bean 定义阶段扫描 {@link RemoteService} 类并注册为本地 Bean，
- * 使 {@code @RemoteResource} 字段可按接口类型从本地容器获取实例。
- * 注册时设 {@code autowireCandidate = false}，与分布式模块的
- * {@code RemoteServiceBeanPostProcessor} 行为保持一致：RPC 实现类仅供
- * {@code @RemoteResource} 按字段类型获取，不参与按类型自动装配，避免与同容器
- * 并存的业务 {@code @Service} Bean（如 {@code RpcUserServiceImpl} 复用的
- * {@code UserServiceImpl}）形成多余装配候选。
+ * 单体服务未引入 Dubbo 模块，本注册器在 Bean 定义阶段扫描 {@link RemoteService} 实现类并注册为本地 Bean，
+ * 同时设为 {@code autowireCandidate = false}（与分布式模式一致），仅由 {@code @RemoteResource} 按类型获取，
+ * 避免与同容器的业务 {@code @Service} Bean 产生多余自动装配候选。
  * </p>
  *
  * @author maozi
@@ -39,11 +30,10 @@ public class LocalRemoteServiceRegistrar implements BeanDefinitionRegistryPostPr
     private static final String BASE_PACKAGE = ApplicationEnvironmentContext.PACKAGE_PREFIX;
 
     /**
-     * 扫描 {@link RemoteService} 类并注册为本地 Bean 定义。
+     * 扫描 {@link RemoteService} 实现类并注册为本地 Bean 定义
      * <p>
-     * 使用 {@link ClassPathScanningCandidateComponentProvider} 按注解过滤，
-     * 关闭默认的 {@code @Component} 过滤器以精确匹配 {@link RemoteService}。
-     * 每个候选设 {@code autowireCandidate = false} 后注册，不参与按类型自动装配。
+     * 关闭默认 {@code @Component} 过滤器以精确匹配 {@link RemoteService}，
+     * 注册时设 {@code autowireCandidate = false}，不参与按类型自动装配。
      * </p>
      *
      * @param registry Bean 定义注册表

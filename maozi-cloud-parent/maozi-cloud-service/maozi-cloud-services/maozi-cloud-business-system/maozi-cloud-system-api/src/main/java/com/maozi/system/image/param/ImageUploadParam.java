@@ -13,11 +13,7 @@ import java.util.List;
 /**
  * 图片上传参数
  * <p>
- * 用于接收 multipart/form-data 形式提交的一个或多个图片文件
- * （表单字段名 files，重复该字段即可上传多张图片），
- * 通过 {@link ImageFile} 注解校验每个上传文件必须为图片格式，
- * 保存路径必填，作为对象存储的目录前缀。
- * （仅用于 HTTP 表单参数接收，不做 Java 序列化，不实现 Serializable）
+ * 接收 multipart/form-data 表单提交的图片文件列表与对象存储目录前缀；仅用于 HTTP 表单绑定，不实现 {@link java.io.Serializable}。
  * </p>
  *
  * @author maozi
@@ -28,12 +24,12 @@ import java.util.List;
 @AllArgsConstructor
 public class ImageUploadParam {
 
-    /** 上传的图片文件列表 */
+    /** 上传的图片文件列表（必填，每项通过 {@link ImageFile} 校验为图片格式） */
     @Schema(description = "上传的图片文件列表")
     @NotEmpty(message = "上传文件不能为空")
     private List<@ImageFile MultipartFile> files;
 
-    /** 保存路径，作为对象存储的目录前缀，如 avatar、product/banner */
+    /** 保存路径（必填，对象存储目录前缀，如 avatar、product/banner） */
     @Schema(description = "保存路径（对象存储目录前缀）", requiredMode = Schema.RequiredMode.REQUIRED)
     @NotEmpty(message = "保存路径不能为空")
     private String path;

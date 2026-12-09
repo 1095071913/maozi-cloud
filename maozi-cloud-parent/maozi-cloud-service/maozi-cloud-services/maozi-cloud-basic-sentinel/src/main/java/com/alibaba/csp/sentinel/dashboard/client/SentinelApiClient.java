@@ -231,12 +231,7 @@ public class SentinelApiClient {
         this.appManagement = appManagement;
     }
 
-    /**
-     * 创建并启动底层异步 HTTP 客户端，禁用重定向。
-     * <p>
-     * 客户端的创建与启动属于初始化逻辑，放在 init 方法中而不是构造方法里。
-     * </p>
-     */
+    /** 创建并启动底层异步 HTTP 客户端（禁用重定向），在 Bean 初始化阶段执行。 */
     @PostConstruct
     public void init() {
         IOReactorConfig ioConfig = IOReactorConfig.custom()
@@ -246,7 +241,12 @@ public class SentinelApiClient {
                 .build();
         httpClient = HttpAsyncClients.custom()
                 .setRedirectStrategy(new DefaultRedirectStrategy() {
-                    /** 始终返回 false，禁用 Sentinel 客户端命令请求的重定向。 */
+                    /**
+                     * 禁用 Sentinel 客户端命令请求的重定向。
+                     *
+                     * @param method HTTP 请求方法
+                     * @return 始终返回 false
+                     */
                     @Override
                     protected boolean isRedirectable(final String method) {
                         return false;
@@ -282,7 +282,7 @@ public class SentinelApiClient {
     }
 
     /**
-     * 判断注册机器的客户端版本是否支持以 POST 方式接收命令（>= 1.6.0）。
+     * 判断注册机器的客户端版本是否支持以 POST 方式接收命令（{@code >= 1.6.0}）。
      *
      * @param app  目标应用名
      * @param ip   目标节点 IP
@@ -323,7 +323,6 @@ public class SentinelApiClient {
     private StringBuilder queryString(Map<String, String> params) {
         StringBuilder queryStringBuilder = new StringBuilder();
         for (Entry<String, String> entry : params.entrySet()) {
-            // 缓存 entry 的值，避免同一轮循环内重复调用
             String entryValue = entry.getValue();
             if (StringUtil.isEmpty(entryValue)) {
                 continue;
@@ -382,7 +381,7 @@ public class SentinelApiClient {
     }
 
     /**
-     * 使用从 Content-Type 请求头解析出的字符集读取响应体，解析失败时回退为默认字符集。
+     * 使用从 Content-Type 响应头解析出的字符集读取响应体，解析失败时回退为默认字符集。
      *
      * @param response HTTP 响应
      * @return 响应体字符串
@@ -500,7 +499,11 @@ public class SentinelApiClient {
     private CompletableFuture<String> executeCommand(HttpUriRequest request) {
         CompletableFuture<String> future = new CompletableFuture<>();
         httpClient.execute(request, new FutureCallback<HttpResponse>() {
-            /** 2xx 响应以响应体完成 future，否则以对应异常使其失败。 */
+            /**
+             * 处理 HTTP 响应：2xx 状态码以响应体完成 future，否则以对应异常使其失败。
+             *
+             * @param response HTTP 响应对象
+             */
             @Override
             public void completed(final HttpResponse response) {
                 int statusCode = response.getStatusLine().getStatusCode();
@@ -519,7 +522,11 @@ public class SentinelApiClient {
                 }
             }
 
-            /** 请求异常时以该异常使 future 失败并记录日志。 */
+            /**
+             * 处理请求异常：以该异常使 future 失败并记录错误日志。
+             *
+             * @param ex 请求执行异常
+             */
             @Override
             public void failed(final Exception ex) {
                 future.completeExceptionally(ex);
@@ -788,7 +795,7 @@ public class SentinelApiClient {
     }
 
     /**
-     * 获取指定机器的全部授权规则。
+     * 获取指定机器的全部授权规则并转换为实体，获取失败时返回空列表。
      *
      * @param app  应用名
      * @param ip   机器客户端 IP
@@ -807,7 +814,7 @@ public class SentinelApiClient {
     }
 
     /**
-     * 设置机器的流控规则；规则列表为 null 时直接返回，空列表表示清空规则。
+     * 设置机器的流控规则；规则列表为 null 时直接跳过并返回 true，空列表表示清空规则。
      *
      * @param app   应用名
      * @param ip    机器 IP
@@ -834,7 +841,7 @@ public class SentinelApiClient {
     }
 
     /**
-     * 设置机器的降级规则；规则列表为 null 时直接返回，空列表表示清空规则。
+     * 设置机器的降级规则；规则列表为 null 时直接跳过并返回 true，空列表表示清空规则。
      *
      * @param app   应用名
      * @param ip    机器 IP
@@ -847,7 +854,7 @@ public class SentinelApiClient {
     }
 
     /**
-     * 设置机器的系统规则；规则列表为 null 时直接返回，空列表表示清空规则。
+     * 设置机器的系统规则；规则列表为 null 时直接跳过并返回 true，空列表表示清空规则。
      *
      * @param app   应用名
      * @param ip    机器 IP
@@ -860,7 +867,7 @@ public class SentinelApiClient {
     }
 
     /**
-     * 设置机器的授权规则；规则列表为 null 时直接返回，空列表表示清空规则。
+     * 设置机器的授权规则；规则列表为 null 时直接跳过并返回 true，空列表表示清空规则。
      *
      * @param app   应用名
      * @param ip    机器 IP
@@ -907,8 +914,6 @@ public class SentinelApiClient {
             return AsyncUtils.newFailedFuture(ex);
         }
     }
-
-    // 集群相关
 
     /**
      * 获取机器当前的集群模式状态。
@@ -1052,7 +1057,6 @@ public class SentinelApiClient {
         if (StringUtil.isBlank(ip) || port <= 0 || config == null) {
             return AsyncUtils.newFailedFuture(new IllegalArgumentException(INVALID_PARAMETER_MSG));
         }
-        // 缓存服务端通信端口与空闲超时秒数，避免判空校验与组装参数时重复调用 getter
         Integer configPort = config.getPort();
         Integer idleSeconds = config.getIdleSeconds();
         if (configPort == null || idleSeconds == null) {

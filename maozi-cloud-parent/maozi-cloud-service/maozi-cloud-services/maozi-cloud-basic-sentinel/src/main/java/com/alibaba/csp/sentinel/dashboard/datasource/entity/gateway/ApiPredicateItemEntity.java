@@ -32,13 +32,23 @@ public class ApiPredicateItemEntity extends BasePatternItemEntity {
     public ApiPredicateItemEntity() {
     }
 
-    /** 以指定匹配模式与匹配策略构造条目。 */
+    /**
+     * 以指定匹配模式与匹配策略构造条目。
+     *
+     * @param pattern       请求匹配模式
+     * @param matchStrategy 匹配策略
+     */
     public ApiPredicateItemEntity(String pattern, int matchStrategy) {
         this.pattern = pattern;
         this.matchStrategy = matchStrategy;
     }
 
-    /** 判断指定对象是否与本条目的匹配模式和匹配策略相同。 */
+    /**
+     * 判断指定对象是否与本条目的匹配模式和匹配策略相同。
+     *
+     * @param o 待比较对象
+     * @return 匹配模式与匹配策略均相同返回 true，否则返回 false
+     */
     @Override
     public boolean equals(Object o) {
         if (this == o) {

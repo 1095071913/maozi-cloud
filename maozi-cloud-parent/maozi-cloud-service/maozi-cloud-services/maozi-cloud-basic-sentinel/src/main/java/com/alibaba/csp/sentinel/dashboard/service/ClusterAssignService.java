@@ -33,28 +33,31 @@ public interface ClusterAssignService {
     /**
      * 解绑指定的集群服务端及其客户端。
      *
-     * @param app 应用名
-     * @param machineId 有效的机器 ID（{@code host@commandPort}）
+     * @param app       应用名，不能为空白
+     * @param machineId 有效的机器 ID（{@code host@commandPort} 或外部服务端 {@code ip:port}），不能为空白
      * @return 分配结果
+     * @throws IllegalArgumentException 参数为空白时抛出
      */
     ClusterAppAssignResultVO unbindClusterServer(String app, String machineId);
 
     /**
      * 解绑一组集群服务端及其客户端。
      *
-     * @param app 应用名
-     * @param machineIdSet 有效机器 ID（{@code host@commandPort}）集合
+     * @param app          应用名，不能为空白
+     * @param machineIdSet 有效机器 ID 集合，不能为空
      * @return 分配结果
+     * @throws IllegalArgumentException 参数为空或空白时抛出
      */
     ClusterAppAssignResultVO unbindClusterServers(String app, Set<String> machineIdSet);
 
     /**
      * 为指定应用执行集群服务端与客户端的分配。
      *
-     * @param app 应用名
-     * @param clusterMap 集群分配映射（服务端 -> 客户端）
-     * @param remainingSet 未分配的机器 ID 集合
+     * @param app          应用名，不能为空白
+     * @param clusterMap   集群分配映射（服务端 → 客户端），不能为 null
+     * @param remainingSet 未分配的机器 ID 集合，可为空
      * @return 分配结果
+     * @throws IllegalArgumentException 参数为空或空白时抛出
      */
     ClusterAppAssignResultVO applyAssignToApp(String app, List<ClusterAppAssignMap> clusterMap,
             Set<String> remainingSet);

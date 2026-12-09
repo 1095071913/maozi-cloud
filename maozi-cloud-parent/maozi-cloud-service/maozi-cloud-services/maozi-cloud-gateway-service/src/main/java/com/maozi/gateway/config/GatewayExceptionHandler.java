@@ -37,18 +37,11 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * 网关全局异常处理器。
+ * 网关全局异常处理器
  * <p>
- * 实现 ErrorWebExceptionHandler 接口，统一处理网关层所有异常：
- * - 客户端断连异常（AbortedException）：不记录错误日志，直接透传；
- * - 服务未找到异常（NotFoundException）：返回服务不存在的错误响应；
- * - Sentinel 限流异常（BlockException）：返回限流错误响应；
- * - 其他未知异常：返回系统内部错误响应。
- * 同时记录详细的错误日志，包含请求 IP、URL、方法、异常信息等。
- * </p>
- * <p>
- * 实例由 {@link GatewayExceptionConfig} 创建并注入视图解析器与消息读写器，不作为容器组件扫描，
- * 避免出现一个未注入读写器的多余实例。
+ * 统一处理网关层异常并记录错误日志：透传客户端断连（{@link AbortedException}），
+ * 将服务未找到（{@link NotFoundException}）、Sentinel 限流（{@link BlockException}）
+ * 及其他异常转为标准 JSON 错误响应。实例由 {@link GatewayExceptionConfig} 装配管理。
  * </p>
  *
  * @author maozi
@@ -91,10 +84,7 @@ public class GatewayExceptionHandler implements ErrorWebExceptionHandler {
     }
 
     /**
-     * 渲染错误响应。
-     * <p>
-     * 以传入的异常处理结果构造 JSON 格式的错误响应返回给客户端。
-     * </p>
+     * 将异常处理结果渲染为 JSON 格式的 ServerResponse
      *
      * @param result 异常处理结果
      * @return 包含错误信息的 ServerResponse
@@ -105,7 +95,7 @@ public class GatewayExceptionHandler implements ErrorWebExceptionHandler {
     }
 
     /**
-     * 将 ServerResponse 写入到 ServerWebExchange 中。
+     * 将 ServerResponse 写入到 ServerWebExchange 中
      *
      * @param exchange 服务端 Web 交换上下文
      * @param response 要写入的服务端响应
@@ -117,10 +107,7 @@ public class GatewayExceptionHandler implements ErrorWebExceptionHandler {
     }
 
     /**
-     * ServerResponse 上下文实现类。
-     * <p>
-     * 提供消息写入器和视图解析器给 ServerResponse 使用。
-     * </p>
+     * 为 ServerResponse 提供消息写入器与视图解析器的上下文实现
      *
      * @author maozi
      * @date 2026/11/08
@@ -170,59 +157,50 @@ public class GatewayExceptionHandler implements ErrorWebExceptionHandler {
             return Mono.error(e);
         }
 
-        // OpenTelemetry 未生成有效 traceId 时，解析自定义 traceId 写入 MDC；
-        // OTel 已有则由其 MDC 集成接管，不覆盖
+        // OpenTelemetry 未生成有效 traceId 时写入自定义 traceId 到 MDC，避免覆盖 OTel 托管值
         String traceId = WebUtil.resolveTraceId(request);
         if (Objects.nonNull(traceId)) {
             MDC.put(TraceIdContext.MDC_TRACE_ID_KEY, traceId);
         }
 
-        // 根据异常类型构建的错误响应
         ErrorResult<?> result;
 
         try {
 
-            // 构建错误日志信息
+            // 收集请求基本信息并按异常类型构建错误响应
             Map<String, String> logs = new LinkedHashMap<>(LOG_MAP_INITIAL_CAPACITY);
-
-            // 记录请求基本信息（类型、IP、URL、方法）
             logs.put(LogTag.TYPE, LogCommonTypeEnum.GATEWAY.getDesc());
             logs.put(LogTag.IP, WebUtil.getRequestHost(request));
             logs.put(LogTag.URL, request.getURI().toString());
             logs.put(LogTag.METHOD, Objects.requireNonNull(request.getMethod()).toString());
 
-            // 根据异常类型构建不同的错误响应
             if (e instanceof NotFoundException) {
-                // 服务未找到异常
                 result = ResultUtil.error(SystemErrorCode.SERVICE_NOT_EXIST_ERROR)
                         .setHttpCode(SystemErrorCode.SYSTEM_ERROR_DEFAULT_CODE);
 
             } else if (BlockException.isBlockException(e)) {
-                // Sentinel 限流异常
                 result = ResultUtil.error(SystemErrorCode.CURRENT_LIMITING_ERROR)
                         .setHttpCode(SystemErrorCode.CURRENT_LIMITING_ERROR_DEFAULT_CODE);
             } else {
-                // 其他未知系统异常
                 result = ResultUtil.error(SystemErrorCode.SYSTEM_ERROR)
                         .setHttpCode(SystemErrorCode.SYSTEM_ERROR_DEFAULT_CODE);
             }
 
-            // 记录错误响应日志
             LogUtil.error(log, logs, e);
 
         } finally {
-            // 仅清理本方法写入的自定义 traceId，避免在 OTel 已接管 MDC 时误清其 trace_id
+            // 仅清理本方法写入的自定义 traceId，避免误清 OTel 托管的 MDC
             if (Objects.nonNull(traceId)) {
                 MDC.remove(TraceIdContext.MDC_TRACE_ID_KEY);
             }
         }
 
-        // 如果响应已提交（已发送给客户端），则无法修改，直接返回异常
+        // 响应已提交时无法写入错误响应，直接透传异常
         if (exchange.getResponse().isCommitted()) {
             return Mono.error(e);
         }
 
-        // 创建新的 ServerRequest 并路由到错误响应处理器
+        // 渲染并写入 JSON 错误响应
         ServerRequest newRequest = ServerRequest.create(exchange, this.messageReaders);
         return RouterFunctions.route(RequestPredicates.all(), req -> renderErrorResponse(result))
                 .route(newRequest)

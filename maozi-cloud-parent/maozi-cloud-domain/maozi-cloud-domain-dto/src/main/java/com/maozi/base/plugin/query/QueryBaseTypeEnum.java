@@ -3,11 +3,7 @@ package com.maozi.base.plugin.query;
 import lombok.Getter;
 
 /**
- * 查询基础类型枚举
- * <p>
- * 定义支持的查询条件类型，
- * 包括等于、模糊查询、范围等值查询、不等于、大于等于、小于等于。
- * </p>
+ * 查询基础类型枚举，定义动态查询支持的条件操作符
  *
  * @author maozi
  * @date 2026/11/08

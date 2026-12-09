@@ -51,7 +51,11 @@ public class ChatConversationServiceImpl
     /** 对话记忆，用于删除会话时清空该会话的对话记忆 */
     private final ChatMemory chatMemory;
 
-    /** 获取资源名称 */
+    /**
+     * 获取资源名称
+     *
+     * @return 资源名称
+     */
     @Override
     public String getResourceName() {
         return RESOURCE_NAME;
@@ -154,8 +158,7 @@ public class ChatConversationServiceImpl
             throw new BusinessResultException("标题不能大于" + TITLE_MAX_LENGTH + "字符");
         }
 
-        // 仅更新标题；更新条件限定会话 ID 与归属用户，
-        // 归属用户取值与列表、删除接口保持一致
+        // 按会话 ID 与归属用户双重限定，仅更新标题
         LambdaUpdateWrapper<ChatConversationDO> wrapper = Wrappers.lambdaUpdate();
         wrapper.eq(ChatConversationDO::getId, conversationId);
         wrapper.eq(ChatConversationDO::getUserId, CurrentUserInfoContext.CONTEXT.get(CurrentUserInfoDTO::getUserId));

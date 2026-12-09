@@ -90,7 +90,7 @@ public class ResourceController {
         if (StringUtil.isNotEmpty(searchKey)) {
             String lowerSearchKey = searchKey.toLowerCase(Locale.ROOT);
             nodeVos = nodeVos.stream()
-                    // 客户端上报的资源名可能为空，缓存后判空再匹配，避免 NPE 与重复调用 getter
+                    // 客户端上报的资源名可能为空，判空后再匹配
                     .filter(node -> {
                         String resource = node.getResource();
                         return resource != null && resource.toLowerCase(Locale.ROOT).contains(lowerSearchKey);

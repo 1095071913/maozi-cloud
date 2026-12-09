@@ -22,7 +22,7 @@ import java.util.List;
 @Tag(name = "文件存储模块")
 public interface RestImageService {
 
-    /** 基础路径常量，图片模块的统一请求路径前缀 */
+    /** 图片模块请求路径前缀 */
     String PATH = "/image";
 
     /**
@@ -32,9 +32,8 @@ public interface RestImageService {
      * 保存路径（表单字段 path，必填）作为对象存储的目录前缀。
      * </p>
      *
-     * @param param 图片上传参数，包含上传的图片文件列表与保存路径（目录前缀，必填）
-     * @return 上传结果列表，每张图片对应一项，
-     * 包含文件原始名称、对象存储路径、访问地址与文件大小
+     * @param param 图片上传参数（含文件列表与保存路径）
+     * @return 上传结果列表（每张图片对应一项）
      */
     @Post(value = PATH + "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, description = "图片上传")
     AbstractBaseResult<List<ImageUploadResult>> uploadResult(@Valid ImageUploadParam param);

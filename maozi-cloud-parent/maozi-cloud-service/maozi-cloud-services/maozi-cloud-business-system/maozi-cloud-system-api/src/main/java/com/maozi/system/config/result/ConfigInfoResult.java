@@ -14,8 +14,7 @@ import java.io.Serializable;
 /**
  * 全局配置详情展示对象
  * <p>
- * 用于全局配置详情接口的返回数据封装，
- * 包含配置名称、别名、类型、配置值、排序值与状态等属性（配置 ID 不对外输出）。
+ * 配置 ID 仅用于内部映射，JSON 序列化时不对外输出。
  * </p>
  *
  * @author maozi
@@ -54,7 +53,7 @@ public class ConfigInfoResult implements Serializable {
     @Schema(description = "排序")
     private Integer sort;
 
-    /** 状态（启用/禁用） */
+    /** 状态（启用/禁用，以整数形式序列化） */
     @Schema(description = "状态")
     @JsonFormat(shape = JsonFormat.Shape.NUMBER_INT)
     private StatusEnum status;

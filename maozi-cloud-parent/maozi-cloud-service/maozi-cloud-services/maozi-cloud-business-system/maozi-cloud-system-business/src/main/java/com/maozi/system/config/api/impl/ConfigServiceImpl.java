@@ -37,7 +37,11 @@ public class ConfigServiceImpl extends BaseServiceImpl<ConfigMapper, ConfigDO> i
     /** 资源名称后缀：类型，用于异常提示信息 */
     private static final String RESOURCE_SUFFIX_TYPE = "类型";
 
-    /** 获取资源名称 */
+    /**
+     * 获取资源名称
+     *
+     * @return 资源名称
+     */
     @Override
     public String getResourceName() {
         return RESOURCE_NAME;
@@ -45,12 +49,10 @@ public class ConfigServiceImpl extends BaseServiceImpl<ConfigMapper, ConfigDO> i
 
     /**
      * 根据配置名称获取配置信息
-     * <p>
-     * 配置名称为空时抛出业务异常。
-     * </p>
      *
      * @param name 配置名称
      * @return 配置信息，包含配置 ID、名称、别名与配置值；配置不存在时返回 null
+     * @throws com.maozi.common.result.error.exception.BusinessResultException 配置名称为空或空白串时抛出
      */
     @Override
     public ConfigDropDownResult commonGetConfigByName(String name) {
@@ -61,7 +63,6 @@ public class ConfigServiceImpl extends BaseServiceImpl<ConfigMapper, ConfigDO> i
 
         LambdaQueryWrapper<ConfigDO> wrapper = Wrappers.lambdaQuery();
 
-        // 仅查询ID、名称、别名和配置值字段
         wrapper.select(ConfigDO::getId, ConfigDO::getName, ConfigDO::getAlias, ConfigDO::getValue);
         wrapper.eq(ConfigDO::getName, name);
 
@@ -78,11 +79,12 @@ public class ConfigServiceImpl extends BaseServiceImpl<ConfigMapper, ConfigDO> i
     /**
      * 根据配置类型获取启用状态的下拉列表数据
      * <p>
-     * 配置类型为空时抛出业务异常。
+     * 按排序序号升序、创建时间升序排列。
      * </p>
      *
      * @param type 配置类型
      * @return 下拉列表数据，每项包含配置 ID、名称、别名、配置值与排序
+     * @throws com.maozi.common.result.error.exception.BusinessResultException 配置类型为空或空白串时抛出
      */
     public List<ConfigDropDownResult> commonDropDownList(String type) {
 
@@ -92,10 +94,7 @@ public class ConfigServiceImpl extends BaseServiceImpl<ConfigMapper, ConfigDO> i
 
         LambdaQueryWrapper<ConfigDO> wrapper = Wrappers.lambdaQuery();
 
-        // 仅查询ID、名称、别名、配置值和排序字段
         wrapper.select(ConfigDO::getId, ConfigDO::getName, ConfigDO::getAlias, ConfigDO::getValue, ConfigDO::getSort);
-
-        // 根据配置类型筛选启用状态的配置
         wrapper.eq(ConfigDO::getType, type);
 
         wrapper.eq(ConfigDO::getStatus, StatusEnum.ENABLE);
@@ -110,12 +109,13 @@ public class ConfigServiceImpl extends BaseServiceImpl<ConfigMapper, ConfigDO> i
      * 保存/更新配置
      * <p>
      * 传入配置名称时校验其唯一性，更新时排除自身记录；
-     * 新增或更新的校验由基类 saveUpdate 完成。
+     * 其余新增或更新校验由基类 {@code saveUpdate} 完成。
      * </p>
      *
      * @param id    配置 ID，为空时执行新增
      * @param param 配置保存/更新参数
      * @return 新增或更新后的配置 ID
+     * @throws com.maozi.common.result.error.exception.BusinessResultException 参数为空、配置名称为空白串、名称重复或更新记录不存在时抛出
      */
     @Transactional(rollbackFor = Exception.class)
     public Long commonSaveUpdate(Long id, ConfigSaveUpdateParam param) {

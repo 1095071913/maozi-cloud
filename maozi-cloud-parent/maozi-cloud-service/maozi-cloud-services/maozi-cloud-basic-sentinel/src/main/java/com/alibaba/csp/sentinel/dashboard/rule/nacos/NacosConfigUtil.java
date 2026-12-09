@@ -29,9 +29,10 @@ import java.util.concurrent.TimeUnit;
 /**
  * Nacos 规则持久化工具类。
  * <p>
- * 各规则类型的 DataId 为 {@code appName + DATA_ID_POSTFIX} 加 {@code .json}
- * 后缀，如 {@code foo-app-flow-rules.json}。配置内容为格式化的 JSON，
- * 并以 {@code json} 配置类型发布。
+ * 规则配置的 DataId 为 {@code appName + 对应 *_DATA_ID_POSTFIX}（常规规则后缀已含 {@code .json}，
+ * 如 {@code foo-app-flow-rules.json}；集群配置后缀不含 {@code .json}）。
+ * 规则发布时以格式化 JSON 及 {@code json} 配置类型写入 Nacos。
+ * </p>
  *
  * @author maozi
  * @date 2026/11/08
@@ -77,10 +78,8 @@ public final class NacosConfigUtil {
     private static final String SNAPSHOT_KEY_SEPARATOR = "@";
 
     /**
-     * 发布快照的存活时间：{@link ConfigService#getConfig} 读取的是本地客户端
-     * 缓存，该缓存依赖服务端推送刷新，发布后立即读取可能返回旧的缓存内容
-     * （前端保存后会立刻刷新规则列表，曾导致修改"看似未生效"需手动刷新）。
-     * 发布成功后的这段短时间内改读刚发布内容的快照。
+     * 发布快照的存活时间（毫秒）：规避 {@link ConfigService#getConfig} 本地缓存
+     * 异步刷新导致发布后立即读取到旧值的问题。
      */
     private static final long SNAPSHOT_TTL_MS = 5000L;
 
@@ -106,7 +105,12 @@ public final class NacosConfigUtil {
         /** 发布时刻的单调时钟纳秒数。 */
         private final long publishTimeNanos;
 
-        /** 记录发布内容与发布时刻（单调时钟纳秒数）。 */
+        /**
+         * 构造发布快照记录。
+         *
+         * @param content          发布的配置内容
+         * @param publishTimeNanos 发布时刻的单调时钟纳秒数
+         */
         private PublishSnapshot(String content, long publishTimeNanos) {
             this.content = content;
             this.publishTimeNanos = publishTimeNanos;
@@ -114,8 +118,16 @@ public final class NacosConfigUtil {
     }
 
     /**
-     * 将规则以格式化 JSON 发布到 {@code appName + dataIdPostfix}，
-     * Nacos 配置类型标记为 {@code json}；发布失败时抛出异常，不记录发布快照。
+     * 将规则以格式化 JSON 发布到 {@code appName + dataIdPostfix}（配置类型 {@code json}）；
+     * 发布失败时抛出异常且不更新发布快照。
+     *
+     * @param configService Nacos 配置服务
+     * @param appName       应用名，不能为空
+     * @param dataIdPostfix DataId 后缀
+     * @param group         配置分组
+     * @param rules         待序列化的规则对象
+     * @throws IllegalArgumentException {@code appName} 为空时抛出
+     * @throws NacosException           发布配置失败或与 Nacos 通信异常时抛出
      */
     public static void publishJsonConfig(ConfigService configService, String appName,
             String dataIdPostfix, String group, Object rules) throws NacosException {
@@ -133,8 +145,17 @@ public final class NacosConfigUtil {
     }
 
     /**
-     * 读取配置内容：刚发布内容的快照仍有效时（见 {@link #SNAPSHOT_TTL_MS}）
-     * 直接返回快照，否则回退到 {@link ConfigService#getConfig}；过期快照读取时顺手清理。
+     * 读取配置内容：若发布快照仍在 {@link #SNAPSHOT_TTL_MS} 有效期内则直接返回快照，
+     * 否则清理过期快照并回退到 {@link ConfigService#getConfig}。
+     *
+     * @param configService Nacos 配置服务，不能为 {@code null}
+     * @param appName       应用名，不能为空
+     * @param dataIdPostfix DataId 后缀
+     * @param group         配置分组
+     * @param timeoutMs     读取 Nacos 配置的超时时间（毫秒）
+     * @return 配置内容，不存在时返回 {@code null}
+     * @throws IllegalArgumentException {@code configService} 为 {@code null} 或 {@code appName} 为空时抛出
+     * @throws NacosException           从 Nacos 读取配置失败时抛出
      */
     public static String readFreshConfig(ConfigService configService, String appName,
             String dataIdPostfix, String group, long timeoutMs) throws NacosException {
@@ -154,7 +175,13 @@ public final class NacosConfigUtil {
         return configService.getConfig(dataId, group, timeoutMs);
     }
 
-    /** 生成 {@code dataId@group} 形式的快照缓存 key。 */
+    /**
+     * 生成 {@code dataId@group} 形式的快照缓存 key。
+     *
+     * @param dataId 配置 DataId
+     * @param group  配置分组
+     * @return 快照缓存 key
+     */
     private static String snapshotKey(String dataId, String group) {
         return dataId + SNAPSHOT_KEY_SEPARATOR + group;
     }

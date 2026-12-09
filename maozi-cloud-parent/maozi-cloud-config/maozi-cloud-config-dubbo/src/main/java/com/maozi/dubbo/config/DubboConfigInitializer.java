@@ -10,10 +10,9 @@ import java.util.Properties;
 /**
  * Dubbo 运行时配置初始化器
  * <p>
- * 通过 SPI 机制被 {@code BaseApplication} 加载，将 Dubbo 共享配置文件
- * {@code cloud-dubbo.yml} 前插到 {@code spring.config.import} 导入列表，
- * 并屏蔽无官方关闭开关的 Dubbo 启动 banner：将其日志记录器设为 OFF 迫使
- * banner 走标准输出回退路径，再由 {@code BaseApplication} 的统一过滤列表丢弃。
+ * 通过 SPI 机制被 {@link BaseApplication} 加载，将 Dubbo 共享配置 {@code cloud-dubbo.yml}
+ * 前插到 {@code spring.config.import}，并关闭 Dubbo banner 日志器迫使其走标准输出回退，
+ * 再由 {@link BaseApplication} 的统一过滤列表丢弃。
  * </p>
  *
  * @author maozi
@@ -39,26 +38,23 @@ public class DubboConfigInitializer implements ConfigInitializer {
 
     /**
      * 导入 Dubbo 共享配置文件，并屏蔽 Dubbo 启动 banner 输出
-     * <p>
-     * {@code cloud-dubbo.yml} 以 optional 前缀前插到 {@code spring.config.import}；
-     * {@code logging.level.*} 在环境准备阶段生效（早于 banner 输出监听器），
-     * banner 记录器设为 OFF 后强制走标准输出回退，由 {@code BaseApplication}
-     * 注册的 banner 特征过滤列表丢弃对应输出。
-     * </p>
      *
      * @param properties 系统属性容器
      */
     @Override
     public void initialize(Properties properties) {
 
+        // 将可选的 Dubbo Nacos 共享配置前插到 spring.config.import
         properties.merge(
                 SpringPropertyConstant.SPRING_CONFIG_IMPORT,
                 IMPORTS,
                 (existing, incoming) -> incoming + SymbolConstant.COMMA + existing
         );
 
+        // 关闭 banner 日志记录器，迫使其走标准输出回退路径
         properties.setProperty(LOGGING_LEVEL_PREFIX + WELCOME_LOGO_LOGGER, LOG_LEVEL_OFF);
 
+        // 注册 banner 特征片段，丢弃标准输出回退内容
         BaseApplication.addBannerFilter(BANNER_FLAG);
 
     }

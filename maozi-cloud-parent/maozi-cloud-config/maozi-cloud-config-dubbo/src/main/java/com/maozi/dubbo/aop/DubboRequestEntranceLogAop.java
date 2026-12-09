@@ -14,9 +14,8 @@ import java.util.Objects;
 /**
  * RPC 接口请求入口日志切面
  * <p>
- * 拦截 RPC 接口和基础服务实现类的请求入口，复用
- * {@link AbstractRequestEntranceLogAop} 的统一日志逻辑。非 HTTP 请求时
- * 以 Dubbo 服务地址作为来源记录。
+ * 拦截 RPC 接口和基础服务实现类的请求入口，复用 {@link AbstractRequestEntranceLogAop}
+ * 的统一日志逻辑；仅记录 Dubbo 远程流量，以当前 Dubbo 服务地址作为来源记录。
  * </p>
  *
  * @author maozi
@@ -40,7 +39,7 @@ public class DubboRequestEntranceLogAop extends AbstractRequestEntranceLogAop {
     private static final String POINT = "execution(" + RPC_POINT + ") || execution(" + BASE_RPC_POINT + ")";
 
     /**
-     * 环绕通知，绑定 RPC 切点并委托给基类的统一日志逻辑。
+     * 环绕通知，绑定 RPC 切点并委托给基类的统一日志逻辑
      * <p>
      * 通过 {@link RpcContext} 服务上下文中的远端地址识别 Dubbo 流量，
      * 非 Dubbo 流量（如本地调用）不记录入口日志，直接放行。
@@ -48,7 +47,7 @@ public class DubboRequestEntranceLogAop extends AbstractRequestEntranceLogAop {
      *
      * @param proceedingJoinPoint AOP 连接点
      * @return 业务方法执行结果
-     * @throws Throwable 目标方法抛出的异常
+     * @throws Throwable 非 Dubbo 流量目标方法抛出异常，或 Dubbo 流量触发透传异常 / {@link Error} 时上抛
      */
     @Around(POINT)
     @Override
@@ -73,7 +72,7 @@ public class DubboRequestEntranceLogAop extends AbstractRequestEntranceLogAop {
     }
 
     /**
-     * 返回当前 Dubbo RPC 服务地址，作为非 HTTP 请求的来源记录。
+     * 返回当前 Dubbo RPC 服务地址，作为 RPC 入口日志的来源记录
      *
      * @return 当前 Dubbo 服务地址
      */

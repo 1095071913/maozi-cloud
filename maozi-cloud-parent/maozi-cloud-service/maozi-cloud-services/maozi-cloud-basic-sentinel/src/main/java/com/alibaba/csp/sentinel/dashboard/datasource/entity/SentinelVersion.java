@@ -45,12 +45,25 @@ public class SentinelVersion {
         this(0, 0, 0);
     }
 
-    /** 以指定版本号构造无后缀版本。 */
+    /**
+     * 以指定版本号构造无后缀版本。
+     *
+     * @param major 主版本号
+     * @param minor 次版本号
+     * @param fix   修复版本号
+     */
     public SentinelVersion(int major, int minor, int fix) {
         this(major, minor, fix, null);
     }
 
-    /** 以指定版本号与后缀构造版本。 */
+    /**
+     * 以指定版本号与后缀构造版本。
+     *
+     * @param major   主版本号
+     * @param minor   次版本号
+     * @param fix     修复版本号
+     * @param postfix 版本后缀，可为 null
+     */
     public SentinelVersion(int major, int minor, int fix, String postfix) {
         this.majorVersion = major;
         this.minorVersion = minor;
@@ -58,7 +71,11 @@ public class SentinelVersion {
         this.postfix = postfix;
     }
 
-    /** 获取整数形式的完整版本号：major * 1000000 + minor * 1000 + fix。 */
+    /**
+     * 获取整数形式的完整版本号：{@code major * 1000000 + minor * 1000 + fix}。
+     *
+     * @return 整数形式的完整版本号
+     */
     public int getFullVersion() {
         return majorVersion * MAJOR_VERSION_FACTOR + minorVersion * MINOR_VERSION_FACTOR + fixVersion;
     }
@@ -109,6 +126,9 @@ public class SentinelVersion {
 
     /**
      * 判断当前版本是否大于指定版本；null 版本视为最小版本。
+     *
+     * @param version 待比较的版本
+     * @return 当前版本大于指定版本时返回 true，否则返回 false
      */
     public boolean greaterThan(SentinelVersion version) {
         if (version == null) {
@@ -119,6 +139,9 @@ public class SentinelVersion {
 
     /**
      * 判断当前版本是否大于等于指定版本；null 版本视为最小版本。
+     *
+     * @param version 待比较的版本
+     * @return 当前版本大于等于指定版本时返回 true，否则返回 false
      */
     public boolean greaterOrEqual(SentinelVersion version) {
         if (version == null) {
@@ -127,7 +150,12 @@ public class SentinelVersion {
         return getFullVersion() >= version.getFullVersion();
     }
 
-    /** 判断指定对象是否为各段版本号与后缀均相同的版本。 */
+    /**
+     * 判断指定对象是否为各段版本号与后缀均相同的版本。
+     *
+     * @param o 待比较对象
+     * @return 各段版本号与后缀均相同返回 true，否则返回 false
+     */
     @Override
     public boolean equals(Object o) {
         if (this == o) {

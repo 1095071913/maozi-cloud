@@ -18,18 +18,10 @@ package com.alibaba.csp.sentinel.dashboard.auth;
 import javax.servlet.Filter;
 
 /**
- * <p>用于登录认证的 Servlet 过滤器接口。</p>
- *
- * <p>注意：部分 URL 无需认证，直接放行，包括：</p>
- * <ul>
- * <li>首页地址：{@code /}</li>
- * <li>认证请求地址：{@code /auth/login}、{@code /auth/logout}</li>
- * <li>机器注册地址：{@code /registry/machine}</li>
- * <li>版本查询地址：{@code /version}</li>
- * <li>静态资源</li>
- * </ul>
- * <p>
- * 排除的 URL 与后缀均可在 {@code application.properties} 中配置。
+ * 登录认证 Servlet 过滤器接口。
+ * 首页（{@code /}）、登录登出（{@code /auth/login}、{@code /auth/logout}）、机器注册
+ * （{@code /registry/machine}）、版本查询（{@code /version}）及静态资源等免认证 URL 与后缀
+ * 均可在 {@code application.properties} 中配置放行。
  *
  * @author cdfive
  * @author wxq

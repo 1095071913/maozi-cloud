@@ -37,13 +37,8 @@ public class ReadOnlyMultipartFormDataEndpointConverter extends MappingJackson2H
     /**
      * 判断是否可以读取指定的媒体类型
      * <p>
-     * 仅在以下条件全部满足时才继续委托父类判断，任一不满足直接返回 false：
-     * <ol>
-     *   <li>当前存在 HTTP 请求上下文</li>
-     *   <li>能获取到处理方法信息</li>
-     *   <li>处理方法标注了 {@code @RequestMapping} 注解</li>
-     *   <li>{@code @RequestMapping} 的 consumes 仅声明了 multipart/form-data</li>
-     * </ol>
+     * 仅在当前请求匹配的控制器方法声明了 {@code @RequestMapping} 且 {@code consumes}
+     * 仅包含 {@code multipart/form-data} 时，才委托父类判断。
      * </p>
      *
      * @param type 目标类型

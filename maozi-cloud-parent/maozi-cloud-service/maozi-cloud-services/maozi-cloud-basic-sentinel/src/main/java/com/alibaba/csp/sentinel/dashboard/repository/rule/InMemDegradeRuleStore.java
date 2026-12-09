@@ -32,7 +32,11 @@ public class InMemDegradeRuleStore extends AbstractInMemoryRuleRepository<Degrad
     /** 存储实体的静态 id 生成器。 */
     private static final AtomicLong IDS = new AtomicLong(0);
 
-    /** 使用静态计数器生成下一个自增 id。 */
+    /**
+     * 使用静态计数器生成下一个自增 id。
+     *
+     * @return 下一个自增 id
+     */
     @Override
     protected long nextId() {
         return IDS.incrementAndGet();

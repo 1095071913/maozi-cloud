@@ -30,12 +30,7 @@ public class SwaggerConfigInitializer implements ConfigInitializer {
     private static final String SPRINGDOC_PATHS_TO_EXCLUDE_KEY = "springdoc.paths-to-exclude";
 
     /**
-     * 根据运行环境设置 API 文档开关，并排除内部接口路径。
-     * <p>
-     * 当前环境为生产环境时关闭 {@code springdoc.api-docs.enabled}，
-     * 其余环境开启；同时将 {@code /remote} 前缀路径加入
-     * {@code springdoc.paths-to-exclude}，屏蔽服务间内部调用接口的文档。
-     * </p>
+     * 根据运行环境设置 API 文档开关（prod 关闭、其余开启），并排除内部 /remote 接口路径
      *
      * @param properties 系统属性容器
      */

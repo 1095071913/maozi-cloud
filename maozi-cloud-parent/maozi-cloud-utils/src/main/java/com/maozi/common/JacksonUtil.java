@@ -114,7 +114,14 @@ public final class JacksonUtil {
         // 空字符串反序列化为 null
         module.addDeserializer(String.class, new StdDeserializer<>(String.class) {
 
-            /** 反序列化字符串，并将空字符串转为 null */
+            /**
+             * 反序列化字符串，并将空字符串转为 null
+             *
+             * @param jsonParser JSON 解析器
+             * @param deserializationContext 反序列化上下文
+             * @return 反序列化后的字符串，为空字符串时返回 null
+             * @throws IOException 解析 JSON 流失败时抛出
+             */
             @Override
             public String deserialize(JsonParser jsonParser,
                     DeserializationContext deserializationContext) throws IOException {
@@ -126,8 +133,7 @@ public final class JacksonUtil {
             }
         });
 
-        // LocalDateTime 自定义序列化/反序列化，格式为 yyyy-MM-dd HH:mm:ss.SSS
-        // （空格分隔、含毫秒，不带 T）
+        // LocalDateTime 自定义序列化/反序列化（yyyy-MM-dd HH:mm:ss.SSS，不含 T）
         module.addSerializer(LocalDateTime.class, new LocalDateTimeSerializer(DATE_TIME_FORMATTER));
         module.addDeserializer(LocalDateTime.class, new LocalDateTimeDeserializer(DATE_TIME_FORMATTER));
 
@@ -163,7 +169,7 @@ public final class JacksonUtil {
      * @param jsonString JSON 字符串
      * @param type 目标类型
      * @param <T> 目标类型泛型
-     * @return Java 对象，异常时返回 null
+     * @return Java 对象，入参为空白或异常时返回 null
      */
     public static <T> T jsonToObject(String jsonString, Class<T> type) {
 
@@ -186,11 +192,11 @@ public final class JacksonUtil {
      *
      * @param json JSON 字符串
      * @param <T> 列表元素类型
-     * @return List 对象，异常时返回空列表
+     * @return List 对象，入参为空白或异常时返回空列表
      */
     public static <T> List<T> jsonToList(String json) {
 
-        // readValue(null,...) 抛 IllegalArgumentException 而非 JsonProcessingException，前置判空保证契约
+        // 空白字符串直接返回空列表，避免 readValue 抛异常并记录错误日志
         if (StringUtils.isBlank(json)) {
             return Collections.emptyList();
         }
@@ -211,11 +217,11 @@ public final class JacksonUtil {
      *
      * @param json JSON 字符串
      * @param <T> Map 值类型
-     * @return Map 对象，异常时返回空 Map
+     * @return Map 对象，入参为空白或异常时返回空 Map
      */
     public static <T> Map<String, T> jsonToMap(String json) {
 
-        // readValue(null,...) 抛 IllegalArgumentException 而非 JsonProcessingException，前置判空保证契约
+        // 空白字符串直接返回空 Map，避免 readValue 抛异常并记录错误日志
         if (StringUtils.isBlank(json)) {
             return Collections.emptyMap();
         }
@@ -236,7 +242,7 @@ public final class JacksonUtil {
      *
      * @param data Java 对象
      * @param <T> Map 值类型
-     * @return Map 对象，异常时返回空 Map
+     * @return Map 对象，入参为 null 时返回 null，异常时返回空 Map
      */
     public static <T> Map<String, T> objectToMap(Object data) {
 
@@ -257,7 +263,7 @@ public final class JacksonUtil {
      * @param data Map 数据
      * @param type 目标类型
      * @param <T> 目标类型泛型
-     * @return Java 对象，异常时返回 null
+     * @return Java 对象，入参为 null 或异常时返回 null
      */
     public static <T> T mapToObject(Map<?, ?> data, Class<T> type) {
 
@@ -276,7 +282,7 @@ public final class JacksonUtil {
      * @param data Map 数据
      * @param type 目标类型（含泛型信息）
      * @param <T> 目标类型泛型
-     * @return Java 对象，异常时返回 null
+     * @return Java 对象，入参为 null 或异常时返回 null
      */
     public static <T> T mapToObject(Map<?, ?> data, Type type) {
 
@@ -296,7 +302,7 @@ public final class JacksonUtil {
      *
      * @param data Map 列表
      * @param <T> 目标类型泛型
-     * @return 对象列表，异常时返回空列表
+     * @return 对象列表，入参为 null 时返回 null，异常时返回空列表
      */
     public static <T> List<T> mapListToListObject(List<Map<String, Object>> data) {
 
@@ -315,7 +321,7 @@ public final class JacksonUtil {
      * 将对象列表转换为 Map 列表
      *
      * @param data 对象列表
-     * @return Map 列表，异常时返回空列表
+     * @return Map 列表，入参为 null 时返回 null，异常时返回空列表
      */
     public static List<Map<String, Object>> listObjectToMapList(List<?> data) {
 

@@ -19,16 +19,8 @@ import java.util.Map;
 /**
  * Spring Security 认证用户详情
  * <p>
- * 继承 Spring Security 的 {@link User}，在标准的用户名、密码、权限信息之外
- * 扩展了 attributes 附加属性（如用户ID），用于在颁发令牌时随 claims 一并写入；
- * 同时支持 Jackson 序列化/反序列化，以配合授权信息存入 Redis。
- * </p>
- * <p>
- * {@code @JsonTypeInfo(Id.CLASS)} 多态反序列化安全性说明：本类的 JSON 报文
- * 仅由 {@code RedisOauth2AuthorizationServiceImpl} 写入 Redis 并从 Redis 读回
- * （注册了 Spring Security 官方 SecurityJackson2Modules），报文内容完全由
- * 服务端生成；外部用户输入（令牌字符串）仅用作 Redis 键，不会成为被反序列化
- * 的 JSON 报文，攻击者无法通过 {@code @class} 属性驱动任意类实例化，配置安全。
+ * 继承 {@link User} 并扩展 {@code attributes} 附加属性（如用户 ID）随令牌 claims 下发；
+ * {@code @JsonTypeInfo(Id.CLASS)} 仅用于服务端 Redis 存取，外部输入不参与反序列化。
  * </p>
  *
  * @author pengjinlong

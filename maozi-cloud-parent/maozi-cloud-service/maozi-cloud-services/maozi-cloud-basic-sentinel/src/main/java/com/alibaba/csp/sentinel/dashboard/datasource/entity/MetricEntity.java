@@ -47,7 +47,12 @@ public class MetricEntity extends BaseEntity {
     /** 资源名的哈希码，设置资源名时同步更新。 */
     private Integer resourceCode;
 
-    /** 复制指定实体的全部字段构造副本。 */
+    /**
+     * 复制指定实体的全部字段构造副本。
+     *
+     * @param oldEntity 源监控指标实体
+     * @return 复制得到的新实体
+     */
     public static MetricEntity copyOf(MetricEntity oldEntity) {
         MetricEntity entity = new MetricEntity();
         entity.setId(oldEntity.getId());
@@ -65,7 +70,11 @@ public class MetricEntity extends BaseEntity {
         return entity;
     }
 
-    /** 累加通过 QPS；入参为空时忽略，原值为空按 0 处理。 */
+    /**
+     * 累加通过 QPS；入参为空时忽略，原值为空按 0 处理。
+     *
+     * @param passQps 待累加的通过 QPS
+     */
     public synchronized void addPassQps(Long passQps) {
         if (passQps == null) {
             return;
@@ -73,7 +82,11 @@ public class MetricEntity extends BaseEntity {
         this.passQps = (this.passQps == null ? 0L : this.passQps) + passQps;
     }
 
-    /** 累加阻塞 QPS；入参为空时忽略，原值为空按 0 处理。 */
+    /**
+     * 累加阻塞 QPS；入参为空时忽略，原值为空按 0 处理。
+     *
+     * @param blockQps 待累加的阻塞 QPS
+     */
     public synchronized void addBlockQps(Long blockQps) {
         if (blockQps == null) {
             return;
@@ -81,7 +94,11 @@ public class MetricEntity extends BaseEntity {
         this.blockQps = (this.blockQps == null ? 0L : this.blockQps) + blockQps;
     }
 
-    /** 累加异常 QPS；入参为空时忽略，原值为空按 0 处理。 */
+    /**
+     * 累加异常 QPS；入参为空时忽略，原值为空按 0 处理。
+     *
+     * @param exceptionQps 待累加的异常 QPS
+     */
     public synchronized void addExceptionQps(Long exceptionQps) {
         if (exceptionQps == null) {
             return;
@@ -89,12 +106,21 @@ public class MetricEntity extends BaseEntity {
         this.exceptionQps = (this.exceptionQps == null ? 0L : this.exceptionQps) + exceptionQps;
     }
 
-    /** 累加聚合总条数；原值为空按 0 处理。 */
+    /**
+     * 累加聚合总条数；原值为空按 0 处理。
+     *
+     * @param count 待累加的条数
+     */
     public synchronized void addCount(int count) {
         this.count = (this.count == null ? 0 : this.count) + count;
     }
 
-    /** 按 {@code avgRt * successQps} 累加总 RT，并累加成功 QPS；入参为空时忽略。 */
+    /**
+     * 按 {@code avgRt * successQps} 累加总 RT，并累加成功 QPS；入参为空时忽略。
+     *
+     * @param avgRt      successQps 个请求的平均 RT
+     * @param successQps 待累加的成功 QPS
+     */
     public synchronized void addRtAndSuccessQps(double avgRt, Long successQps) {
         if (successQps == null) {
             return;

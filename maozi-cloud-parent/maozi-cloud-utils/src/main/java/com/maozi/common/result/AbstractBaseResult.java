@@ -41,15 +41,15 @@ public abstract class AbstractBaseResult<D> implements Serializable {
     private static final long serialVersionUID = 1L;
 
     /**
-     * 获取响应数据
+     * 获取响应数据（成功结果返回业务数据，错误结果返回错误附加数据）
      *
-     * @return 响应数据
+     * @return 响应数据，无数据时可返回 null
      */
     @Schema(description = "数据")
     public abstract D getData();
 
     /**
-     * 获取业务内码
+     * 获取业务内码（成功结果应返回 200，错误结果应返回非 200 错误码）
      *
      * @return 业务内码
      */
@@ -124,7 +124,6 @@ public abstract class AbstractBaseResult<D> implements Serializable {
             throwError();
         }
 
-        // 缓存响应数据，判空与返回共用，避免同一方法内重复调用
         D data = getData();
 
         if (Objects.isNull(data)) {

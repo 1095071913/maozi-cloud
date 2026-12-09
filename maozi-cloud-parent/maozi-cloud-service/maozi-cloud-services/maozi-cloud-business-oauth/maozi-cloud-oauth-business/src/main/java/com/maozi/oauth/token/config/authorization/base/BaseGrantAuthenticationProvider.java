@@ -210,8 +210,8 @@ public abstract class BaseGrantAuthenticationProvider<T extends BaseGrantAuthent
             Authentication userAuthentication =
                     daoAuthenticationProvider.authenticate(usernamePasswordAuthenticationToken);
 
-            // 密码校验已完成，清除令牌中的明文凭证：
-            // 该令牌会作为 Principal 属性随授权记录序列化落盘，不清除会导致明文密码被持久化
+            /* 密码校验已完成，清除令牌中的明文凭证：
+             * 该令牌会作为 Principal 属性随授权记录序列化落盘，不清除会导致明文密码被持久化 */
             if (userAuthentication instanceof CredentialsContainer credentialsContainer) {
                 credentialsContainer.eraseCredentials();
             }
@@ -294,8 +294,8 @@ public abstract class BaseGrantAuthenticationProvider<T extends BaseGrantAuthent
         OAuth2AccessToken accessToken = new OAuth2AccessToken(OAuth2AccessToken.TokenType.BEARER,
                 generatedAccessToken.getTokenValue(), generatedAccessToken.getIssuedAt(),
                 generatedAccessToken.getExpiresAt(), tokenContext.getAuthorizedScopes());
-        // JWT 类型令牌在生成器产出的 claims 基础上补充用户权限与附加属性（后者优先）；
-        // 不透明令牌直接以用户权限与附加属性构建 claims
+        /* JWT 类型令牌在生成器产出的 claims 基础上补充用户权限与附加属性（后者优先）；
+         * 不透明令牌直接以用户权限与附加属性构建 claims */
         Map<String, Object> claims = generatedAccessToken instanceof ClaimAccessor claimAccessor
                 ? CollectionUtil.newHashMap(claimAccessor.getClaims())
                 : CollectionUtil.newHashMap(CLAIMS_INIT_CAPACITY);
@@ -414,9 +414,9 @@ public abstract class BaseGrantAuthenticationProvider<T extends BaseGrantAuthent
      * @param registeredClient 已注册客户端，提供允许的scope范围
      * @param requestedScopes  请求中的scope，可为null或空
      * @return 校验通过的最终授权scope集合
+     * @throws OAuth2AuthenticationException 请求的 scope 超出客户端允许范围时抛出
      */
     private Set<String> getAuthorizedScopes(RegisteredClient registeredClient, Set<String> requestedScopes) {
-        // 缓存客户端配置的 scope，避免同一方法内重复调用（lambda 捕获要求为不变引用）
         Set<String> clientScopes = registeredClient.getScopes();
 
         // 默认使用客户端配置的scope

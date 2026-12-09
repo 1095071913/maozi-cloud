@@ -82,7 +82,6 @@ public class ClusterAssignController {
         if (assignRequest == null) {
             return Result.ofFail(Result.CODE_ERROR, BAD_REQUEST_BODY_MSG);
         }
-        // 缓存集群分配映射与剩余机器列表，避免同一方法内重复调用
         List<ClusterAppAssignMap> clusterMap = assignRequest.getClusterMap();
         Set<String> remainingList = assignRequest.getRemainingList();
         if (clusterMap == null || remainingList == null) {
@@ -112,7 +111,6 @@ public class ClusterAssignController {
         if (assignRequest == null) {
             return Result.ofFail(Result.CODE_ERROR, BAD_REQUEST_BODY_MSG);
         }
-        // 缓存集群分配映射，避免同一方法内重复调用
         ClusterAppAssignMap clusterMap = assignRequest.getClusterMap();
         if (clusterMap == null) {
             return Result.ofFail(Result.CODE_ERROR, BAD_REQUEST_BODY_MSG);

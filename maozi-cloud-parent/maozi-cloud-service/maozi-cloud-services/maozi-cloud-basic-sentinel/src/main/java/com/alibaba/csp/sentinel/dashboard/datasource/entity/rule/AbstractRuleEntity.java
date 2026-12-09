@@ -23,6 +23,7 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 /**
  * 持有被包装 {@link AbstractRule} 及规则实体公共字段的基类。
  *
+ * @param <T> 被包装的规则类型
  * @author Eric Zhao
  * @date 2026/11/22
  * @since 0.2.1
@@ -35,13 +36,26 @@ public abstract class AbstractRuleEntity<T extends AbstractRule> extends BaseRul
     /** 构造不包装规则的实体。 */
     protected AbstractRuleEntity() {}
 
-    /** 构造包装指定规则的实体，规则不能为 null。 */
+    /**
+     * 构造包装指定规则的实体。
+     *
+     * @param rule 被包装的规则对象，不能为 null
+     * @throws IllegalArgumentException 规则为 null 时抛出
+     */
     protected AbstractRuleEntity(T rule) {
         AssertUtil.notNull(rule, "rule should not be null");
         this.rule = rule;
     }
 
-    /** 构造包装指定规则并携带 app、ip、port 的实体。 */
+    /**
+     * 构造包装指定规则并携带应用名、IP、端口的实体。
+     *
+     * @param app  应用名
+     * @param ip   机器 IP
+     * @param port 机器端口
+     * @param rule 被包装的规则对象，不能为 null
+     * @throws IllegalArgumentException 规则为 null 时抛出
+     */
     protected AbstractRuleEntity(String app, String ip, Integer port, T rule) {
         this(rule);
         // 构造方法中直接赋值，避免调用可被子类重写的 setter
@@ -96,7 +110,11 @@ public abstract class AbstractRuleEntity<T extends AbstractRule> extends BaseRul
         return rule != null ? rule.getLimitApp() : null;
     }
 
-    /** 直接返回被包装的规则对象。 */
+    /**
+     * 直接返回被包装的规则对象。
+     *
+     * @return 被包装的规则对象
+     */
     @Override
     public T toRule() {
         return rule;

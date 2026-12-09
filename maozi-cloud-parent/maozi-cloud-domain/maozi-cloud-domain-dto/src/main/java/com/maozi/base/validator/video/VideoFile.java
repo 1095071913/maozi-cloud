@@ -23,13 +23,13 @@ import java.lang.annotation.Target;
 @Constraint(validatedBy = VideoFileValidator.class)
 public @interface VideoFile {
 
-    /** 校验失败时的默认提示信息 */
+    /** 校验失败提示信息，默认 "非视频类型" */
     String message() default "非视频类型";
 
-    /** 分组校验 */
+    /** 校验分组，默认空数组 */
     Class<?>[] groups() default {};
 
-    /** 校验负载 */
+    /** 校验负载，默认空数组 */
     Class<? extends Payload>[] payload() default {};
 
 }

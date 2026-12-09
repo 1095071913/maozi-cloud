@@ -9,8 +9,7 @@ import java.io.Serializable;
 /**
  * 系统属性视图对象
  * <p>
- * 用于展示系统的基础配置信息，数据来源于系统属性配置（SystemProperties），
- * 包括项目名称、公司名称、图标、运行环境、项目描述和版权声明等。
+ * 封装来自 {@code SystemProperties} 的系统基础配置信息。
  * </p>
  *
  * @author maozi
@@ -34,7 +33,7 @@ public class SystemPropertiesResult implements Serializable {
     @Schema(description = "项目图标")
     private String icon;
 
-    /** 项目运行环境（如dev/test/prod） */
+    /** 项目运行环境（如 dev/test/prod） */
     @Schema(description = "项目环境")
     private String environment;
 

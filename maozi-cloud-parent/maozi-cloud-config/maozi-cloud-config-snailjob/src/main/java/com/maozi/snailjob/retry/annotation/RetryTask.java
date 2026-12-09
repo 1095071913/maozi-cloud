@@ -18,16 +18,9 @@ import java.util.concurrent.TimeUnit;
 /**
  * 自定义重试注解
  * <p>
- * 标注在需要自定义重试能力的方法上。
- * 方法首次执行失败（抛出异常或结果集判定需要重试）时，
- * 按上报策略先在本地按次数与间隔同步重试，
- * 仍失败则将方法信息封装上报 SnailJob 服务端，
- * 由统一重试处理器 {@code RetryExecutorTask} 在服务端调度时远程回调执行。
- * </p>
- * <p>
- * 服务端注册相关属性（scene、idempotentId、retryCompleteCallback、bizNo、timeout、unit、
- * forceReport、async）与 {@code @ExecutorMethodRegister} 注解属性语义一致，
- * 在 {@code ExecutorMethodScanner} 扫描统一重试处理器时按本注解配置复制注册。
+ * 标注在需要重试能力的方法上。方法执行失败（抛出异常或结果集判定需重试）时，
+ * 按上报策略在本地同步重试，仍失败则上报 SnailJob 服务端并由 {@code RetryExecutorTask} 远程回调执行；
+ * 服务端注册属性由 {@code ExecutorMethodScanner} 扫描并按本注解配置注册。
  * </p>
  *
  * @author maozi

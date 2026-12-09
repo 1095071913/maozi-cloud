@@ -74,8 +74,7 @@ public class SnailJobEntranceLogAop {
         // 入口方法入参
         Object[] args = proceedingJoinPoint.getArgs();
 
-        // 提取任务业务参数，供任务执行过程读取；
-        // 入参缺失或类型不符时不处理任务参数，避免直接强转与越界访问抛出异常
+        // 提取任务业务参数，供任务执行过程读取；入参缺失或类型不符时不处理任务参数，避免强转与越界访问抛出异常
         JobContext jobContext = args.length > 0 && args[0] instanceof JobContext context ? context : null;
         JobArgsHolder jobArgsHolder = ObjectUtil.isNull(jobContext) ? null : jobContext.getJobArgsHolder();
         String businessParam = ObjectUtil.isNull(jobArgsHolder) ? null
@@ -87,9 +86,11 @@ public class SnailJobEntranceLogAop {
         Throwable ex = null;
         try {
 
-            // 写入任务参数上下文，供任务执行过程读取；将当前应用版本写入版本上下文，
-            // 保证任务内发起的远程调用按版本灰度路由；set 位于 try 内，
-            // 保证 set 之后、任务执行之前抛出异常时 finally 仍能清理线程上下文
+            /*
+             * 写入任务参数上下文，供任务执行过程读取；将当前应用版本写入版本上下文，
+             * 保证任务内发起的远程调用按版本灰度路由；set 位于 try 内，
+             * 保证 set 之后、任务执行之前抛出异常时 finally 仍能清理线程上下文
+             */
             SnailJobParamContext.setJobParams(businessParam);
             VersionContext.CONTEXT.set(ApplicationEnvironmentContext.version);
 

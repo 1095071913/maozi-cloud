@@ -73,8 +73,12 @@ public class GatewayFlowRuleEntity extends BaseRuleEntity {
     private GatewayParamFlowItemEntity paramItem;
 
     /**
-     * 将指定窗口时长及单位（0-秒、1-分、2-时、3-天）换算为秒数，
-     * 参数为空或未知单位时抛出 IllegalArgumentException。
+     * 将指定窗口时长及单位（0-秒、1-分、2-时、3-天）换算为秒数。
+     *
+     * @param interval     统计窗口时长
+     * @param intervalUnit 统计窗口单位
+     * @return 换算后的秒数
+     * @throws IllegalArgumentException 参数为空或单位无效时抛出
      */
     public static Long calIntervalSec(Long interval, Integer intervalUnit) {
         if (interval == null) {
@@ -100,8 +104,11 @@ public class GatewayFlowRuleEntity extends BaseRuleEntity {
     }
 
     /**
-     * 将秒数解析为 [interval, intervalUnit] 数组，优先取能整除的最大单位
-     * （依次为天、时、分、秒）；入参为空时抛出 IllegalArgumentException。
+     * 将秒数解析为 {@code [interval, intervalUnit]} 数组，优先取能整除的最大单位（依次为天、时、分、秒）。
+     *
+     * @param intervalSec 统计窗口秒数
+     * @return 长度为 2 的数组，依次为窗口时长（Long）与单位（Integer）
+     * @throws IllegalArgumentException 入参为空时抛出
      */
     public static Object[] parseIntervalSec(Long intervalSec) {
         if (intervalSec == null) {
@@ -125,6 +132,9 @@ public class GatewayFlowRuleEntity extends BaseRuleEntity {
     /**
      * 转换为 {@link GatewayFlowRule}：intervalSec 由 interval 与 intervalUnit 换算得出，
      * 各数值包装字段及 paramItem 的策略字段仅在非空时设置，避免自动拆箱 NPE。
+     *
+     * @return 对应的网关流控规则
+     * @throws IllegalArgumentException interval 与 intervalUnit 非空但单位无效时抛出
      */
     public GatewayFlowRule toGatewayFlowRule() {
         GatewayFlowRule rule = new GatewayFlowRule();
@@ -158,7 +168,7 @@ public class GatewayFlowRuleEntity extends BaseRuleEntity {
         if (paramItem != null) {
             GatewayParamFlowItem ruleItem = new GatewayParamFlowItem();
             rule.setParamItem(ruleItem);
-            // 缓存解析策略，避免同一方法内重复调用并防止拆箱 NPE
+            // 策略字段判空后再设置，防止自动拆箱 NPE
             Integer parseStrategy = paramItem.getParseStrategy();
             if (parseStrategy != null) {
                 ruleItem.setParseStrategy(parseStrategy);
@@ -166,7 +176,6 @@ public class GatewayFlowRuleEntity extends BaseRuleEntity {
             ruleItem.setFieldName(paramItem.getFieldName());
             ruleItem.setPattern(paramItem.getPattern());
 
-            // 缓存匹配策略，避免同一方法内重复调用
             Integer matchStrategy = paramItem.getMatchStrategy();
             if (matchStrategy != null) {
                 ruleItem.setMatchStrategy(matchStrategy);
@@ -177,7 +186,13 @@ public class GatewayFlowRuleEntity extends BaseRuleEntity {
     }
 
     /**
-     * 由指定 GatewayFlowRule 构建实体，将 intervalSec 解析为 interval 与 intervalUnit。
+     * 由指定 {@link GatewayFlowRule} 构建实体，将 intervalSec 解析为 interval 与 intervalUnit。
+     *
+     * @param app  应用名
+     * @param ip   机器 IP
+     * @param port 机器端口
+     * @param rule 网关流控规则
+     * @return 构建得到的网关流控规则实体
      */
     public static GatewayFlowRuleEntity fromGatewayFlowRule(String app, String ip, Integer port, GatewayFlowRule rule) {
         GatewayFlowRuleEntity entity = new GatewayFlowRuleEntity();
@@ -211,7 +226,11 @@ public class GatewayFlowRuleEntity extends BaseRuleEntity {
         return entity;
     }
 
-    /** 始终返回 null，因为网关流控规则不是通用 Sentinel 规则。 */
+    /**
+     * 始终返回 null，因为网关流控规则不是通用 Sentinel 规则。
+     *
+     * @return 始终返回 null
+     */
     @Override
     public Rule toRule() {
         return null;
@@ -317,7 +336,12 @@ public class GatewayFlowRuleEntity extends BaseRuleEntity {
         this.maxQueueingTimeoutMs = maxQueueingTimeoutMs;
     }
 
-    /** 判断指定对象是否与本实体全部字段相同。 */
+    /**
+     * 判断指定对象是否与本实体全部字段相同。
+     *
+     * @param o 待比较对象
+     * @return 全部字段相同返回 true，否则返回 false
+     */
     @Override
     public boolean equals(Object o) {
         if (this == o) {

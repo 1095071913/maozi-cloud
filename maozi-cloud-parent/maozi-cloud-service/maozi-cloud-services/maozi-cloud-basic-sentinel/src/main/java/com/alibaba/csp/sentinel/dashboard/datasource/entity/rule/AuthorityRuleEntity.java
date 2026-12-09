@@ -33,12 +33,25 @@ public class AuthorityRuleEntity extends AbstractRuleEntity<AuthorityRule> {
         super();
     }
 
-    /** 创建包装指定规则的实体，规则不能为空。 */
+    /**
+     * 创建包装指定规则的实体。
+     *
+     * @param authorityRule 授权规则，不能为 null
+     * @throws IllegalArgumentException 规则为 null 时抛出
+     */
     public AuthorityRuleEntity(AuthorityRule authorityRule) {
         super(authorityRule);
     }
 
-    /** 创建包装指定规则并携带应用名、IP、端口的实体。 */
+    /**
+     * 创建包装指定规则并携带应用名、IP、端口的实体。
+     *
+     * @param app  应用名
+     * @param ip   机器 IP
+     * @param port 机器端口
+     * @param rule 授权规则，不能为 null
+     * @throws IllegalArgumentException 规则为 null 时抛出
+     */
     public AuthorityRuleEntity(String app, String ip, Integer port, AuthorityRule rule) {
         super(app, ip, port, rule);
     }

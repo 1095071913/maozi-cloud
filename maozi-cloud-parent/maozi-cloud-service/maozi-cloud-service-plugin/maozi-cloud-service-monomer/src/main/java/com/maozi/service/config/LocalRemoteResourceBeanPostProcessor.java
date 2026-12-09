@@ -16,16 +16,11 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 单体服务 {@code @RemoteResource} 字段本地注入处理器。
+ * 单体服务 {@code @RemoteResource} 字段本地注入处理器
  * <p>
- * 单体服务（maozi-cloud-all-service）不引入 Dubbo 模块，注解上的 {@code @Resource} 元注解也不被
- * Spring 识别，故由本处理器在 Bean 属性填充阶段按字段声明的接口类型从本地容器获取
- * Bean 实例并反射写入，
- * 同时按字段名注册为 Spring 单例，供 {@code SpringUtil.getBean(字段名)} 等按名查找使用
- * （{@code BaseServiceImpl} 的 {@code @QueryMapping(serviceName=...)} 关联数据解析依赖于此）。
- * {@code getBean(Class)} 在仅有一个候选时忽略 {@code autowireCandidate} 标志，
- * 因此 {@link LocalRemoteServiceRegistrar} 注册的 {@code autowireCandidate = false} 的
- * RPC 实现类仍可被正确解析。
+ * 单体服务未引入 Dubbo，本处理器在属性填充阶段扫描 {@link RemoteResource} 非静态字段，
+ * 通过 {@code beanFactory.getBean(Class)} 获取本地 Bean（单候选时忽略 {@code autowireCandidate = false}）并反射注入，
+ * 同时按字段名注册为 Spring 单例以支持 {@code SpringUtil.getBean} 按名查找（如 {@code @QueryMapping}）。
  * </p>
  *
  * @author maozi
@@ -41,9 +36,10 @@ public class LocalRemoteResourceBeanPostProcessor implements InstantiationAwareB
     private final Set<String> registeredNames = ConcurrentHashMap.newKeySet();
 
     /**
-     * 注入 Bean 工厂。
+     * 保存 Bean 工厂供本地查找及单例注册使用
      *
      * @param beanFactory Spring Bean 工厂
+     * @throws IllegalStateException {@code beanFactory} 不是 {@link ConfigurableListableBeanFactory} 时抛出
      */
     @Override
     public void setBeanFactory(@Nonnull BeanFactory beanFactory) {
@@ -55,18 +51,15 @@ public class LocalRemoteResourceBeanPostProcessor implements InstantiationAwareB
     }
 
     /**
-     * 扫描 {@link RemoteResource} 字段并按接口类型从本地容器注入。
+     * 扫描 {@link RemoteResource} 非静态字段并按接口类型从本地容器注入
      * <p>
-     * 遍历目标 Bean 的所有字段（含父类继承的字段），
-     * 找到 {@link RemoteResource} 标注的非静态字段，
-     * 通过 {@code beanFactory.getBean(字段类型)} 从本地容器获取实例，
-     * 按字段名注册为单例后反射写入。
+     * 遍历目标 Bean 及其父类字段，按字段类型获取本地 Bean，按字段名注册单例后反射写入。
      * </p>
      *
      * @param pvs      属性值
      * @param bean     正在创建的 Bean 实例
      * @param beanName Bean 名称
-     * @return 原始属性值（本处理器不修改属性值，仅通过反射写字段）
+     * @return 原始属性值（仅通过反射写字段，不修改原属性）
      * @throws BeansException 获取或注入 Bean 时发生异常
      */
     @Override
@@ -91,13 +84,9 @@ public class LocalRemoteResourceBeanPostProcessor implements InstantiationAwareB
     }
 
     /**
-     * 按名称将依赖实例注册为 Spring 单例（若尚未注册）。
-     * <p>
-     * 使 {@code SpringUtil.getBean(字段名)} 等按名查找可用，兼容项目中
-     * {@code BaseServiceImpl} 通过 {@code @QueryMapping(serviceName=...)} 解析关联数据的机制。
-     * </p>
+     * 按名称将依赖实例注册为 Spring 单例（若尚未注册），支持 {@code SpringUtil.getBean} 按名查找
      *
-     * @param name     单例名称（取自字段名）
+     * @param name      单例名称（取自字段名）
      * @param singleton 依赖实例
      */
     private void registerSingletonIfAbsent(String name, Object singleton) {

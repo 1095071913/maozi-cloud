@@ -96,7 +96,7 @@ public class ParamFlowRuleController {
     }
 
     /**
-     * 判断机器的客户端版本是否支持热点参数限流（>= 0.2.0）；
+     * 判断机器的客户端版本是否支持热点参数限流（{@code >= 0.2.0}）；
      * 机器信息不可用或出错时返回 true。
      *
      * @param app  应用名称
@@ -180,7 +180,6 @@ public class ParamFlowRuleController {
         if (checkResult != null) {
             return checkResult;
         }
-        // 缓存应用名，版本支持校验与规则推送共用，避免同一方法内重复调用
         String app = entity.getApp();
         if (!checkIfSupported(app, entity.getIp(), entity.getPort())) {
             return unsupportedVersion();
@@ -271,7 +270,6 @@ public class ParamFlowRuleController {
         if (checkResult != null) {
             return checkResult;
         }
-        // 缓存应用名，版本支持校验与规则推送共用，避免同一方法内重复调用
         String app = entity.getApp();
         if (!checkIfSupported(app, entity.getIp(), entity.getPort())) {
             return unsupportedVersion();

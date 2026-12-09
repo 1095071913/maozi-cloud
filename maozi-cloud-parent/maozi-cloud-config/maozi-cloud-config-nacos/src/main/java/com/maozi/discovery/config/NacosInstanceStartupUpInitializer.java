@@ -9,10 +9,8 @@ import org.springframework.stereotype.Component;
 /**
  * 启动后强制将本实例在注册中心置为上线状态
  * <p>
- * 单机容器滚动更新时新容器可能复用旧容器的 IP + 端口，若旧实例停机时曾被置为
- * DOWN 且注销记录未及时清理，新实例注册后可能继承下线状态；ApplicationReadyEvent
- * 时注册已完成（早于 Ready 的 WebServerInitializedEvent 触发注册），此处再显式
- * 覆盖一次为 UP，保证每次启动后的最终状态一定是上线。
+ * 滚动更新复用旧容器 IP 与端口时，若旧实例曾被置为 DOWN 且尚未清理，新实例可能继承下线状态；
+ * 在 {@link ApplicationReadyEvent}（注册已完成）时显式覆盖为 UP，确保启动后实例处于上线状态。
  * </p>
  *
  * @author maozi
@@ -42,11 +40,7 @@ public class NacosInstanceStartupUpInitializer {
     }
 
     /**
-     * 应用就绪后将本实例在注册中心的状态强制置为上线
-     * <p>
-     * ApplicationReadyEvent 触发时注册流程已经结束，此处无条件覆盖一次状态，
-     * 保证每次启动后的最终状态一定是 UP。
-     * </p>
+     * 应用就绪后将本实例在注册中心的状态强制置为 UP
      */
     @EventListener(ApplicationReadyEvent.class)
     public void forceUp() {

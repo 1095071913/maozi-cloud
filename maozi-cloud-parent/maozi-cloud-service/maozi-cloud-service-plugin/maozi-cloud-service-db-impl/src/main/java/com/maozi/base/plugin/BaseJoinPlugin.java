@@ -36,10 +36,10 @@ public abstract class BaseJoinPlugin {
      * @param abbreviationModelName 模型简称，用于异常信息标识
      * @param wrapper MyBatis-Plus-Join Lambda 包装器
      * @param joinPlugin 关联注解实例，包含表名、连接条件和别名等信息
+     * @throws com.maozi.common.result.error.exception.BusinessResultException 关联表名或连接条件为空时抛出
      */
     public void apply(String abbreviationModelName, MPJLambdaWrapper<?> wrapper, JoinPlugin joinPlugin) {
 
-        // 缓存关联方式名称，避免同一方法内重复调用
         String joinName = joinName();
 
         String tableName = joinPlugin.tableName();
@@ -50,7 +50,7 @@ public abstract class BaseJoinPlugin {
         ObjectUtil.checkConditionThrowError(StringUtils.isNotEmpty(on),
                 abbreviationModelName + joinName + JOIN_CONDITION_ERROR);
 
-        // 配置了表别名时拼接为 "表名 as 别名"
+        // 配置了表别名时拼接为 "表名 AS 别名"
         String tableAlias = joinPlugin.tableAlias();
         if (StringUtils.isNotEmpty(tableAlias)) {
             tableName += SQL_AS + tableAlias;

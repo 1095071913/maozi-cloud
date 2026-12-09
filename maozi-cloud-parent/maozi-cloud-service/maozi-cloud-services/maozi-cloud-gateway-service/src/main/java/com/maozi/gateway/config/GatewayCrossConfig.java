@@ -72,14 +72,10 @@ public class GatewayCrossConfig {
     }
 
     /**
-     * CORS 跨域过滤器。
+     * CORS 跨域过滤器
      * <p>
-     * 拦截所有请求，对于跨域请求（由 Origin 头判断）：
-     * - 设置 Access-Control-Allow-Origin 为请求来源；
-     * - 允许携带凭证（Cookies）；
-     * - 暴露所有响应头给前端；
-     * - 设置预检请求缓存时间（Access-Control-Max-Age）；
-     * - 对 OPTIONS 预检请求直接返回 200。
+     * 对跨域请求回显来源域、允许携带凭证、暴露全部响应头并设置预检缓存时间；
+     * OPTIONS 预检请求直接返回 200，不转发到下游服务。
      * </p>
      *
      * @return CORS 跨域 Web 过滤器
@@ -99,22 +95,17 @@ public class GatewayCrossConfig {
             HttpMethod requestMethod = requestHeaders.getAccessControlRequestMethod();
             HttpHeaders headers = response.getHeaders();
 
-            // 允许请求来源域
+            // 设置跨域响应头
             headers.add(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, requestHeaders.getOrigin());
-            // 允许的请求头
             headers.addAll(HttpHeaders.ACCESS_CONTROL_ALLOW_HEADERS, requestHeaders.getAccessControlRequestHeaders());
-            // 允许的 HTTP 方法
             if (requestMethod != null) {
                 headers.add(HttpHeaders.ACCESS_CONTROL_ALLOW_METHODS, requestMethod.name());
             }
-            // 允许携带凭证
             headers.add(HttpHeaders.ACCESS_CONTROL_ALLOW_CREDENTIALS, ALLOW_CREDENTIALS_VALUE);
-            // 暴露给前端的响应头
             headers.add(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS, SymbolConstant.ASTERISK);
-            // 预检请求缓存时间
             headers.add(HttpHeaders.ACCESS_CONTROL_MAX_AGE, MAX_AGE);
 
-            // OPTIONS 预检请求直接返回 200，不转发到下游服务（常量置于 equals 左侧防 NPE）
+            // OPTIONS 预检请求直接返回 200，不转发到下游服务
             if (HttpMethod.OPTIONS.equals(request.getMethod())) {
                 response.setStatusCode(HttpStatus.OK);
                 return Mono.empty();

@@ -36,11 +36,8 @@ public class AuthenticationEntryPoint implements org.springframework.security.we
     public void commence(HttpServletRequest request, HttpServletResponse response,
             AuthenticationException authException) {
 
-        // 获取认证异常的直接原因
-        // （Spring Security会将自定义异常包装在AuthenticationException中）
+        // 尝试从异常链第二层提取内省器包装的 BusinessResultException，否则回退默认认证错误
         Throwable causeException = authException.getCause();
-
-        // 从异常链第二层提取 BusinessResultException，否则回退为默认认证错误码
         ErrorResult<?> errorResult;
         Throwable cause = ObjectUtil.isNotNull(causeException) ? causeException.getCause() : null;
         if (cause instanceof BusinessResultException businessResultException) {
@@ -55,7 +52,6 @@ public class AuthenticationEntryPoint implements org.springframework.security.we
                     .autoIdentifyHttpCode(SystemErrorCode.USER_AUTH_ERROR_DEFAULT_CODE);
         }
 
-        // 将错误结果写入HTTP响应体
         WebUtil.writeResponseBody(response, errorResult);
 
     }

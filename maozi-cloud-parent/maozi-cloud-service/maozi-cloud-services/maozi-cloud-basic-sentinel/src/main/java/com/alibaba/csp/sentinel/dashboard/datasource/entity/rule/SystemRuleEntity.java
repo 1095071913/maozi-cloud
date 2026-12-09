@@ -108,7 +108,11 @@ public class SystemRuleEntity extends BaseRuleEntity {
         this.highestCpuUsage = highestCpuUsage;
     }
 
-    /** 转换为 {@link SystemRule}，各阈值包装字段仅在非空时设置，避免自动拆箱 NPE。 */
+    /**
+     * 转换为 {@link SystemRule}，各阈值包装字段仅在非空时设置，避免自动拆箱 NPE。
+     *
+     * @return 对应的系统自适应保护规则
+     */
     @Override
     public SystemRule toRule() {
         SystemRule rule = new SystemRule();

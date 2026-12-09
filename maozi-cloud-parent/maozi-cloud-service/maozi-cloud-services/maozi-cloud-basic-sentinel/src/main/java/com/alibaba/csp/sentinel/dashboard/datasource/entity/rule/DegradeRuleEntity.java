@@ -152,6 +152,8 @@ public class DegradeRuleEntity extends BaseRuleEntity {
 
     /**
      * 转换为 {@link DegradeRule}，数值类包装字段仅在非空时设置，避免自动拆箱 NPE。
+     *
+     * @return 对应的熔断降级规则
      */
     @Override
     public DegradeRule toRule() {

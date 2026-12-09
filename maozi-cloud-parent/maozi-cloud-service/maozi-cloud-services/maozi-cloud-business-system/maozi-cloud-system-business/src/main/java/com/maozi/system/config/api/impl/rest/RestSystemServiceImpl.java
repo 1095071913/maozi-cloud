@@ -12,8 +12,7 @@ import jakarta.annotation.Resource;
 /**
  * 系统 REST 服务实现类
  * <p>
- * 组合注入 {@link SystemProperties} 提供系统配置属性的 RESTful 查询接口
- * （组合优于继承，避免继承具体实现类造成的重复 Bean 注册）。
+ * 基于 {@link SystemProperties} 提供系统配置属性的 RESTful 查询接口。
  * </p>
  *
  * @author maozi

@@ -24,13 +24,13 @@ package com.alibaba.csp.sentinel.dashboard.domain.cluster.state;
  */
 public class AppClusterServerStateWrapVO {
 
-    /** 机器 id，格式为 "{ip}@{transport_command_port}"。 */
+    /** 机器 id（本应用服务端为 "{ip}@{transport_command_port}"，外部服务端为 "{ip}:{port}"）。 */
     private String id;
 
     /** token server 机器的 IP 地址。 */
     private String ip;
 
-    /** token server 机器的命令端口。 */
+    /** token server 的端口。 */
     private Integer port;
 
     /** 连接到该 token server 的客户端数量。 */
@@ -64,12 +64,12 @@ public class AppClusterServerStateWrapVO {
         return this;
     }
 
-    /** 获取命令端口。 */
+    /** 获取 token server 的端口。 */
     public Integer getPort() {
         return port;
     }
 
-    /** 设置命令端口并返回当前对象。 */
+    /** 设置 token server 的端口并返回当前对象。 */
     public AppClusterServerStateWrapVO setPort(Integer port) {
         this.port = port;
         return this;

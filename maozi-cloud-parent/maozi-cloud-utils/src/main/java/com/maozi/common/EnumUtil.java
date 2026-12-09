@@ -27,16 +27,15 @@ public final class EnumUtil {
      * @param value 枚举整型值
      * @param clazz 枚举类型
      * @param <T> 枚举类型泛型
-     * @return 匹配的枚举实例，未找到时返回 null
+     * @return 匹配的枚举实例，参数为空、非枚举类型或未找到时返回 null
      */
     public static <T extends BaseEnum> T getEnum(Integer value, Class<T> clazz) {
 
-        // 公共工具方法，无法约束调用方传参，先做判空防御
         if (Objects.isNull(value) || Objects.isNull(clazz)) {
             return null;
         }
 
-        // clazz 非枚举类型（如传入接口或普通实现类）时 getEnumConstants() 返回 null，直接遍历会抛 NPE
+        // 非枚举类型（如接口或普通实现类）时 getEnumConstants() 返回 null
         T[] values = clazz.getEnumConstants();
 
         if (Objects.isNull(values)) {
@@ -67,7 +66,6 @@ public final class EnumUtil {
      */
     public static <T extends BaseEnum> T getEnumNullThrow(Integer value, Class<T> clazz, String resourceName) {
 
-        // 查找逻辑与 getEnum 一致，直接复用，避免重复代码
         T iEnum = getEnum(value, clazz);
 
         if (Objects.isNull(iEnum)) {

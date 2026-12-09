@@ -123,11 +123,10 @@ public class RedisChatMemoryRepository implements ChatMemoryRepository {
     }
 
     /**
-     * 查询会话中写入时间晚于指定时间戳的用户对话消息
-     * （仅 USER / ASSISTANT 消息，按时间正序）
+     * 查询会话中写入时间晚于指定时间戳的用户对话消息（仅 USER / ASSISTANT 消息，按时间正序）
      *
      * @param conversationId 会话 ID
-     * @param timestamp 写入时刻毫秒时间戳（不包含等于该时间戳的消息）
+     * @param timestamp 写入时刻毫秒时间戳（不可为 null，不含等于该时间戳的消息）
      * @return 对话记录消息列表
      */
     @NotNull
@@ -178,9 +177,8 @@ public class RedisChatMemoryRepository implements ChatMemoryRepository {
     /**
      * 全量保存会话消息
      * <p>
-     * 先清空该会话原有数据，再整体重写：为无 ID 的消息生成雪花 ID 与写入时间戳
-     * 写入消息元数据，
-     * 消息 JSON 写入主体 HASH，同时维护全部消息顺序索引与用户对话记录索引。
+     * 先清空该会话原有数据再整体重写：为缺失 ID 或时间戳的消息补全雪花 ID 与写入时间，
+     * 将消息 JSON 写入主体 HASH，并同步维护全部消息顺序索引与用户对话记录索引。
      * </p>
      *
      * @param conversationId 会话 ID
@@ -199,7 +197,6 @@ public class RedisChatMemoryRepository implements ChatMemoryRepository {
             return;
         }
 
-        // 缓存消息条数，按条数预留容量，避免重复调用 size() 与写入扩容
         int messageCount = messages.size();
         Map<String, String> messageMap = CollectionUtil.newHashMap(messageCount);
         Set<ZSetOperations.TypedTuple<String>> orderTuples = CollectionUtil.newHashSet(messageCount);
@@ -210,14 +207,13 @@ public class RedisChatMemoryRepository implements ChatMemoryRepository {
             String messageId = (String) metadata.get(ChatMessageConstant.ID);
             String createTime = (String) metadata.get(ChatMessageConstant.CREATE_TIME);
 
-            // 写入时间戳缺失（首次写入或历史消息）时记录当前时间到消息元数据，
-            // 否则后续按时间戳转分值会因 null 抛出 NPE
+            // 写入时间戳缺失（首次写入或历史消息）时补全当前时间，避免后续转分值 NPE
             if (StringUtils.isEmpty(createTime)) {
                 createTime = String.valueOf(System.currentTimeMillis());
                 metadata.put(ChatMessageConstant.CREATE_TIME, createTime);
             }
 
-            // 首次写入的消息：生成雪花 ID 写入消息元数据
+            // 首次写入的消息生成雪花 ID 并写入元数据
             if (StringUtils.isEmpty(messageId)) {
                 messageId = String.valueOf(IdWorker.getId());
                 metadata.put(ChatMessageConstant.ID, messageId);
@@ -225,8 +221,6 @@ public class RedisChatMemoryRepository implements ChatMemoryRepository {
 
             messageMap.put(messageId, Objects.requireNonNull(messageToJson(message)));
 
-            // 缓存写入时间戳分值与不可变 ZSET 索引条目，
-            // 顺序索引与用户对话记录索引共用，避免同一方法内重复构造
             double createTimeScore = Double.parseDouble(createTime);
             ZSetOperations.TypedTuple<String> messageTuple = ZSetOperations.TypedTuple.of(messageId, createTimeScore);
             orderTuples.add(messageTuple);
@@ -334,8 +328,7 @@ public class RedisChatMemoryRepository implements ChatMemoryRepository {
             throw new BusinessResultException(SystemErrorCode.SYSTEM_ERROR).setExceptionMessage("消息类型缺失");
         }
 
-        // 按消息类型还原为对应的消息对象；类型值无法识别时枚举查找抛出异常，
-        // 在此统一转换为业务异常并保留原因，与上方数据非法的提示方式保持一致
+        // 解析消息类型，无法识别时转为业务异常并保留原始异常原因
         MessageType messageType;
         try {
             messageType = MessageType.fromValue(messageTypeString);

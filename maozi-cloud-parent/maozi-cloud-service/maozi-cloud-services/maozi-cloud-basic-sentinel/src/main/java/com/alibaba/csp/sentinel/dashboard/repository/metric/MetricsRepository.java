@@ -41,23 +41,23 @@ public interface MetricsRepository<T> {
     void saveAll(Iterable<T> metrics);
 
     /**
-     * 查询指定应用和资源在一段时间内的全部指标数据。
+     * 查询指定应用和资源在 {@code [startTime, endTime]} 区间（双边均含）内的全部指标数据。
      *
      * @param app       Sentinel 应用名
      * @param resource  资源名
-     * @param startTime 开始时间戳
-     * @param endTime   结束时间戳
-     * @return 满足查询条件的全部指标数据
+     * @param startTime 开始时间戳（毫秒）
+     * @param endTime   结束时间戳（毫秒）
+     * @return 满足查询条件的指标列表，无数据时返回空列表
      */
     List<T> queryByAppAndResourceBetween(String app, String resource, long startTime, long endTime);
 
     /**
-     * 列出指定应用在 {@code [startTime, endTime]} 区间内有指标数据的资源名。
+     * 列出指定应用在 {@code [startTime, endTime]} 区间（双边均含）内有指标数据的资源名。
      *
      * @param app       应用名
-     * @param startTime 开始时间戳
-     * @param endTime   结束时间戳
-     * @return 资源名列表
+     * @param startTime 开始时间戳（毫秒）
+     * @param endTime   结束时间戳（毫秒）
+     * @return 资源名列表，无数据时返回空列表
      */
     List<String> listResourcesOfApp(String app, long startTime, long endTime);
 }

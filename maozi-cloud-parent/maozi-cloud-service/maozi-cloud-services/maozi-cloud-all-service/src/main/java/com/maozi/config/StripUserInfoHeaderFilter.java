@@ -22,11 +22,9 @@ import java.util.Set;
 /**
  * 用户信息请求头清除过滤器
  * <p>
- * 聚合服务直接接收外部请求，而 {@code X-CurrentUserInfo}（{@link CurrentUserInfoContext#KEY}）
- * 头仅用于服务间传递登录用户身份，外部注入可伪造身份绕过认证。故本过滤器先于
- * Spring Security 过滤器链执行，清除上游从该请求头写入的
- * {@link CurrentUserInfoContext#CONTEXT}，并通过 {@link UserInfoHeaderStrippedRequestWrapper}
- * 移除该请求头，使下游过滤器链与控制器无法读取，身份仅来源于令牌内省结果。
+ * {@code X-CurrentUserInfo}（{@link CurrentUserInfoContext#KEY}）仅用于服务间透传用户身份。
+ * 本过滤器先于 Spring Security 过滤链执行，清除上游写入的 {@link CurrentUserInfoContext#CONTEXT}
+ * 并移除外部请求中的该请求头，防止外部伪造身份，确保用户身份仅来源于令牌内省结果。
  * </p>
  *
  * @author maozi
@@ -40,14 +38,7 @@ public class StripUserInfoHeaderFilter extends OncePerRequestFilter {
     static final int STRIP_USER_INFO_FILTER_ORDER = SecurityProperties.DEFAULT_FILTER_ORDER - 1;
 
     /**
-     * 移除请求中的 {@code X-CurrentUserInfo} 头后继续过滤器链
-     * <p>
-     * 先清除上游 {@code ApplicationContextFilter} 已从请求头写入的
-     * {@link CurrentUserInfoContext#CONTEXT}（请求头来自外部、不可信），
-     * 再以 {@link UserInfoHeaderStrippedRequestWrapper} 包装请求继续过滤器链，
-     * 使后续内省令牌与业务处理拿不到 {@code X-CurrentUserInfo} 头；
-     * 身份仅来源于令牌内省结果，未认证端点不会残留伪造的用户身份。
-     * </p>
+     * 清除当前线程上下文中的不可信用户信息，并移除请求中的 {@code X-CurrentUserInfo} 头后继续执行过滤链
      *
      * @param request     原始 HTTP 请求
      * @param response    HTTP 响应
@@ -59,10 +50,9 @@ public class StripUserInfoHeaderFilter extends OncePerRequestFilter {
     protected void doFilterInternal(@Nonnull HttpServletRequest request, @Nonnull HttpServletResponse response,
             @Nonnull FilterChain filterChain) throws ServletException, IOException {
 
-        // 清除上游从不可信请求头解析出的当前用户信息，防止未认证端点以伪造身份处理请求
+        // 清除上游 ApplicationContextFilter 从外部请求头写入的用户上下文
         CurrentUserInfoContext.CONTEXT.remove();
 
-        // 包装请求移除 X-CurrentUserInfo 头，使下游过滤器链与控制器无法读取
         filterChain.doFilter(new UserInfoHeaderStrippedRequestWrapper(request), response);
     }
 

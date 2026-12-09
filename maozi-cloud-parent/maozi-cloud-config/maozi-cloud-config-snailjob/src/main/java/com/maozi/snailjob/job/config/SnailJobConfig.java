@@ -15,17 +15,8 @@ import org.springframework.context.annotation.Configuration;
 /**
  * SnailJob 分布式任务调度与重试配置
  * <p>
- * 通过 {@code @EnableSnailJob} 开启 SnailJob 客户端支持，
- * 由 snail-job-client-starter 依据 {@code snail-job} 前缀的配置
- * （服务端地址、组名、端口等，来源于 Nacos 共享配置 boot-snailjob.yml）
- * 自动装配任务调度与重试相关组件。
- * </p>
- * <p>
- * 同时在类加载时屏蔽 Fory 序列化框架（SnailJob 底层依赖）的冗余日志
- * （类注册告警、实例创建、序列化代码生成、白名单提示），
- * 在容器初始化时将 SnailJob 日志上报 appender 挂载到 Logback 根日志记录器，
- * 将任务与重试执行过程中的日志上报至 SnailJob 服务端。
- * 本配置类随 maozi-cloud-config-snailjob 依赖引入即生效，服务无需任何额外配置。
+ * 启用 SnailJob 客户端自动装配，类加载时屏蔽底层 Fory 序列化框架的冗余日志，
+ * 并在容器初始化后将 SnailJob 日志上报 appender 挂载到 Logback 根日志记录器。
  * </p>
  *
  * @author maozi
@@ -56,19 +47,9 @@ public class SnailJobConfig {
     }
 
     /**
-     * 挂载 SnailJob 日志上报 appender 到 Logback 根日志记录器，并屏蔽远程重试结果日志。
+     * 挂载 SnailJob 日志上报 appender 到 Logback 根日志记录器，并关闭 {@code RemoteRetryExecutor} 刷屏日志。
      * <p>
-     * 此时 Spring Boot 已完成 logback-spring.xml 解析（发生在环境准备阶段，早于容器刷新），
-     * 此后挂载的 appender 与调整的日志级别不会被日志系统重置清除。
-     * 该 appender 仅上报任务与重试执行上下文内的日志，
-     * 容器初始化前的启动日志不受影响。
-     * 当前日志实现非 Logback 时不做任何处理。
-     * </p>
-     * <p>
-     * 屏蔽依赖包 {@code RemoteRetryExecutor} 输出的远程重试结果日志
-     * （remote retry 【SUCCESS】/【STOP】/【FAILURE】/【UNKNOWN】，含失败时的异常堆栈），
-     * 测试重试场景（如 test_sj_retry 的 1/0）会持续产生 ERROR 刷屏，故整体关闭该 logger。
-     * 重试失败信息仍可经 SnailJob 服务端控制台与自研重试执行器日志观测。
+     * 在容器初始化阶段执行以确保晚于 logback-spring.xml 解析而不被重置；非 Logback 实现时跳过。
      * </p>
      */
     @PostConstruct
@@ -79,8 +60,7 @@ public class SnailJobConfig {
             return;
         }
 
-        // 屏蔽 SnailJob 客户端远程重试结果日志，
-        // 须在 appender 判重返回前执行，保证始终生效
+        // 关闭远程重试结果刷屏日志，须在 appender 判重返回前执行以保证始终生效
         loggerContext.getLogger(REMOTE_RETRY_EXECUTOR_LOGGER_NAME).setLevel(Level.OFF);
 
         Logger rootLogger = loggerContext.getLogger(Logger.ROOT_LOGGER_NAME);

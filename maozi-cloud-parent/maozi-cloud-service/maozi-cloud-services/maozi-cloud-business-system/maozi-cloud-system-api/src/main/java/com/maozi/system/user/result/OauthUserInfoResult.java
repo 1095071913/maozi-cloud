@@ -13,8 +13,7 @@ import java.util.List;
 /**
  * OAuth 认证用户信息结果
  * <p>
- * 用于用户模块向授权服务器返回认证所需的用户数据，
- * 包含用户ID、加密密码以及该用户拥有的权限标识列表。
+ * 供授权服务器进行认证校验与权限填充。
  * </p>
  *
  * @author pengjinlong
@@ -28,7 +27,7 @@ public class OauthUserInfoResult implements Serializable {
     @Serial
     private static final long serialVersionUID = 1L;
 
-    /** 用户ID */
+    /** 用户 ID */
     @Schema(description = "用户ID")
     private Long userId;
 

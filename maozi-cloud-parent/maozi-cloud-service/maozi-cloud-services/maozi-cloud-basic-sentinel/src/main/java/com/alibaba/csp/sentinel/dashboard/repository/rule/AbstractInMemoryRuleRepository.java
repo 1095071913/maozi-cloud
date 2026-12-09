@@ -27,6 +27,7 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * 规则实体的内存仓储抽象基类，按 id、机器与应用三个维度索引。
  *
+ * @param <T> 规则实体类型
  * @author leyou
  * @date 2026/11/22
  */
@@ -44,8 +45,11 @@ public abstract class AbstractInMemoryRuleRepository<T extends RuleEntity> imple
     private final Map<String, Map<Long, T>> appRules = new ConcurrentHashMap<>(INITIAL_CAPACITY);
 
     /**
-     * 保存给定实体，无 id 时为其分配生成的 id。实体先经过 {@link #preProcess} 处理，
-     * 处理结果非 null 时写入 id、机器、应用三个索引，否则不存储并返回 {@code null}。
+     * 保存给定实体，无 id 时自动分配；经 {@link #preProcess} 处理后非空则写入三个索引，
+     * 否则跳过存储并返回 {@code null}。
+     *
+     * @param entity 待保存的规则实体
+     * @return 处理并保存后的实体，入参或预处理结果为 {@code null} 时返回 {@code null}
      */
     @Override
     public T save(T entity) {
@@ -71,8 +75,11 @@ public abstract class AbstractInMemoryRuleRepository<T extends RuleEntity> imple
     }
 
     /**
-     * 用给定列表全量替换已存规则：先清空三个索引中的所有既有规则，
-     * 再逐条通过 {@link #save} 保存；入参为 {@code null} 时返回空列表。
+     * 用给定列表全量替换已存规则：先清空三个索引中的既有规则，
+     * 再逐条调用 {@link #save} 保存；入参为 {@code null} 时返回空列表。
+     *
+     * @param rules 待保存的规则列表
+     * @return 保存后的规则列表
      */
     @Override
     public List<T> saveAll(List<T> rules) {
@@ -93,6 +100,9 @@ public abstract class AbstractInMemoryRuleRepository<T extends RuleEntity> imple
     /**
      * 从三个索引中移除指定 id 的规则并返回该规则，
      * id 为 {@code null} 或不存在时返回 {@code null}。
+     *
+     * @param id 待删除的规则 id
+     * @return 被移除的规则实体，不存在时返回 {@code null}
      */
     @Override
     public T delete(Long id) {
@@ -115,7 +125,12 @@ public abstract class AbstractInMemoryRuleRepository<T extends RuleEntity> imple
         return entity;
     }
 
-    /** 返回指定 id 的规则，id 为 {@code null} 或不存在时返回 {@code null}。 */
+    /**
+     * 查询指定 id 的规则。
+     *
+     * @param id 规则 id
+     * @return 对应 id 的规则实体，id 为 {@code null} 或不存在时返回 {@code null}
+     */
     @Override
     public T findById(Long id) {
         if (id == null) {
@@ -124,7 +139,12 @@ public abstract class AbstractInMemoryRuleRepository<T extends RuleEntity> imple
         return allRules.get(id);
     }
 
-    /** 返回绑定到指定机器的全部规则，入参为 {@code null} 或无规则时返回空列表。 */
+    /**
+     * 查询绑定到指定机器的全部规则。
+     *
+     * @param machineInfo 机器信息
+     * @return 该机器对应的规则列表，入参为 {@code null} 或无规则时返回空列表
+     */
     @Override
     public List<T> findAllByMachine(MachineInfo machineInfo) {
         if (machineInfo == null) {
@@ -138,8 +158,11 @@ public abstract class AbstractInMemoryRuleRepository<T extends RuleEntity> imple
     }
 
     /**
-     * 返回指定应用的全部规则，应用不存在时返回空列表；
-     * appName 不能为空。
+     * 查询指定应用的全部规则。
+     *
+     * @param appName 应用名，不能为空
+     * @return 该应用的规则列表，应用不存在时返回空列表
+     * @throws IllegalArgumentException {@code appName} 为空时抛出
      */
     @Override
     public List<T> findAllByApp(String appName) {
@@ -159,15 +182,18 @@ public abstract class AbstractInMemoryRuleRepository<T extends RuleEntity> imple
     }
 
     /**
-     * 供子类在实体存储前进行转换或校验的钩子方法；
-     * 返回 {@code null} 表示跳过存储。默认实现原样返回实体。
+     * 供子类在实体存储前进行转换或校验的钩子方法，默认原样返回；
+     * 返回 {@code null} 表示跳过存储。
+     *
+     * @param entity 待预处理的规则实体
+     * @return 预处理后的规则实体，返回 {@code null} 则跳过存储
      */
     protected T preProcess(T entity) {
         return entity;
     }
 
     /**
-     * 获取下一个未使用的 id。
+     * 获取下一个未使用的规则 id；子类实现需保证并发安全与唯一性。
      *
      * @return 下一个未使用的 id
      */

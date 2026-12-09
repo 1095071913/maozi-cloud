@@ -172,8 +172,8 @@ public class AuthorizationServerConfiguration {
     /**
      * 配置密码编码器
      * <p>
-     * 使用委托式密码编码器（DelegatingPasswordEncoder），默认使用BCrypt算法进行密码匹配。
-     * 支持多种密码编码格式的兼容。
+     * 委托式密码编码器（DelegatingPasswordEncoder）兼容多种编码格式，
+     * 存储密码未匹配到编码格式时默认按 BCrypt 校验。
      * </p>
      *
      * @return PasswordEncoder 密码编码器实例

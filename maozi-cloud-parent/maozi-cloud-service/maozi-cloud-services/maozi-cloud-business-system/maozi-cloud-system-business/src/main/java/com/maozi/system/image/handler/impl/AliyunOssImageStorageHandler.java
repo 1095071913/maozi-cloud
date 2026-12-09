@@ -100,6 +100,8 @@ public class AliyunOssImageStorageHandler implements ImageStorageHandler {
      * 根据配置的地域、访问域名与访问凭证创建客户端，
      * 访问域名未配置时由 SDK 根据地域自动解析。
      * </p>
+     *
+     * @throws IllegalStateException 当 {@code oss.aliyun} 配置缺失时抛出
      */
     @PostConstruct
     public void init() {
@@ -137,7 +139,7 @@ public class AliyunOssImageStorageHandler implements ImageStorageHandler {
             try {
                 ossClient.close();
             } catch (Exception e) {
-                // 应用关闭阶段，客户端资源释放失败时忽略
+                // 应用关闭阶段释放失败仅记录告警日志，避免阻断停机流程
                 log.warn("close oss client failed on shutdown", e);
             }
         }
@@ -163,12 +165,11 @@ public class AliyunOssImageStorageHandler implements ImageStorageHandler {
      * @param file 上传的图片文件
      * @param path 保存路径（目录前缀）
      * @return 上传结果，包含文件原始名称、对象存储路径、访问地址与文件大小
-     * @throws BusinessResultException 上传文件为空或上传过程发生异常时抛出
+     * @throws BusinessResultException 上传文件为空、保存路径或扩展名非法、或上传过程发生异常时抛出
      */
     @Override
     public ImageUploadResult upload(MultipartFile file, String path) {
 
-        // 上传文件为空时抛出业务异常
         if (Objects.isNull(file) || file.isEmpty()) {
             throw new BusinessResultException(new ErrorCode(UPLOAD_FILE_EMPTY_MESSAGE));
         }
@@ -216,11 +217,8 @@ public class AliyunOssImageStorageHandler implements ImageStorageHandler {
     /**
      * 构建对象存储路径
      * <p>
-     * 格式为 目录前缀/yyyy/MM/dd/UUID.扩展名，
-     * 目录前缀取保存路径（去除首尾空白与斜杠，为空时默认 image），
-     * 使用去连字符的随机 UUID 避免同名覆盖，
-     * 扩展名校验合法性后按 {@link Locale#ROOT} 统一转为小写（文件无扩展名时省略），
-     * 日期目录便于按时间归类。
+     * 格式为 {@code 目录前缀/yyyy/MM/dd/UUID.扩展名}：目录前缀为空时默认 {@code image}，
+     * 文件名采用去连字符的随机 UUID，扩展名校验后按 {@link Locale#ROOT} 转小写（无扩展名时省略）。
      * </p>
      *
      * @param path 保存路径（目录前缀），不能包含路径穿越符（..）与反斜杠

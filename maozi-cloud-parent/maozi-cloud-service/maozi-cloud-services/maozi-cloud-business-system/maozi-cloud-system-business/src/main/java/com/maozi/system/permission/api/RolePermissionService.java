@@ -19,23 +19,25 @@ public interface RolePermissionService {
      * <p>如果权限已被角色绑定，则抛出业务异常。</p>
      *
      * @param permissionId 权限ID
+     * @throws com.maozi.common.result.error.exception.BusinessResultException 权限已被角色绑定时抛出
      */
     void checkRoleBindPermissionByPermission(Long permissionId);
 
     /**
      * 更新角色与权限的绑定关系
-     * <p>批量绑定和解绑角色与权限的关联关系。</p>
+     * <p>批量绑定（跳过已绑定与不存在的权限）和批量解绑角色与权限的关联关系。</p>
      *
-     * @param roleId 角色ID
-     * @param bindPermissionIds 需要绑定的权限ID集合
-     * @param unbindPermissionIds 需要解绑的权限ID集合
+     * @param roleId 角色ID，不能为空
+     * @param bindPermissionIds 需要绑定的权限ID集合，其中的 null 元素会被跳过
+     * @param unbindPermissionIds 需要解绑的权限ID集合，其中的 null 元素会被跳过
+     * @throws com.maozi.common.result.error.exception.BusinessResultException 角色ID为空时抛出
      */
     void updateBind(Long roleId, Set<Long> bindPermissionIds, Set<Long> unbindPermissionIds);
 
     /**
      * 根据多个角色ID获取关联的权限ID集合
      *
-     * @param roleIds 角色ID列表
+     * @param roleIds 角色ID列表，为空时返回空集合
      * @return 权限ID集合（去重）
      */
     Collection<Long> listPermissionByRoleIds(List<Long> roleIds);
@@ -51,7 +53,8 @@ public interface RolePermissionService {
     /**
      * 解除角色与所有权限的绑定关系
      *
-     * @param roleId 角色ID
+     * @param roleId 角色ID，不能为空
+     * @throws com.maozi.common.result.error.exception.BusinessResultException 角色ID为空时抛出
      */
     void roleUnbind(Long roleId);
 

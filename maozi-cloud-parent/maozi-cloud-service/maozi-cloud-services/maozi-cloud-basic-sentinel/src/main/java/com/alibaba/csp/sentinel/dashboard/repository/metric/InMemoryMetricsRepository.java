@@ -38,6 +38,7 @@ import java.util.stream.Collectors;
  * <p>
  * 默认 {@code @Component} 已由 {@link JdbcMetricsRepository} 取代，
  * 保留该实现供参考与单元测试使用。
+ * </p>
  *
  * @author Carpenter Lee
  * @author Eric Zhao
@@ -59,8 +60,10 @@ public class InMemoryMetricsRepository implements MetricsRepository<MetricEntity
     private final ReentrantReadWriteLock readWriteLock = new ReentrantReadWriteLock();
 
     /**
-     * 按应用/资源/时间戳保存单个指标实体，入参为 null、时间戳为 null 或应用名为空时忽略，
-     * 更新 Map 期间持有写锁。
+     * 按应用、资源与时间戳保存单个指标实体；写操作期间持有写锁。
+     * 入参为 {@code null}、时间戳为 {@code null} 或应用名为空时忽略。
+     *
+     * @param entity 待保存的指标实体
      */
     @Override
     public void save(MetricEntity entity) {
@@ -71,19 +74,22 @@ public class InMemoryMetricsRepository implements MetricsRepository<MetricEntity
         if (timestamp == null) {
             return;
         }
-        // 缓存应用名，避免同一方法内重复调用
         String app = entity.getApp();
         if (StringUtil.isBlank(app)) {
             return;
         }
-        // 缓存写锁对象，加锁与解锁共用，避免同一方法内重复调用
         Lock writeLock = readWriteLock.writeLock();
         writeLock.lock();
         try {
             allMetrics.computeIfAbsent(app, e -> new HashMap<>(INITIAL_CAPACITY))
                     .computeIfAbsent(entity.getResource(), e -> new LinkedHashMap<Long, MetricEntity>(
                             INITIAL_CAPACITY) {
-                        /** 每次插入时淘汰超过 {@link #MAX_METRIC_LIVE_TIME_MS} 的旧指标。 */
+                        /**
+                         * 每次插入时淘汰超过 {@link #MAX_METRIC_LIVE_TIME_MS} 的旧指标。
+                         *
+                         * @param eldest 最早插入的指标条目
+                         * @return 超过最大保留时间返回 {@code true}，否则返回 {@code false}
+                         */
                         @Override
                         protected boolean removeEldestEntry(Entry<Long, MetricEntity> eldest) {
                             return eldest.getKey() < TimeUtil.currentTimeMillis() - MAX_METRIC_LIVE_TIME_MS;
@@ -96,15 +102,16 @@ public class InMemoryMetricsRepository implements MetricsRepository<MetricEntity
     }
 
     /**
-     * 逐条调用 {@link #save} 保存全部指标实体，整个批处理期间持有写锁，
-     * 入参为 null 时忽略。
+     * 逐条调用 {@link #save} 批量保存指标实体，批处理期间持有写锁；
+     * 入参为 {@code null} 时忽略。
+     *
+     * @param metrics 待保存的指标实体集合
      */
     @Override
     public void saveAll(Iterable<MetricEntity> metrics) {
         if (metrics == null) {
             return;
         }
-        // 缓存写锁对象，加锁与解锁共用，避免同一方法内重复调用
         Lock writeLock = readWriteLock.writeLock();
         writeLock.lock();
         try {
@@ -115,8 +122,14 @@ public class InMemoryMetricsRepository implements MetricsRepository<MetricEntity
     }
 
     /**
-     * 查询指定应用和资源在 [startTime, endTime] 区间（双边均含）内的缓存指标，
-     * 应用名为空或应用/资源不存在时返回空列表。
+     * 查询指定应用和资源在 {@code [startTime, endTime]} 区间（双边均含）内的缓存指标；
+     * 应用名为空或应用、资源不存在时返回空列表。
+     *
+     * @param app       应用名
+     * @param resource  资源名
+     * @param startTime 开始时间戳（毫秒）
+     * @param endTime   结束时间戳（毫秒）
+     * @return 满足条件的指标列表
      */
     @Override
     public List<MetricEntity> queryByAppAndResourceBetween(String app, String resource,
@@ -126,7 +139,6 @@ public class InMemoryMetricsRepository implements MetricsRepository<MetricEntity
             return results;
         }
         // resourceMap 为写锁下变更的普通 HashMap，其读取同样必须在读锁内进行，避免与保存并发时读到中间状态
-        // 缓存读锁对象，加锁与解锁共用，避免同一方法内重复调用
         Lock readLock = readWriteLock.readLock();
         readLock.lock();
         try {
@@ -151,31 +163,33 @@ public class InMemoryMetricsRepository implements MetricsRepository<MetricEntity
     }
 
     /**
-     * 列出指定应用在 [startTime, endTime] 区间内有指标数据的资源，
-     * 指标按查询窗口聚合后按阻塞 QPS 降序排列（相同时按通过 QPS 降序），
+     * 列出指定应用在 {@code [startTime, endTime]} 区间（双边均含）内有指标数据的资源，
+     * 按窗口聚合后的阻塞 QPS 降序排列（相同时按通过 QPS 降序）；
      * 应用名为空或不存在时返回空列表。
+     *
+     * @param app       应用名
+     * @param startTime 开始时间戳（毫秒）
+     * @param endTime   结束时间戳（毫秒）
+     * @return 按优先级排序的资源名列表
      */
     @Override
     public List<String> listResourcesOfApp(String app, long startTime, long endTime) {
         if (StringUtil.isBlank(app)) {
             return Collections.emptyList();
         }
-        // resource -> timestamp -> metric
+        // 资源到时间戳指标的映射（resource -> timestamp -> metric）
         Map<String, Map<Long, MetricEntity>> resourceMap = allMetrics.get(app);
         if (resourceMap == null) {
             return Collections.emptyList();
         }
         Map<String, MetricEntity> resourceCount;
 
-        // 缓存读锁对象，加锁与解锁共用，避免同一方法内重复调用
         Lock readLock = readWriteLock.readLock();
         readLock.lock();
         try {
             resourceCount = new HashMap<>((int) (resourceMap.size() / 0.75F + 1.0F));
             for (Entry<String, Map<Long, MetricEntity>> resourceMetrics : resourceMap.entrySet()) {
-                // 缓存资源名，避免同一方法内重复调用
                 String resourceName = resourceMetrics.getKey();
-                // 同一资源的各时间点共用同一聚合实体，避免内层循环重复查表 resourceCount.get(resourceName)
                 MetricEntity oldEntity = null;
                 for (Entry<Long, MetricEntity> metrics : resourceMetrics.getValue().entrySet()) {
                     long metricTime = metrics.getKey();

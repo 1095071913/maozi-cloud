@@ -11,14 +11,9 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 /**
  * Spring Security 权限不足异常处理器
  * <p>
- * {@link AccessDeniedException}（如方法级 {@code @RolesAllowed} 校验失败）在启动时
- * 注册为透传异常，请求入口日志切面与 MVC 层捕获后均原样上抛，最终交由
- * Spring Security 的 {@link AccessDeniedHandler} 统一处理。
- * </p>
- * <p>
- * 必须设置为最高优先级：Spring MVC 按 Advice 顺序选取第一个含匹配处理方法的
- * Advice，若先命中 config-web 模块全局兜底处理器 {@code RestErrorHandler}，
- * 权限不足异常将被吞并为系统错误。
+ * 启动时向 {@link PassThroughExceptionContainer} 注册 {@link AccessDeniedException}，
+ * 并以最高优先级拦截后原样上抛，避免被全局异常处理器 {@code RestErrorHandler} 吞并为系统错误，
+ * 最终交由 {@link AccessDeniedHandler} 统一响应。
  * </p>
  *
  * @author maozi
@@ -29,12 +24,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 public class SecurityErrorHandler {
 
     /**
-     * 注册权限不足异常为透传异常
-     * <p>
-     * 向 {@link PassThroughExceptionContainer} 注册 {@link AccessDeniedException}，
-     * 请求入口日志切面捕获到该异常（含子类）时原样上抛，不封装为统一错误结果。
-     * 容器为全局静态集合，在应用启动阶段（Bean 初始化时）写入，早于任何请求处理。
-     * </p>
+     * 启动阶段将 {@link AccessDeniedException} 注册为透传异常
      */
     @PostConstruct
     private void registerPassThroughException() {
@@ -42,13 +32,9 @@ public class SecurityErrorHandler {
     }
 
     /**
-     * 处理权限不足异常
-     * <p>
-     * 此处不做处理，直接重新抛出，交由 Spring Security 的异常处理机制统一处理
-     * （由 {@link AccessDeniedHandler} 写入权限不足的统一错误响应）。
-     * </p>
+     * 拦截权限不足异常并原样上抛，交由 {@link AccessDeniedHandler} 统一响应
      *
-     * @param e AccessDeniedException 权限不足异常
+     * @param e 权限不足异常
      * @return 不会返回，直接抛出异常
      * @throws AccessDeniedException 原样上抛，交由 Spring Security 异常处理机制统一处理
      */

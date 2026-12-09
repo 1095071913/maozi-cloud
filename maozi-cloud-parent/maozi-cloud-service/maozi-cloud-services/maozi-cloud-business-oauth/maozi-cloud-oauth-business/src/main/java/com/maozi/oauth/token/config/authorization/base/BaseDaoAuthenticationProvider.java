@@ -37,15 +37,14 @@ public class BaseDaoAuthenticationProvider extends DaoAuthenticationProvider {
     /**
      * 附加认证检查
      * <p>
-     * 对用户凭证进行额外校验。
-     * 如果认证对象中没有凭证（如某些特殊认证方式），则直接跳过校验。
-     * 如果密码不匹配，则捕获BadCredentialsException
-     * 并抛出自定义错误信息"用户认证授权失败"。
+     * 对用户凭证进行额外校验：凭证为空时直接跳过校验；密码不匹配时捕获
+     * {@link BadCredentialsException} 并统一包装为中文提示"用户认证授权失败"抛出。
      * </p>
      *
      * @param userDetails    加载的用户详情信息
      * @param authentication 包含用户凭证的认证令牌
-     * @throws AuthenticationException 认证失败时抛出的异常
+     * @throws BadCredentialsException 密码不匹配时抛出
+     * @throws AuthenticationException 其他认证检查失败时抛出
      */
     @Override
     protected void additionalAuthenticationChecks(UserDetails userDetails,

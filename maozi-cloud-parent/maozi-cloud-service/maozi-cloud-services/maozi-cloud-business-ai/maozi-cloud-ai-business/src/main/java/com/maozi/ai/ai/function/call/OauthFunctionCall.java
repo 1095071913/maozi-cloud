@@ -83,10 +83,9 @@ public class OauthFunctionCall {
             throw new BusinessResultException(SystemErrorCode.SERVICE_RPC_ERROR);
         }
 
-        // 缓存返回的客户端数据，避免同一方法内重复调用
         ClientDTO clientData = result.getData();
         if (result.isSuccess() && ObjectUtil.isNotNull(clientData)) {
-            // 保存成功后将明文客户端密钥回填到返回数据（RPC 结果数据判空防御）
+            // 保存成功后回填明文客户端密钥供返回展示
             clientData.setClientSecret(param.getClientSecret());
         }
         return result;

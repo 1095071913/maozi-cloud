@@ -16,11 +16,12 @@ public interface ConfigService {
     /**
      * 根据配置名称获取配置信息
      * <p>
-     * 配置名称业务上全局唯一，为空时抛出业务异常。
+     * 配置名称业务上全局唯一，实现类应在名称为空或空白串时抛出业务异常。
      * </p>
      *
      * @param name 配置名称
      * @return 配置信息，包含配置 ID、名称、别名与配置值；配置不存在时返回 null
+     * @throws com.maozi.common.result.error.exception.BusinessResultException 配置名称为空或空白串时抛出
      */
     ConfigDropDownResult commonGetConfigByName(String name);
 

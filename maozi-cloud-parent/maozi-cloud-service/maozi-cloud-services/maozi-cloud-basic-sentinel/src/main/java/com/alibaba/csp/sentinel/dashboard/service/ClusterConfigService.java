@@ -59,7 +59,12 @@ public class ClusterConfigService {
     /** 提供应用及其机器信息的注册表。 */
     private final AppManagement appManagement;
 
-    /** 注入 Sentinel API 客户端与应用注册表。 */
+    /**
+     * 注入 Sentinel API 客户端与应用注册表。
+     *
+     * @param sentinelApiClient Sentinel API 客户端
+     * @param appManagement     应用注册表
+     */
     public ClusterConfigService(SentinelApiClient sentinelApiClient, AppManagement appManagement) {
         this.sentinelApiClient = sentinelApiClient;
         this.appManagement = appManagement;
@@ -67,7 +72,10 @@ public class ClusterConfigService {
 
     /**
      * 修改请求机器的集群客户端配置，随后将机器切换为 Token 客户端模式。
-     * 请求不合法时抛出 {@link IllegalArgumentException}。
+     *
+     * @param request 集群客户端配置修改请求
+     * @return 配置下发与模式切换的异步任务
+     * @throws IllegalArgumentException 请求参数不合法时抛出
      */
     public CompletableFuture<Void> modifyClusterClientConfig(ClusterClientModifyRequest request) {
         if (notClientRequestValid(request)) {
@@ -83,6 +91,9 @@ public class ClusterConfigService {
     /**
      * 判断客户端请求是否不合法：请求为 null、端口缺失、客户端配置为 null、
      * serverHost 为空，或 serverPort/requestTimeout 缺失及非正数。
+     *
+     * @param request 集群客户端配置修改请求
+     * @return 不合法返回 true，合法返回 false
      */
     private boolean notClientRequestValid(ClusterClientModifyRequest request) {
         if (request == null || request.getPort() == null) {
@@ -101,15 +112,17 @@ public class ClusterConfigService {
 
     /**
      * 修改请求机器的集群服务端配置：依次推送命名空间集合、传输配置与流控配置，
-     * 随后将机器切换为 Token 服务端模式。任一配置不合法或命名空间集合为
-     * null 时抛出 {@link IllegalArgumentException}。
+     * 随后将机器切换为 Token 服务端模式。
+     *
+     * @param request 集群服务端配置修改请求
+     * @return 配置下发与模式切换的异步任务
+     * @throws IllegalArgumentException 请求、端口、传输/流控配置不合法或命名空间集合为 null 时抛出
      */
     public CompletableFuture<Void> modifyClusterServerConfig(ClusterServerModifyRequest request) {
         // 请求或端口缺失时后续取值/拆箱会抛 NPE，统一按非法参数处理
         if (request == null) {
             throw new IllegalArgumentException(MSG_INVALID_REQUEST);
         }
-        // 缓存端口值，避免判空校验与后续下发配置时重复调用 getter
         Integer requestPort = request.getPort();
         if (requestPort == null) {
             throw new IllegalArgumentException(MSG_INVALID_REQUEST);
@@ -169,9 +182,12 @@ public class ClusterConfigService {
     }
 
     /**
-     * 根据应用健康机器的集群状态，获取指定机器（machineId 为
-     * {@code ip@commandPort} 形式）作为该应用 Token 服务端所属的集群分组。
+     * 根据应用健康机器的集群状态，获取指定机器（{@code ip@commandPort} 形式）作为该应用 Token 服务端所属的集群分组；
      * 机器不存在、已失联或不是 Token 服务端时返回失败的 Future。
+     *
+     * @param app       应用名
+     * @param machineId 机器 ID（{@code ip@commandPort}）
+     * @return 该服务端机器对应的集群分组异步结果
      */
     public CompletableFuture<ClusterGroupEntity> getClusterUniversalStateForAppMachine(String app, String machineId) {
         if (StringUtil.isBlank(app)) {
@@ -212,6 +228,11 @@ public class ClusterConfigService {
     /**
      * 拉取单台机器的集群模式，并在 Token 客户端可用时补充客户端配置、
      * Token 服务端可用时补充服务端状态到状态 VO。
+     *
+     * @param app  应用名
+     * @param ip   机器 IP
+     * @param port 机器命令端口
+     * @return 单台机器的集群通用状态异步结果
      */
     public CompletableFuture<ClusterUniversalStateVO> getClusterUniversalState(String app, String ip, int port) {
         return sentinelApiClient.fetchClusterMode(ip, port)
@@ -222,7 +243,6 @@ public class ClusterConfigService {
                     if (stateInfo == null) {
                         return CompletableFuture.completedFuture(vo);
                     }
-                    // 直接复用已拉取的 stateInfo，避免后续步骤重复调用 vo.getStateInfo()
                     CompletableFuture<ClusterUniversalStateVO> clientFuture =
                             Boolean.TRUE.equals(stateInfo.getClientAvailable())
                                     ? sentinelApiClient.fetchClusterClientInfoAndConfig(ip, port)
@@ -241,6 +261,9 @@ public class ClusterConfigService {
 
     /**
      * 判断传输配置是否为 null，或其 port/idleSeconds 缺失及非正数。
+     *
+     * @param transportConfig 服务端传输配置
+     * @return 不合法返回 true，合法返回 false
      */
     private boolean invalidTransportConfig(ServerTransportConfig transportConfig) {
         if (transportConfig == null) {
@@ -255,6 +278,9 @@ public class ClusterConfigService {
     /**
      * 判断流控配置是否为 null、sampleCount 或 intervalMs 缺失及非正数、
      * intervalMs 不能被 sampleCount 整除，或 maxAllowedQps 缺失及为负数。
+     *
+     * @param flowConfig 服务端流控配置
+     * @return 不合法返回 true，合法返回 false
      */
     private boolean invalidFlowConfig(ServerFlowConfig flowConfig) {
         if (flowConfig == null) {

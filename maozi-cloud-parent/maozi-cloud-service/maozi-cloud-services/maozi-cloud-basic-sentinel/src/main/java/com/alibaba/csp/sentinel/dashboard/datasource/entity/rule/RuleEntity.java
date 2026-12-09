@@ -94,9 +94,9 @@ public interface RuleEntity {
     }
 
     /**
-     * 将实体转换为 Sentinel 规则。
+     * 将实体转换为 Sentinel 规则；非通用规则实现（如网关专用实体）可返回 null。
      *
-     * @return Sentinel 规则
+     * @return Sentinel 规则，非通用规则实体返回 null
      */
     Rule toRule();
 }

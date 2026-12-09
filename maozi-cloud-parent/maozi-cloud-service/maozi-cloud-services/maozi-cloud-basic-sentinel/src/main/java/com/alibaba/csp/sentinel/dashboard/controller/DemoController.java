@@ -115,7 +115,7 @@ public class DemoController {
     }
 
     /**
-     * 创建四级嵌套调用链（head1 -> head2 -> head3 -> head4），每级均有 Sentinel entry。
+     * 创建四级嵌套调用链（{@code head1 -> head2 -> head3 -> head4}），每级均有 Sentinel entry。
      *
      * @return 创建调用链的结果提示
      * @throws BlockException 任一级资源被 Sentinel 限流或降级时抛出
@@ -223,7 +223,6 @@ public class DemoController {
             long startTime = System.currentTimeMillis();
             ContextUtil.enter(String.valueOf(startTime));
 
-            // 缓存当前线程与线程本地随机数生成器，避免循环与异常处理中重复获取
             Thread currentThread = Thread.currentThread();
             ThreadLocalRandom random = ThreadLocalRandom.current();
 

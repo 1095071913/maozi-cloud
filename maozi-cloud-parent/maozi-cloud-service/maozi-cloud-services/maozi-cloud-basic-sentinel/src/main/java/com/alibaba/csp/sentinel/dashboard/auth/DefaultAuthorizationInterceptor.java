@@ -28,6 +28,7 @@ import java.lang.reflect.Method;
  * 基于权限校验的 Web 授权拦截器默认实现。
  * <p>
  * 由旧的 {@link AuthorizationInterceptor} 迁移而来。
+ * </p>
  *
  * @author lkxiaolou
  * @author wxq

@@ -73,7 +73,6 @@ public class ExecutorMethodScanner implements Scanner, ApplicationContextAware {
         List<RetryerInfo> retryerInfoList = CollectionUtil.newArrayList(DEFAULT_RETRYER_CAPACITY);
         String[] beanDefinitionNames = applicationContext.getBeanNamesForType(Object.class, false, true);
 
-        // 缓存统一重试处理器类名，避免在遍历全部 Spring Bean 时重复获取
         String retryExecutorTaskClassName = RetryExecutorTask.class.getName();
 
         for (String beanDefinitionName : beanDefinitionNames) {
@@ -171,7 +170,7 @@ public class ExecutorMethodScanner implements Scanner, ApplicationContextAware {
      *
      * @param retryable 执行器上的 @ExecutorMethodRegister 注解
      * @param executor 执行器 Bean 实例
-     * @return 重试注册信息；解析异常（如缺少 doExecute 方法）时记录日志并返回 null
+     * @return 重试注册信息；未实现 ExecutorMethod 或解析异常时记录日志并返回 null
      */
     private RetryerInfo resolvingRetryable(ExecutorMethodRegister retryable, Object executor) {
 

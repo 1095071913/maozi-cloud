@@ -38,9 +38,8 @@ import java.util.Objects;
 /**
  * 分布式锁切面处理器
  * <p>
- * 拦截带有 {@link com.maozi.lock.annotation.Lock} 注解的方法，
- * 根据注解配置自动获取和释放分布式锁。支持 SpEL 表达式解析锁键、
- * 多种锁类型（可重入锁、公平锁、读写锁）和超时策略。
+ * 拦截带有 {@link Lock} 注解的方法，按注解配置自动加锁与释放锁，
+ * 支持 SpEL / {@link LockKey} 解析业务键、多种锁类型及超时策略。
  * </p>
  *
  * @author maozi
@@ -76,37 +75,30 @@ public class LockAop {
     @Around("@annotation(annotation)")
     public Object around(ProceedingJoinPoint joinPoint, Lock annotation) throws Throwable {
 
-        // 获取方法签名信息，用于后续提取方法名和参数
         MethodSignature signature = (MethodSignature) joinPoint.getSignature();
-
-        // 获取注解中配置的锁类型（可重入锁、公平锁、读锁、写锁）
         LockTypeEnum type = annotation.type();
 
-        // 解析业务键名称（来自 SpEL 表达式或 @LockKey 注解的参数）
+        // 解析业务键（来自 SpEL 表达式与 @LockKey 参数）
         String businessKeyName = getKeyName(joinPoint, signature, annotation);
 
-        // 缓存注解配置的锁名称，避免同一方法内重复调用
+        // 注解未指定锁名称时，默认使用 "类全限定名.方法名"
         String annotationName = annotation.name();
-
-        // 确定锁名称：如果注解指定了名称则使用指定名称，
-        // 否则使用 "类名.方法名" 作为默认锁名称
         String lockName = StringUtils.isNotEmpty(annotationName) ? annotationName
                 : signature.getDeclaringTypeName() + SymbolConstant.DOT + signature.getName();
 
-        // 拼接锁键名：锁名称_业务键名
-        // （服务名与 lock 前缀由 LockTypeEnum 统一追加，这里不再拼接，避免生成双前缀的锁键）
+        // 拼接业务键（无业务键时为空串；全局前缀与 lock 前缀由 LockTypeEnum 统一追加）
         lockName = lockName + businessKeyName;
 
         // 解析等待时间与持有时间：注解未指定时回退到全局配置
         long waitTime = resolveDuration(annotation.waitTime(), lockRedissonProperties.getWaitTime());
         long leaseTime = resolveDuration(annotation.leaseTime(), lockRedissonProperties.getLeaseTime());
 
-        // 执行加锁操作，如果加锁失败则根据配置的策略进行处理
+        // 加锁，失败时按超时策略处理
         type.lock(lockName, waitTime, leaseTime, annotation.lockTimeoutStrategy());
 
         Object result;
 
-        // 业务方法抛出的原始异常，非空时表示解锁异常不能覆盖它
+        // 记录业务方法抛出的原始异常，非空时避免解锁异常将其覆盖
         Throwable businessException = null;
         try {
             result = joinPoint.proceed();
@@ -114,7 +106,7 @@ public class LockAop {
             businessException = e;
             throw e;
         } finally {
-            // 业务方法正常返回时按策略处理解锁失败；已抛出异常时，解锁异常作为 suppressed 附加，不覆盖原始异常
+            // 业务正常返回时按策略处理解锁失败；已抛异常时将解锁异常作为 suppressed 附加
             if (Objects.isNull(businessException)) {
                 type.unlock(lockName, annotation.releaseTimeoutStrategy());
             } else {
@@ -148,8 +140,11 @@ public class LockAop {
     }
 
     /**
-     * 解析生效时长：注解已指定（非 {@link Long#MIN_VALUE}）时以注解为准，
-     * 否则回退到全局配置；全局配置也未设置时使用默认锁时长（判空防止自动拆箱 NPE）
+     * 解析锁生效时长
+     * <p>
+     * 注解已指定（非 {@link Long#MIN_VALUE}）时以注解为准，否则回退到全局配置；
+     * 全局配置未设置时兜底为 {@link LockTypeEnum#DEFAULT_LOCK_TIME}。
+     * </p>
      *
      * @param annotationDuration 注解配置的时长（秒）
      * @param configuredDuration 全局配置的时长（秒），可能为 null
@@ -163,12 +158,12 @@ public class LockAop {
     }
 
     /**
-     * 获取完整的锁键名称
+     * 解析并拼接业务锁键
      *
      * @param joinPoint AOP 连接点
      * @param signature 目标方法签名
      * @param lock 锁注解实例
-     * @return 拼接后的锁键名称
+     * @return 拼接后的业务键字符串（无业务键时返回空串）
      */
     private String getKeyName(JoinPoint joinPoint, MethodSignature signature, Lock lock) {
 
@@ -178,20 +173,19 @@ public class LockAop {
 
         Object[] args = joinPoint.getArgs();
 
-        // 解析目标类上最具体的方法（兼容接口代理、CGLIB 代理及父类继承方法，避免 getDeclaredMethod 漏查或抛异常）
+        // 解析目标类上最具体的方法，兼容接口代理、CGLIB 代理及父类继承方法
         if (Objects.nonNull(target)) {
             method = AopUtils.getMostSpecificMethod(method, target.getClass());
         }
 
-        // 分别收集 SpEL 锁键与 @LockKey 参数锁键，按实际总大小预分配容量避免扩容
+        // 合并 SpEL 锁键与 @LockKey 参数锁键
         List<String> spelKeys = getSpelDefinitionKey(target, lock.keys(), method, args);
         List<String> parameterKeys = getParameterKey(method.getParameters(), args);
         List<String> keyList = CollectionUtil.newArrayList(spelKeys.size() + parameterKeys.size());
         keyList.addAll(spelKeys);
         keyList.addAll(parameterKeys);
 
-        // 每个业务键前后各拼接 "_"，键之间不加分隔符，形如 "_key1__key2_"
-        // （分隔符为空、前缀 "_"、后缀 "_"）
+        // 每个业务键前后各拼接 "_"（键间无额外分隔符），形如 "_key1__key2_"
         return CollUtil.join(keyList, SymbolConstant.EMPTY, SymbolConstant.UNDERLINE, SymbolConstant.UNDERLINE);
 
     }
@@ -208,14 +202,13 @@ public class LockAop {
     private List<String> getSpelDefinitionKey(Object rootObject, String[] definitionKeys, Method method,
             Object[] parameterValues) {
 
-        // 未配置 SpEL 表达式时快速返回，避免无谓创建列表与求值上下文
+        // 未配置 SpEL 表达式时直接返回空列表
         if (definitionKeys.length == 0) {
             return Collections.emptyList();
         }
 
         List<String> definitionKeyList = CollectionUtil.newArrayList(definitionKeys.length);
 
-        // 基于方法的 SpEL 求值上下文只依赖方法与参数，循环内复用，避免每个表达式都重新创建
         EvaluationContext context = new MethodBasedEvaluationContext(rootObject, method,
                 parameterValues, nameDiscoverer);
 
@@ -223,7 +216,7 @@ public class LockAop {
 
             if (StringUtils.isNotEmpty(definitionKey)) {
 
-                // 解析 SpEL 表达式并获取实际值，例如 "#orderId" 会被解析为实际的订单 ID
+                // 求值 SpEL 表达式并转为 null-safe 字符串
                 Object keyObj = parser.parseExpression(definitionKey).getValue(context);
                 definitionKeyList.add(ObjectUtils.nullSafeToString(keyObj));
 
@@ -249,10 +242,8 @@ public class LockAop {
 
             Parameter parameter = parameters[i];
 
-            // 缓存参数上的 @LockKey 注解，避免同一方法内重复调用
             LockKey keyAnnotation = parameter.getAnnotation(LockKey.class);
 
-            // 检查参数上是否有 @LockKey 注解
             if (keyAnnotation != null) {
 
                 Object parameterValue = parameterValues[i];
@@ -260,13 +251,12 @@ public class LockAop {
                 String spel = keyAnnotation.value();
 
                 if (spel.isEmpty()) {
-                    // 如果 @LockKey 未指定 SpEL 表达式，直接使用参数的 toString 值作为锁键
+                    // 未指定 SpEL 表达式时直接使用参数字符串值
                     parameterKeys.add(ObjectUtils.nullSafeToString(parameterValue));
 
                 } else {
 
-                    // 如果 @LockKey 指定了 SpEL 表达式，则以参数对象为根对象解析表达式
-                    // 例如参数为 User 对象，表达式为 "id"，则提取 user.getId() 的值
+                    // 指定 SpEL 表达式时以当前参数为根对象求值
                     StandardEvaluationContext context = new StandardEvaluationContext(parameterValue);
                     Object key = parser.parseExpression(spel).getValue(context);
                     parameterKeys.add(ObjectUtils.nullSafeToString(key));

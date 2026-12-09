@@ -151,7 +151,6 @@ public class GatewayApiController {
             return Result.ofFail(Result.CODE_ERROR, "bad request body");
         }
 
-        // 缓存应用、IP、端口与 API 名称，避免同一方法内重复调用
         String app = reqVo.getApp();
         String ip = reqVo.getIp();
         Integer port = reqVo.getPort();
@@ -167,7 +166,6 @@ public class GatewayApiController {
         if (StringUtil.isBlank(apiName)) {
             return Result.ofFail(Result.CODE_ERROR, "apiName can't be null or empty");
         }
-        // 缓存去除首尾空白后的 API 名称，避免同一方法内重复调用
         String trimmedApiName = apiName.trim();
 
         ApiDefinitionEntity entity = new ApiDefinitionEntity();
@@ -300,10 +298,11 @@ public class GatewayApiController {
     }
 
     /**
-     * 校验并转换断言条目 VO 列表为实体列表，非法时抛出携带错误信息的 {@link IllegalArgumentException}。
+     * 校验并转换断言条目 VO 列表为实体列表。
      *
      * @param predicateItems 断言条目 VO 列表
      * @return 转换后的断言条目实体列表
+     * @throws IllegalArgumentException 断言列表为空、元素为空或匹配策略/模式非法时抛出
      */
     private List<ApiPredicateItemEntity> toPredicateItemEntities(List<ApiPredicateItemVO> predicateItems) {
         if (CollectionUtils.isEmpty(predicateItems)) {

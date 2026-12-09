@@ -16,7 +16,7 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class StoreClass {
 
-    /** 存储类型 -> (表名 -> 实体Class对象) 的映射，按枚举项数量与 0.75 负载因子预分配容量 */
+    /** 存储类型与（表名 → 实体 Class）映射表 */
     public static final Map<StoreClassTypeEnum, Map<String, Class<?>>> STORE_CLASS_MAP =
             new ConcurrentHashMap<>((int) (StoreClassTypeEnum.values().length / 0.75F + 1.0F));
 

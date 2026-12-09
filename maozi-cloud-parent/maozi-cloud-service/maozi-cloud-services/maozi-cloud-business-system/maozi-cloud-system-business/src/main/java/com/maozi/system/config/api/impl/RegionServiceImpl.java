@@ -25,7 +25,11 @@ public class RegionServiceImpl extends BaseServiceImpl<RegionMapper, RegionDO> {
     /** 资源名称，用于日志和异常信息中标识当前操作的资源类型 */
     private static final String RESOURCE_NAME = "地区";
 
-    /** 获取资源名称 */
+    /**
+     * 获取资源名称
+     *
+     * @return 资源名称
+     */
     @Override
     public String getResourceName() {
         return RESOURCE_NAME;
@@ -41,7 +45,6 @@ public class RegionServiceImpl extends BaseServiceImpl<RegionMapper, RegionDO> {
 
         LambdaQueryWrapper<RegionDO> wrapper = Wrappers.lambdaQuery();
 
-        // 只查询ID和名称字段
         wrapper.select(RegionDO::getId, RegionDO::getName);
         wrapper.eq(RegionDO::getParentId, parentId);
 

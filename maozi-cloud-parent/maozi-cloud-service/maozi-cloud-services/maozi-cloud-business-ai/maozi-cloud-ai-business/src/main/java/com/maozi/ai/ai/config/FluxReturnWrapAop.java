@@ -11,12 +11,10 @@ import reactor.core.publisher.Flux;
 /**
  * Flux 返回值包装切面
  * <p>
- * 拦截 api.impl 包及其子包下返回值类型为 Flux 的方法。切面优先于
- * 入口日志切面（AbstractRequestEntranceLogAop，Order 为
- * Ordered.HIGHEST_PRECEDENCE + 1）执行，处于最外层；
- * 内层日志切面会将异常兜底为统一错误结果（非 Flux 对象），
- * 本切面在最终返回前将非 Flux 的返回值统一用 Flux.just 包装，
- * 保证流式接口的返回值始终为 Flux，避免类型不匹配导致响应失败。
+ * 拦截 {@code api.impl} 包及子包下返回值为 {@link Flux} 的方法，执行顺序高于入口日志切面
+ * （{@code AbstractRequestEntranceLogAop}，{@code HIGHEST_PRECEDENCE + 1}）。
+ * 内层日志切面捕获异常后会返回非 {@link Flux} 的统一错误结果，本切面在最外层将其包装为
+ * {@link Flux}，避免返回类型不匹配导致流式接口响应失败。
  * </p>
  *
  * @author pengjinlong
@@ -31,7 +29,7 @@ public class FluxReturnWrapAop {
     private static final String POINT = "execution(public reactor.core.publisher.Flux com.maozi.ai.ai.api.impl..*(..))";
 
     /**
-     * 环绕通知：执行目标方法后，若返回值不是 Flux 则用 Flux.just 包装。
+     * 环绕通知：将非 Flux 返回值包装为 Flux（返回 null 时转为 Flux.empty()）
      *
      * @param proceedingJoinPoint AOP 连接点
      * @return Flux 包装后的方法执行结果
@@ -40,20 +38,18 @@ public class FluxReturnWrapAop {
     @Around(POINT)
     public Object doAround(ProceedingJoinPoint proceedingJoinPoint) throws Throwable {
 
-        // 执行目标业务方法（含内层入口日志切面的异常兜底处理）
         Object result = proceedingJoinPoint.proceed();
 
-        // 返回值已经是 Flux 则原样返回
         if (result instanceof Flux<?>) {
             return result;
         }
 
-        // 返回值为空时返回空流，避免 Flux.just 包装空指针
+        // 返回值为 null 时返回空流，避免 Flux.just 抛出空指针异常
         if (result == null) {
             return Flux.empty();
         }
 
-        // 非 Flux 返回值（如日志切面兜底的统一错误结果）用 Flux.just 包装
+        // 非 Flux 返回值（如内层日志切面兜底的统一错误结果）包装为单元素 Flux
         return Flux.just(result);
 
     }

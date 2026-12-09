@@ -141,7 +141,6 @@ public abstract class AbstractFlowRuleController {
         if (oldEntity == null) {
             return Result.ofSuccess(null);
         }
-        // 缓存应用名，删除推送与异常日志共用，避免同一方法内重复调用
         String app = oldEntity.getApp();
         try {
             repository.delete(id);

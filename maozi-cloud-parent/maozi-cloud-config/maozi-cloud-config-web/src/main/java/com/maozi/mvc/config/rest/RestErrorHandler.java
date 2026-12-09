@@ -73,7 +73,7 @@ public class RestErrorHandler {
      * 处理参数校验失败异常
      * <p>
      * 当使用 {@code @Valid} 或 {@code @Validated} 注解校验请求参数失败时触发，
-     * 收集所有字段校验错误信息（字段名 -> 错误消息），以 Map 形式返回。
+     * 收集所有字段校验错误信息（字段名 → 错误消息），以 Map 形式返回。
      * </p>
      *
      * @param e MethodArgumentNotValidException 参数校验异常
@@ -82,7 +82,6 @@ public class RestErrorHandler {
     @ExceptionHandler(MethodArgumentNotValidException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public Object handleMethodArgumentNotValidException(MethodArgumentNotValidException e) {
-        // 缓存字段校验错误列表，按错误数指定 Map 初始容量并遍历取值，避免同一方法内重复调用
         List<FieldError> fieldErrors = e.getFieldErrors();
         Map<String, String> errorMap = CollectionUtil.newHashMap(fieldErrors.size());
         fieldErrors.forEach(error -> errorMap.put(error.getField(), error.getDefaultMessage()));

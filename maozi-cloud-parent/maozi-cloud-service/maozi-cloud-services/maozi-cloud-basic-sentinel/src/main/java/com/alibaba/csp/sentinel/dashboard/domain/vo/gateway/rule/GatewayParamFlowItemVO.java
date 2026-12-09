@@ -26,10 +26,10 @@ import com.alibaba.csp.sentinel.dashboard.domain.vo.gateway.BasePatternItemVO;
  */
 public class GatewayParamFlowItemVO extends BasePatternItemVO {
 
-    /** 从网关请求中提取参数的策略（URL 参数、Host、Header 或 Cookie）。 */
+    /** 从网关请求中提取参数的策略（Client IP、Host、Header、URL 参数或 Cookie，见 SentinelGatewayConstants）。 */
     private Integer parseStrategy;
 
-    /** 提取字段名称，如 Header 名或参数名，取决于 parseStrategy。 */
+    /** 提取字段名称（Header 名、URL 参数名或 Cookie 名，取决于 parseStrategy）。 */
     private String fieldName;
 
     /** 获取从网关请求中提取参数的策略。 */
@@ -52,11 +52,7 @@ public class GatewayParamFlowItemVO extends BasePatternItemVO {
         this.fieldName = fieldName;
     }
 
-    /**
-     * 返回网关参数流控项的字符串表示
-     *
-     * @return 字符串表示
-     */
+    /** 返回该 VO 的字符串表示。 */
     @Override
     public String toString() {
         return "GatewayParamFlowItemVO{"

@@ -31,7 +31,6 @@ public class RedisTemplateConfig {
         RedisTemplate<String, Object> redisTemplate = new RedisTemplate<>();
         redisTemplate.setConnectionFactory(factory);
 
-        // 缓存序列化器实例，避免同一方法内重复创建
         RedisSerializer<String> stringSerializer = RedisSerializer.string();
         RedisSerializer<Object> javaSerializer = RedisSerializer.java();
 

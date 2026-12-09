@@ -42,7 +42,11 @@ public class RoleServiceImpl extends BaseServiceImpl<RoleMapper, RoleDO> impleme
     @Resource(name = SystemServiceConstant.ROLE_PERMISSION_SERVICE)
     private RolePermissionService rolePermissionService;
 
-    /** 获取资源名称 */
+    /**
+     * 获取资源名称
+     *
+     * @return 资源名称
+     */
     @Override
     public String getResourceName() {
         return RESOURCE_NAME;

@@ -32,18 +32,10 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * <p>用于登录认证的 Servlet 过滤器。</p>
- *
- * <p>注意：部分 URL 无需认证，直接放行，包括：</p>
- * <ul>
- * <li>首页地址：{@code /}</li>
- * <li>认证请求地址：{@code /auth/login}、{@code /auth/logout}</li>
- * <li>机器注册地址：{@code /registry/machine}</li>
- * <li>版本查询地址：{@code /version}</li>
- * <li>静态资源</li>
- * </ul>
- * <p>
- * 排除的 URL 与后缀均可在 {@code application.properties} 中配置。
+ * 登录认证 Servlet 过滤器默认实现。
+ * 首页（{@code /}）、登录登出（{@code /auth/login}、{@code /auth/logout}）、机器注册
+ * （{@code /registry/machine}）、版本查询（{@code /version}）及静态资源等免认证 URL 与后缀
+ * 均可在 {@code application.properties} 中配置放行。
  *
  * @author cdfive
  * @date 2026/11/22
@@ -81,8 +73,11 @@ public class DefaultLoginAuthenticationFilter implements LoginAuthenticationFilt
     }
 
     /**
-     * {@inheritDoc} 预处理无需认证的 URL 后缀：过滤空白项并补全点号，
-     * 避免在每次请求都经过的过滤逻辑中重复拼接
+     * 初始化过滤器，预处理免认证 URL 后缀（过滤空白项并补全前导点号），
+     * 避免在每次请求过滤时重复拼接。
+     *
+     * @param filterConfig 过滤器配置
+     * @throws ServletException 初始化失败时抛出
      */
     @Override
     public void init(FilterConfig filterConfig) throws ServletException {

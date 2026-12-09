@@ -14,8 +14,7 @@ import java.io.Serializable;
 /**
  * 权限保存/更新参数
  * <p>
- * 用于新增或修改权限信息时的请求参数封装。
- * 包含权限的层级关系、基本信息、路由配置及类型等字段。
+ * 新增时校验必填字段；更新时支持部分字段动态更新。
  * </p>
  *
  * @author maozi
@@ -29,26 +28,26 @@ public class PermissionSaveUpdateParam implements Serializable {
     @Serial
     private static final long serialVersionUID = 1L;
 
-    /** 上级权限ID，用于构建权限树形结构 */
+    /** 上级权限 ID，用于构建权限树形结构 */
     @Schema(description = "上级ID")
     private Long parentId;
 
-    /** 权限名称 */
+    /** 权限名称（新增必填） */
     @Schema(description = "名称")
     @NotEmpty(message = "名称不能为空")
     private String name;
 
-    /** 权限图标 */
+    /** 权限图标（新增必填） */
     @Schema(description = "图标")
     @NotEmpty(message = "图标不能为空")
     private String icon;
 
-    /** 权限唯一标识编码 */
+    /** 权限唯一标识编码（新增必填） */
     @Schema(description = "标识")
     @NotEmpty(message = "标识不能为空")
     private String mark;
 
-    /** 权限在树形结构中的深度层级 */
+    /** 权限在树形结构中的层级深度（新增必填） */
     @Schema(description = "深度")
     @NotNull(message = "深度不能为空")
     private Integer level;
@@ -57,16 +56,16 @@ public class PermissionSaveUpdateParam implements Serializable {
     @Schema(description = "路由")
     private String route;
 
-    /** 后端服务地址URI */
+    /** 后端服务地址 URI */
     @Schema(description = "服务地址")
     private String serviceUri;
 
-    /** 权限类型（目录/菜单/按钮） */
+    /** 权限类型（新增必填，目录/菜单/按钮） */
     @Schema(description = "类型")
     @NotNull(message = "类型不能为空")
     private PermissionTypeEnum type;
 
-    /** 排序序号，用于控制同级权限的显示顺序 */
+    /** 排序序号，值越大越靠前 */
     @Schema(description = "排序")
     private Integer sort;
 

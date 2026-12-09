@@ -29,20 +29,12 @@ public class AuthProperties {
     /** 是否开启登录认证，默认 true。 */
     private boolean enabled = true;
 
-    /**
-     * 是否开启登录认证。
-     *
-     * @return 开启登录认证返回 true，否则返回 false
-     */
+    /** 获取是否开启登录认证。 */
     public boolean isEnabled() {
         return enabled;
     }
 
-    /**
-     * 设置是否开启登录认证。
-     *
-     * @param enabled 是否开启登录认证
-     */
+    /** 设置是否开启登录认证。 */
     public void setEnabled(boolean enabled) {
         this.enabled = enabled;
     }

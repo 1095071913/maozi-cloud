@@ -18,9 +18,7 @@ import java.util.Objects;
 /**
  * 全局配置列表查询参数
  * <p>
- * 用于全局配置分页查询时的请求参数封装。
- * 支持按配置类型精确查询、按配置名称与配置别名模糊查询，
- * 并实现了排序参数接口以支持自定义排序，默认按排序值升序、创建时间倒序排列。
+ * 支持按类型精确查询、按名称与别名前缀模糊查询及自定义排序，默认按排序值升序、创建时间倒序排列。
  * </p>
  *
  * @author maozi
@@ -48,29 +46,28 @@ public class ConfigListParam implements OrderParam, Serializable {
     @QueryPlugin(value = QueryBaseTypeEnum.LIKE)
     private String alias;
 
-    /** 配置类型（精确查询） */
+    /** 配置类型（必填，精确查询） */
     @Schema(description = "类型")
     @NotEmpty(message = "类型不能为空")
     @QueryPlugin(value = QueryBaseTypeEnum.EQ)
     private String type;
 
-    /** 排序字段映射，key为字段名，value为排序方向（true 降序、false 升序、null 不排序） */
+    /** 排序字段映射，key 为字段名，value 为排序方向（true 降序、false 升序、null 不排序） */
     private Map<String, Boolean> orderFieldMap;
 
-    /** 升序排序字段映射，key为表别名，value为该表下需要升序排序的字段列表 */
+    /** 升序排序字段映射，key 为表别名，value 为升序字段列表 */
     private Map<String, List<String>> orderAscFieldsMap;
 
-    /** 降序排序字段映射，key为表别名，value为该表下需要降序排序的字段列表 */
+    /** 降序排序字段映射，key 为表别名，value 为降序字段列表 */
     private Map<String, List<String>> orderDescFieldsMap;
 
-    /** 主表可排序字段映射，key为表别名，value为该表下可排序字段及默认排序方向（true 降序、false 升序） */
+    /** 主表可排序字段映射，key 为表别名，value 为可排序字段及默认排序方向（true 降序、false 升序） */
     private Map<String, Map<String, Boolean>> orderMainFieldsMap;
 
     /**
-     * 获取主表可排序字段映射，未设置时按默认规则兜底（排序值升序、创建时间倒序）
+     * 获取主表可排序字段映射，未设置时默认按排序值升序、创建时间倒序
      * <p>
-     * 使用 LinkedHashMap 保证"先排序值、后创建时间"的确定顺序，
-     * 且表别名经非空兜底，避免配置未注入时 Map.of 拒绝 null 键抛出空指针。
+     * 使用 {@link LinkedHashMap} 保证排序优先级，并对默认表别名做非空兜底。
      * </p>
      *
      * @return 主表可排序字段映射

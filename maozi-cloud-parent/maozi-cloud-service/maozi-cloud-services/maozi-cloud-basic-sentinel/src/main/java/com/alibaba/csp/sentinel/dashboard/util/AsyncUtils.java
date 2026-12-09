@@ -54,7 +54,11 @@ public final class AsyncUtils {
     /** 私有构造方法，防止实例化。 */
     private AsyncUtils() {}
 
-    /** 创建并配置异步超时调度器。 */
+    /**
+     * 创建并配置异步超时调度器。
+     *
+     * @return 配置完成的异步超时调度器
+     */
     private static ScheduledThreadPoolExecutor createTimeoutScheduler() {
         ScheduledThreadPoolExecutor scheduler = new ScheduledThreadPoolExecutor(
                 1, new NamedThreadFactory("sentinel-async-timeout", true));

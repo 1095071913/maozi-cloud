@@ -92,7 +92,6 @@ public class ClientServiceImpl extends BaseServiceImpl<ClientMapper, ClientDO> i
     @Transactional(rollbackFor = Exception.class)
     public Long adminSaveUpdate(Long id, ClientSaveUpdateParam param) {
 
-        // 缓存访问令牌与刷新令牌有效期，避免新增补默认值与构建令牌配置时重复调用 getter
         Long accessTokenValiditySeconds = param.getAccessTokenValiditySeconds();
         Long refreshTokenValiditySeconds = param.getRefreshTokenValiditySeconds();
 

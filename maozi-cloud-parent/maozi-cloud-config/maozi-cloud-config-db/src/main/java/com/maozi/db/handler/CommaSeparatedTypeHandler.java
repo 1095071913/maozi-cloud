@@ -21,10 +21,8 @@ import java.util.Set;
  * 逗号分隔字符串与集合的双向转换 TypeHandler
  * <p>
  * 将数据库中以逗号分隔的字符串（如 "a,b,c"）与 {@link Set}{@code <String>}
- * 或 {@link List}{@code <String>} 互转，
- * 按字段声明类型返回对应集合实现：声明为 Set 返回 Set（非空输入为 {@link LinkedHashSet}），
- * 声明为 List 返回 {@link ArrayList}。
- * 读取时去除元素首尾空格并过滤空元素。
+ * 或 {@link List}{@code <String>} 互转：声明为 Set 时非空输入返回 {@link LinkedHashSet}，
+ * 其余类型返回 {@link ArrayList}；读取时去除元素首尾空格并过滤空元素。
  * </p>
  *
  * @author maozi
@@ -58,7 +56,6 @@ public class CommaSeparatedTypeHandler extends BaseTypeHandler<Collection<String
     @Override
     public void setNonNullParameter(PreparedStatement ps, int i, Collection<String> parameter,
             JdbcType jdbcType) throws SQLException {
-        // 使用逗号将集合中的元素拼接成一个字符串
         ps.setString(i, String.join(SymbolConstant.COMMA, parameter));
     }
 
@@ -112,24 +109,20 @@ public class CommaSeparatedTypeHandler extends BaseTypeHandler<Collection<String
      * @return 对应类型的字符串集合
      */
     private Collection<String> toCollection(String value) {
-        // 空值或空白字符串直接返回空集合；
-        // 与非空分支一致返回可变集合（容量经 CollectionUtil 按默认值指定），
-        // 避免调用方 add 时抛 UnsupportedOperationException
+        // 空值或空白串返回可变空集合，避免调用方修改时抛 UnsupportedOperationException
         if (value == null || value.isBlank()) {
             return isSetType() ? CollectionUtil.newHashSet() : CollectionUtil.newArrayList();
         }
-        // 按逗号拆分字符串
+        // 按逗号拆分，去除首尾空格并过滤空元素
         String[] parts = value.split(SymbolConstant.COMMA);
         List<String> list = CollectionUtil.newArrayList(parts.length);
         for (String part : parts) {
-            // 去除每个元素的首尾空格
             String trimmed = part.trim();
-            // 过滤掉空字符串元素
             if (!trimmed.isEmpty()) {
                 list.add(trimmed);
             }
         }
-        // 根据字段声明类型返回对应的集合实现
+        // 声明为 Set 时保序去重返回 LinkedHashSet，其余返回 List
         return isSetType() ? new LinkedHashSet<>(list) : list;
     }
 

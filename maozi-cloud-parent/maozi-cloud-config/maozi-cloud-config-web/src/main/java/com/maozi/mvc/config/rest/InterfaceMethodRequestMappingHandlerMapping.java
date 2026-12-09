@@ -98,7 +98,7 @@ public class InterfaceMethodRequestMappingHandlerMapping extends RequestMappingH
      */
     private Method findMappedInterfaceMethod(Method method, Class<?> handlerType) {
 
-        // 提前缓存方法名与参数类型数组，避免在遍历所有接口时重复调用 getParameterTypes() 触发数组拷贝
+        // 目标方法签名，用于与各接口方法逐一匹配
         String methodName = method.getName();
         Class<?>[] parameterTypes = method.getParameterTypes();
 

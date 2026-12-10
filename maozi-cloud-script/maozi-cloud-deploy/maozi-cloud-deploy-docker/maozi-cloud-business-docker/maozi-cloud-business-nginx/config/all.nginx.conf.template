@@ -37,6 +37,17 @@ server {
     # ---------- 各应用路由片段 (include 为文本级展开, 片段内为 server 级指令) ----------
     include /etc/nginx/conf.d/routes/*.nginx.conf.template;
 
+    # ---------- 上游不可达(502)时返回统一业务错误 JSON ----------
+    # 保留原 HTTP 502 状态码 (监控/日志仍按 5xx 感知), 仅替换响应体为业务错误结构;
+    # internal 保证客户端无法直接访问该内部端点; error_page 的内部重定向不会递归
+    # 触发自身 (recursive_error_errors 默认关闭), return 502 不会造成循环。
+    error_page 502 /_error/network_unavailable;
+    location = /_error/network_unavailable {
+        internal;
+        default_type application/json;
+        return 502 '{"code":502,"message":"网络服务异常"}';
+    }
+
     # 根路径 "/" 服务导航页: lua/routes_page.lua 扫描 routes/ 片段自动
     # 生成入口列表 (标题取片段首行注释 "# 标题 (简介)"), 新增片段后
     # 重启容器即自动出现, 无需改任何代码

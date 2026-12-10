@@ -1644,7 +1644,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 24
+        "y": 33
       },
       "hiddenSeries": false,
       "id": 137,
@@ -1786,7 +1786,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 24
+        "y": 33
       },
       "hiddenSeries": false,
       "id": 138,
@@ -1928,7 +1928,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 31
+        "y": 40
       },
       "hiddenSeries": false,
       "id": 139,
@@ -2070,7 +2070,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 31
+        "y": 40
       },
       "hiddenSeries": false,
       "id": 136,
@@ -2194,6 +2194,228 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
+      "editable": true,
+      "error": false,
+      "fieldConfig": {
+        "defaults": {
+          "links": []
+        },
+        "overrides": []
+      },
+      "fill": 1,
+      "fillGradient": 0,
+      "grid": {
+        "leftLogBase": 1,
+        "rightLogBase": 1
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 0,
+        "y": 24
+      },
+      "hiddenSeries": false,
+      "id": 152,
+      "legend": {
+        "avg": false,
+        "current": true,
+        "max": true,
+        "min": false,
+        "show": true,
+        "total": false,
+        "values": true
+      },
+      "lines": true,
+      "linewidth": 1,
+      "nullPointMode": "null",
+      "options": {
+        "alertThreshold": true
+      },
+      "percentage": false,
+      "pluginVersion": "10.4.13",
+      "pointradius": 5,
+      "points": false,
+      "renderer": "flot",
+      "seriesOverrides": [],
+      "spaceLength": 10,
+      "stack": false,
+      "steppedLine": false,
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "sum by (uri)(rate(http_server_requests_seconds_count{application=\"$application\", instances=\"$instances\",environment=\"$environment\", uri!~\"/actuator.*\"}[5m]))",
+          "format": "time_series",
+          "intervalFactor": 2,
+          "legendFormat": "{{uri}}",
+          "metric": "",
+          "range": true,
+          "refId": "A",
+          "step": 2400
+        }
+      ],
+      "thresholds": [],
+      "timeRegions": [],
+      "title": "HTTP请求QPS",
+      "tooltip": {
+        "msResolution": false,
+        "shared": true,
+        "sort": 0,
+        "value_type": "cumulative"
+      },
+      "type": "graph",
+      "x-axis": true,
+      "xaxis": {
+        "mode": "time",
+        "show": true,
+        "values": []
+      },
+      "y-axis": true,
+      "y_formats": [
+        "short",
+        "short"
+      ],
+      "yaxes": [
+        {
+          "decimals": 0,
+          "format": "short",
+          "logBase": 1,
+          "min": 0,
+          "show": true
+        },
+        {
+          "format": "short",
+          "logBase": 1,
+          "show": true
+        }
+      ],
+      "yaxis": {
+        "align": false
+      }
+    },
+    {
+      "aliasColors": {},
+      "bars": false,
+      "dashLength": 10,
+      "dashes": false,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "editable": true,
+      "error": false,
+      "fieldConfig": {
+        "defaults": {
+          "links": []
+        },
+        "overrides": []
+      },
+      "fill": 1,
+      "fillGradient": 0,
+      "grid": {
+        "leftLogBase": 1,
+        "rightLogBase": 1
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 24
+      },
+      "hiddenSeries": false,
+      "id": 153,
+      "legend": {
+        "avg": false,
+        "current": true,
+        "max": true,
+        "min": false,
+        "show": true,
+        "total": false,
+        "values": true
+      },
+      "lines": true,
+      "linewidth": 1,
+      "nullPointMode": "null",
+      "options": {
+        "alertThreshold": true
+      },
+      "percentage": false,
+      "pluginVersion": "10.4.13",
+      "pointradius": 5,
+      "points": false,
+      "renderer": "flot",
+      "seriesOverrides": [],
+      "spaceLength": 10,
+      "stack": false,
+      "steppedLine": false,
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "max by (uri)(http_server_requests_seconds_max{application=\"$application\", instances=\"$instances\",environment=\"$environment\", uri!~\"/actuator.*\"})",
+          "format": "time_series",
+          "intervalFactor": 2,
+          "legendFormat": "{{uri}}",
+          "metric": "",
+          "range": true,
+          "refId": "A",
+          "step": 2400
+        }
+      ],
+      "thresholds": [],
+      "timeRegions": [],
+      "title": "HTTP请求耗时",
+      "tooltip": {
+        "msResolution": false,
+        "shared": true,
+        "sort": 0,
+        "value_type": "cumulative"
+      },
+      "type": "graph",
+      "x-axis": true,
+      "xaxis": {
+        "mode": "time",
+        "show": true,
+        "values": []
+      },
+      "y-axis": true,
+      "y_formats": [
+        "short",
+        "short"
+      ],
+      "yaxes": [
+        {
+          "decimals": 0,
+          "format": "s",
+          "logBase": 1,
+          "min": 0,
+          "show": true
+        },
+        {
+          "format": "short",
+          "logBase": 1,
+          "show": true
+        }
+      ],
+      "yaxis": {
+        "align": false
+      }
+    },
+    {
+      "aliasColors": {},
+      "bars": false,
+      "dashLength": 10,
+      "dashes": false,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
       "fieldConfig": {
         "defaults": {
           "links": []
@@ -2206,7 +2428,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 38
+        "y": 54
       },
       "hiddenSeries": false,
       "id": 101,
@@ -2317,7 +2539,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 38
+        "y": 54
       },
       "hiddenSeries": false,
       "id": 98,
@@ -2420,7 +2642,7 @@
         "h": 7,
         "w": 8,
         "x": 0,
-        "y": 45
+        "y": 61
       },
       "hiddenSeries": false,
       "id": 37,
@@ -2530,7 +2752,7 @@
         "h": 7,
         "w": 8,
         "x": 8,
-        "y": 45
+        "y": 61
       },
       "hiddenSeries": false,
       "id": 38,
@@ -2636,7 +2858,7 @@
         "h": 7,
         "w": 8,
         "x": 16,
-        "y": 45
+        "y": 61
       },
       "hiddenSeries": false,
       "id": 99,
@@ -2752,7 +2974,7 @@
         "h": 7,
         "w": 8,
         "x": 0,
-        "y": 52
+        "y": 68
       },
       "hiddenSeries": false,
       "id": 140,
@@ -2899,7 +3121,7 @@
         "h": 7,
         "w": 8,
         "x": 8,
-        "y": 52
+        "y": 68
       },
       "hiddenSeries": false,
       "id": 141,
@@ -3055,7 +3277,7 @@
         "h": 7,
         "w": 8,
         "x": 16,
-        "y": 52
+        "y": 68
       },
       "hiddenSeries": false,
       "id": 142,
@@ -3166,7 +3388,7 @@
         "h": 7,
         "w": 8,
         "x": 0,
-        "y": 59
+        "y": 75
       },
       "hiddenSeries": false,
       "id": 143,
@@ -3292,7 +3514,7 @@
         "h": 7,
         "w": 8,
         "x": 8,
-        "y": 59
+        "y": 75
       },
       "hiddenSeries": false,
       "id": 144,
@@ -3418,7 +3640,7 @@
         "h": 7,
         "w": 8,
         "x": 16,
-        "y": 59
+        "y": 75
       },
       "hiddenSeries": false,
       "id": 147,
@@ -3529,7 +3751,7 @@
         "h": 7,
         "w": 8,
         "x": 0,
-        "y": 66
+        "y": 82
       },
       "hiddenSeries": false,
       "id": 145,
@@ -3700,7 +3922,7 @@
         "h": 7,
         "w": 8,
         "x": 8,
-        "y": 66
+        "y": 82
       },
       "hiddenSeries": false,
       "id": 146,
@@ -3846,7 +4068,7 @@
         "h": 7,
         "w": 8,
         "x": 16,
-        "y": 66
+        "y": 82
       },
       "hiddenSeries": false,
       "id": 148,
@@ -4002,7 +4224,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 73
+        "y": 89
       },
       "hiddenSeries": false,
       "id": 149,
@@ -4113,7 +4335,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 73
+        "y": 89
       },
       "hiddenSeries": false,
       "id": 150,

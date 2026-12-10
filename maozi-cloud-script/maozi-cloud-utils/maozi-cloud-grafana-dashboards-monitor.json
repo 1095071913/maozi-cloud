@@ -38,7 +38,7 @@
   "fiscalYearStartMonth": 0,
   "gnetId": 11955,
   "graphTooltip": 1,
-  "id": 46,
+  "id": 48,
   "links": [],
   "panels": [
     {
@@ -1143,7 +1143,7 @@
           "expr": "(floor((container_memory_current_bytes{application=\"$application\", instances=\"$instances\",environment=\"$environment\"} - container_memory_file_bytes{application=\"$application\", instances=\"$instances\",environment=\"$environment\"}) / 1048576 * 10) / 10 - (floor((jvm_native_java_heap_committed_bytes{application=\"$application\", instances=\"$instances\",environment=\"$environment\"}) / 1048576 * 10) / 10 + floor((jvm_native_thread_stacks_committed_bytes{application=\"$application\", instances=\"$instances\",environment=\"$environment\"}) / 1048576 * 10) / 10 + floor((jvm_native_jit_code_committed_bytes{application=\"$application\", instances=\"$instances\",environment=\"$environment\"}) / 1048576 * 10) / 10 + floor((jvm_native_class_metadata_committed_bytes{application=\"$application\", instances=\"$instances\",environment=\"$environment\"}) / 1048576 * 10) / 10 + floor((jvm_native_symbols_committed_bytes{application=\"$application\", instances=\"$instances\",environment=\"$environment\"}) / 1048576 * 10) / 10 + floor((jvm_native_internal_committed_bytes{application=\"$application\", instances=\"$instances\",environment=\"$environment\"} + jvm_native_other_committed_bytes{application=\"$application\", instances=\"$instances\",environment=\"$environment\"} + jvm_native_compiler_committed_bytes{application=\"$application\", instances=\"$instances\",environment=\"$environment\"} + jvm_native_gc_structures_committed_bytes{application=\"$application\", instances=\"$instances\",environment=\"$environment\"} + jvm_native_nmt_overhead_committed_bytes{application=\"$application\", instances=\"$instances\",environment=\"$environment\"} + jvm_native_shared_class_committed_bytes{application=\"$application\", instances=\"$instances\",environment=\"$environment\"} + jvm_native_arena_chunk_committed_bytes{application=\"$application\", instances=\"$instances\",environment=\"$environment\"}) / 1048576 * 10) / 10 + floor(sum by (application, environment, instances, job, instance)(jvm_buffer_memory_used_bytes{application=\"$application\", instances=\"$instances\",environment=\"$environment\", id=\"direct\"}) / 1048576 * 10) / 10))",
           "format": "time_series",
           "intervalFactor": 2,
-          "legendFormat": "其他(malloc碎片+内核)",
+          "legendFormat": "系统内核(malloc碎片+内核)",
           "metric": "",
           "range": true,
           "refId": "H",
@@ -1916,8 +1916,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               },
               {
                 "color": "red",
@@ -2021,8 +2020,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               },
               {
                 "color": "red",
@@ -5045,8 +5043,8 @@
       {
         "current": {
           "selected": false,
-          "text": "maozi-cloud-oauth-service",
-          "value": "maozi-cloud-oauth-service"
+          "text": "maozi-cloud-system-service",
+          "value": "maozi-cloud-system-service"
         },
         "datasource": {
           "type": "prometheus",
@@ -5105,8 +5103,8 @@
       {
         "current": {
           "selected": false,
-          "text": "172.18.0.15",
-          "value": "172.18.0.15"
+          "text": "172.18.0.13",
+          "value": "172.18.0.13"
         },
         "datasource": {
           "type": "prometheus",
@@ -5168,6 +5166,6 @@
   "timezone": "browser",
   "title": "maozi-cloud-monitor",
   "uid": "fdr7jfrrxd3i8b",
-  "version": 2,
+  "version": 3,
   "weekStart": ""
 }

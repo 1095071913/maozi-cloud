@@ -1,7 +1,7 @@
 {
   "defaults": {
     "base_image": "maozi-cloud-business-jdk:1.0.0",
-    "jvm_params": "${JVM_PARAMS:--XX:+UseSerialGC -Xms256m -Xmx256m -Xss256k -XX:MetaspaceSize=256m -XX:MaxMetaspaceSize=256m -XX:CompressedClassSpaceSize=32m -XX:ReservedCodeCacheSize=48m -XX:MaxDirectMemorySize=96m} -XX:+ExitOnOutOfMemoryError -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/application/${APPLICATION_NAME}/logs/heapdump/heapdump_${HOSTNAME}_$(date +%Y%m%d%H%M%S).hprof -XX:ErrorFile=/application/${APPLICATION_NAME}/logs/hs/hs_err_${HOSTNAME}_$(date +%Y%m%d%H%M%S).log -Xlog:gc*:file=/application/${APPLICATION_NAME}/logs/gc/gc_${HOSTNAME}_$(date +%Y%m%d%H%M%S).log:time,uptime,level,tags:filecount=10,filesize=20M",
+    "jvm_params": "${JVM_PARAMS:--XX:+UseSerialGC -Xms256m -Xmx256m -Xss256k -XX:MetaspaceSize=256m -XX:MaxMetaspaceSize=256m -XX:CompressedClassSpaceSize=32m -XX:ReservedCodeCacheSize=48m -XX:MaxDirectMemorySize=96m} -XX:NativeMemoryTracking=summary -XX:+ExitOnOutOfMemoryError -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/application/${APPLICATION_NAME}/logs/heapdump/heapdump_${HOSTNAME}_$(date +%Y%m%d%H%M%S).hprof -XX:ErrorFile=/application/${APPLICATION_NAME}/logs/hs/hs_err_${HOSTNAME}_$(date +%Y%m%d%H%M%S).log -Xlog:gc*:file=/application/${APPLICATION_NAME}/logs/gc/gc_${HOSTNAME}_$(date +%Y%m%d%H%M%S).log:time,uptime,level,tags:filecount=10,filesize=20M",
     "add_opens": [
       "--add-opens java.base/java.math=ALL-UNNAMED",
       "--add-opens java.base/java.lang=ALL-UNNAMED",

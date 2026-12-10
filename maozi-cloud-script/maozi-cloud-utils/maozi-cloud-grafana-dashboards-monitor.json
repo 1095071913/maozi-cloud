@@ -28,7 +28,8 @@
         "step": "1m",
         "tagKeys": "restart-tag",
         "textFormat": "uptime reset",
-        "titleFormat": "Restart"
+        "titleFormat": "Restart",
+        "hide": true
       }
     ]
   },
@@ -4778,6 +4779,252 @@
       "yaxis": {
         "align": false
       }
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 40,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "normal"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "decimals": 0,
+          "links": [],
+          "mappings": [],
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          },
+          "unit": "suffix:MB"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "容器总量(cgroup)"
+            },
+            "properties": [
+              {
+                "id": "custom.stacking",
+                "value": {
+                  "group": "B",
+                  "mode": "none"
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 2
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 94
+      },
+      "id": 159,
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "10.4.1",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "(jvm_native_java_heap_committed_bytes{application=\"$application\", instances=\"$instances\",environment=\"$environment\"}) / 1048576",
+          "format": "time_series",
+          "intervalFactor": 2,
+          "legendFormat": "Java堆",
+          "metric": "",
+          "range": true,
+          "refId": "A",
+          "step": 2400
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "(jvm_native_thread_stacks_committed_bytes{application=\"$application\", instances=\"$instances\",environment=\"$environment\"}) / 1048576",
+          "format": "time_series",
+          "intervalFactor": 2,
+          "legendFormat": "线程栈",
+          "metric": "",
+          "range": true,
+          "refId": "B",
+          "step": 2400
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "(jvm_native_jit_code_committed_bytes{application=\"$application\", instances=\"$instances\",environment=\"$environment\"}) / 1048576",
+          "format": "time_series",
+          "intervalFactor": 2,
+          "legendFormat": "JIT代码区",
+          "metric": "",
+          "range": true,
+          "refId": "C",
+          "step": 2400
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "(jvm_native_class_metadata_committed_bytes{application=\"$application\", instances=\"$instances\",environment=\"$environment\"}) / 1048576",
+          "format": "time_series",
+          "intervalFactor": 2,
+          "legendFormat": "类元数据(Metaspace)",
+          "metric": "",
+          "range": true,
+          "refId": "D",
+          "step": 2400
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "(jvm_native_symbols_committed_bytes{application=\"$application\", instances=\"$instances\",environment=\"$environment\"}) / 1048576",
+          "format": "time_series",
+          "intervalFactor": 2,
+          "legendFormat": "符号表",
+          "metric": "",
+          "range": true,
+          "refId": "E",
+          "step": 2400
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "(jvm_native_internal_committed_bytes{application=\"$application\", instances=\"$instances\",environment=\"$environment\"} + jvm_native_other_committed_bytes{application=\"$application\", instances=\"$instances\",environment=\"$environment\"} + jvm_native_compiler_committed_bytes{application=\"$application\", instances=\"$instances\",environment=\"$environment\"} + jvm_native_gc_structures_committed_bytes{application=\"$application\", instances=\"$instances\",environment=\"$environment\"} + jvm_native_nmt_overhead_committed_bytes{application=\"$application\", instances=\"$instances\",environment=\"$environment\"} + jvm_native_shared_class_committed_bytes{application=\"$application\", instances=\"$instances\",environment=\"$environment\"} + jvm_native_arena_chunk_committed_bytes{application=\"$application\", instances=\"$instances\",environment=\"$environment\"}) / 1048576",
+          "format": "time_series",
+          "intervalFactor": 2,
+          "legendFormat": "JVM内部+其他",
+          "metric": "",
+          "range": true,
+          "refId": "F",
+          "step": 2400
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "(jvm_buffer_memory_used_bytes{application=\"$application\", instances=\"$instances\",environment=\"$environment\", id=\"direct\"}) / 1048576",
+          "format": "time_series",
+          "intervalFactor": 2,
+          "legendFormat": "NIO直接内存",
+          "metric": "",
+          "range": true,
+          "refId": "G",
+          "step": 2400
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "(container_memory_current_bytes{application=\"$application\", instances=\"$instances\",environment=\"$environment\"} - (jvm_native_java_heap_committed_bytes{application=\"$application\", instances=\"$instances\",environment=\"$environment\"} + jvm_native_thread_stacks_committed_bytes{application=\"$application\", instances=\"$instances\",environment=\"$environment\"} + jvm_native_jit_code_committed_bytes{application=\"$application\", instances=\"$instances\",environment=\"$environment\"} + jvm_native_class_metadata_committed_bytes{application=\"$application\", instances=\"$instances\",environment=\"$environment\"} + jvm_native_symbols_committed_bytes{application=\"$application\", instances=\"$instances\",environment=\"$environment\"} + jvm_native_internal_committed_bytes{application=\"$application\", instances=\"$instances\",environment=\"$environment\"} + jvm_native_other_committed_bytes{application=\"$application\", instances=\"$instances\",environment=\"$environment\"} + jvm_native_compiler_committed_bytes{application=\"$application\", instances=\"$instances\",environment=\"$environment\"} + jvm_native_gc_structures_committed_bytes{application=\"$application\", instances=\"$instances\",environment=\"$environment\"} + jvm_native_nmt_overhead_committed_bytes{application=\"$application\", instances=\"$instances\",environment=\"$environment\"} + jvm_native_shared_class_committed_bytes{application=\"$application\", instances=\"$instances\",environment=\"$environment\"} + jvm_native_arena_chunk_committed_bytes{application=\"$application\", instances=\"$instances\",environment=\"$environment\"}) - ignoring(id) jvm_buffer_memory_used_bytes{application=\"$application\", instances=\"$instances\",environment=\"$environment\", id=\"direct\"}) / 1048576",
+          "format": "time_series",
+          "intervalFactor": 2,
+          "legendFormat": "其他(文件缓存+malloc碎片+内核)",
+          "metric": "",
+          "range": true,
+          "refId": "H",
+          "step": 2400
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "editorMode": "code",
+          "expr": "(container_memory_current_bytes{application=\"$application\", instances=\"$instances\",environment=\"$environment\"}) / 1048576",
+          "format": "time_series",
+          "intervalFactor": 2,
+          "legendFormat": "容器总量(cgroup)",
+          "metric": "",
+          "range": true,
+          "refId": "I",
+          "step": 2400
+        }
+      ],
+      "title": "容器内存账本(堆叠分解)",
+      "type": "timeseries"
     }
   ],
   "refresh": "5s",

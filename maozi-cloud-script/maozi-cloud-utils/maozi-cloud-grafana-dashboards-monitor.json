@@ -21,7 +21,7 @@
           "uid": "prometheus"
         },
         "enable": true,
-        "expr": "resets(process_uptime_seconds{application=\"$application\", amespace=\"$namespace\"}[1m]) > 0",
+        "expr": "resets(process_uptime_seconds{application=\"$application\", instances=\"$instances\", environment=\"$environment\"}[1m]) > 0",
         "iconColor": "rgba(255, 96, 96, 1)",
         "name": "Restart Detection",
         "showIn": 0,
@@ -116,7 +116,13 @@
         }
       ],
       "title": "存活时长",
-      "type": "stat"
+      "type": "stat",
+      "gridPos": {
+        "h": 3,
+        "w": 6,
+        "x": 0,
+        "y": 0
+      }
     },
     {
       "datasource": {
@@ -900,7 +906,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum(rate(jvm_gc_pause_seconds_sum{application=\"$application\", instances=\"$instances\",environment=\"$environment\"}[1m])) by (application, environment,instance) / on(application,environment, instance) system_cpu_count",
+          "expr": "sum(rate(jvm_gc_pause_seconds_sum{application=\"$application\", instances=\"$instances\",environment=\"$environment\"}[1m])) by (application, environment, instances) / on(application, environment, instances) system_cpu_count",
           "format": "time_series",
           "intervalFactor": 2,
           "legendFormat": "GC负载",

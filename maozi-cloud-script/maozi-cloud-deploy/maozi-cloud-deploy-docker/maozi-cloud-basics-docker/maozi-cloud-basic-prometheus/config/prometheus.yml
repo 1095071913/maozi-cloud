@@ -62,3 +62,14 @@ scrape_configs:
     metrics_path: '/actuator/prometheus'
     static_configs:
       - targets: ['maozi-cloud-ai-service:6000']
+
+  # ---------- 业务入口 Nginx (OpenResty) ----------
+  # 指标由 lua/resty/prometheus.lua 在容器内直接暴露 (非 actuator, 故 path 为 /metrics):
+  # 请求计数 / 延迟直方图 / 响应字节 / 连接数, 采集逻辑见 nginx 容器挂载的
+  # maozi-cloud-business-nginx/config/nginx.conf (log_by_lua_block)
+  # monomer / distributeds 两种部署形态服务名不同, 同时登记; 未部署的一种
+  # 会显示为 down, 不影响其它目标 (instance 标签即部署形态)
+  - job_name: 'maozi-cloud-nginx-service'
+    static_configs:
+      - targets: ['maozi-cloud-nginx-monomer:8080']
+      - targets: ['maozi-cloud-nginx-distributeds:8080']

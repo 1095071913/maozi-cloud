@@ -71,4 +71,38 @@ server {
         content_by_lua_block { require("form_auth").logout() }
     }
 
+    # ---------- Prometheus 指标: 请求结束阶段记一笔 ----------
+    # log phase 晚于响应发送完成, 不增加客户端耗时; 仅挂在本业务 server,
+    # 下方 8080 指标 server 自身的抓取请求不会被计入 (避免指标自反馈);
+    # host 取 $host (请求 Host 头小写化且无端口, 比 server_name 的通配 _ 有意义);
+    # body_bytes_sent 在 444 等无响应场景可能为空, tonumber 后回退 0
+    log_by_lua_block {
+        local host = ngx.var.host
+        metric_requests:inc(1, {host, ngx.var.status})
+        metric_latency:observe(tonumber(ngx.var.request_time) or 0, {host})
+        metric_bytes:inc(tonumber(ngx.var.body_bytes_sent) or 0, {host})
+    }
+
+}
+
+# ============================================================
+# Prometheus 指标端点 (独立 server, monomer / distributeds 共用)
+# ------------------------------------------------------------
+# 仅监听 8080 且 compose 未映射宿主机端口, 只有 maozi-cloud-network 网络内的
+# Prometheus (maozi-cloud-basic-prometheus) 能通过服务名抓取 /metrics;
+# 连接数 gauge 取的是 nginx 全局即时状态, 故在输出前一刻 set 而非 log 阶段
+# (抓取请求本身也贡献 reading/writing, 属正常现象)
+# ============================================================
+server {
+    listen 8080;
+
+    location = /metrics {
+        content_by_lua_block {
+            metric_connections:set(ngx.var.connections_active, {"active"})
+            metric_connections:set(ngx.var.connections_reading, {"reading"})
+            metric_connections:set(ngx.var.connections_writing, {"writing"})
+            metric_connections:set(ngx.var.connections_waiting, {"waiting"})
+            prometheus:collect()
+        }
+    }
 }

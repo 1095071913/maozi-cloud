@@ -19,7 +19,7 @@
   "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 1,
-  "id": 52,
+  "id": 54,
   "links": [],
   "panels": [
     {
@@ -1410,6 +1410,6 @@
   "timezone": "browser",
   "title": "maozi-cloud-nginx",
   "uid": "maozi-nginx",
-  "version": 2,
+  "version": 1,
   "weekStart": ""
 }

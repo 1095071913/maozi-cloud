@@ -179,14 +179,16 @@ export interface ElectronApi {
     ) => Promise<PlatformResult>
     /** 应用服务全量启动/关闭（start 前自动互斥关闭另一变体） */
     appServiceAll: (variant: string, action: string, sid?: string, opts?: { foreground?: boolean }) => Promise<PlatformResult>
-    /** 监控查看：解析服务的 Grafana 面板地址（kind：nginx 独立面板 / service 业务服务面板按 application+环境+实例 变量过滤，ip 为容器 IP；域名取环境变量 APPLICATION_GRAFANA_SERVER，缺省 http://localhost/） */
-    appServiceMonitorUrl: (service: string, kind: 'nginx' | 'service', ip?: string) => Promise<IpcResult<string>>
+    /** 监控查看：解析服务的 Grafana 面板地址（kind：nginx/basic 按服务名预置面板 / service 业务服务面板按 application+环境+实例 变量过滤，ip 为容器 IP；域名取环境变量 APPLICATION_GRAFANA_SERVER，缺省 http://localhost/） */
+    appServiceMonitorUrl: (service: string, kind: 'nginx' | 'service' | 'basic', ip?: string) => Promise<IpcResult<string>>
     /** 全链路日志查询：按链路 ID 检索指定变体（单体/微服务，缺省微服务）所有运行中服务容器的日志，每条命中日志含异常堆栈 / 多行消息 */
     traceLogQuery: (
       traceId: string,
       tail?: number,
       variant?: string
     ) => Promise<IpcResult<{ entries: TraceLogEntry[]; message: string }>>
+    /** 链路查询：解析 Grafana Explore 的 Tempo TraceQL 跳转地址（域名取环境变量 APPLICATION_GRAFANA_SERVER，缺省 http://localhost/） */
+    traceExploreUrl: (traceId: string) => Promise<IpcResult<string>>
     /** 远程服务器（SSH）：可用 Linux 密钥列表 */
     sshConfigs: () => Promise<IpcResult<Array<{ id: string; name: string; address: string }>>>
     /** SSH 连接测试 */

@@ -836,6 +836,31 @@ async function appSvcProjectName(): Promise<string> {
   return `maozi-cloud-business-docker-${environment}-${version}`
 }
 
+/** Grafana 域名与编排取值（监控查看 / 链路查询共用）：环境变量来自 远程 shell env（远程绑定）
+ *  或 shell 配置 + 进程环境（本地），业务 .env 覆盖。base 为 Grafana 访问域名
+ *  （APPLICATION_GRAFANA_SERVER，缺省 http://localhost/；无协议补 http://、去尾斜杠），values 供 ENVIRONMENT 等复用 */
+async function resolveGrafanaBase(): Promise<{ base: string; values: Record<string, string> }> {
+  let values: Record<string, string> = {}
+  const ctx = getProjectCtx()
+  if (ctx.isRemote && ctx.ssh) {
+    for (const line of (await sshExec(ctx.ssh, 'env', 15_000)).split('\n')) {
+      const eq = line.indexOf('=')
+      if (eq > 0) values[line.slice(0, eq).trim()] = line.slice(eq + 1).trim()
+    }
+  } else {
+    values = buildChildEnv()
+  }
+  try {
+    values = { ...values, ...Object.fromEntries(parseEnvFile(await readProjFile(BUSINESS_ENV_FILE))) }
+  } catch {
+    /* .env 缺失时仅用系统环境 */
+  }
+  let domain = (values.APPLICATION_GRAFANA_SERVER ?? '').trim()
+  if (!domain) domain = 'http://localhost/'
+  if (!/^https?:\/\//i.test(domain)) domain = `http://${domain}`
+  return { base: domain.replace(/\/+$/, ''), values }
+}
+
 /** ===== 应用服务「接口不停机更新」热备（单体 / 微服务通用） ===== */
 /** 热备 compose 文件：变体 services yml 的拷贝，container_name 统一加 -backup 后缀 */
 function hotSwapBackupFile(variant: AppSvcVariant): string {
@@ -3063,8 +3088,8 @@ export function registerProjectHandlers(): void {
    * 监控查看：解析服务的 Grafana 面板地址（前端拿地址后交系统浏览器打开）。
    * 域名取环境变量 APPLICATION_GRAFANA_SERVER（远程绑定读远程 shell env，本地读 shell 配置 + 进程环境，
    * 业务 .env 可覆盖），缺省 http://localhost/；无协议的值补 http://，去尾斜杠后按面板类型拼地址：
-   * nginx 入口 → 域名/grafana/d/<服务名>/<服务名>?orgId=1&refresh=5s（独立面板）；
-   * 后端服务 → 域名/grafana/d/maozi-cloud-business-service/maozi-cloud-business-service?orgId=1&refresh=auto
+   * nginx 入口 / 基础服务（basic）→ 域名/grafana/d/<服务名>/<服务名>?orgId=1&refresh=5s（按服务名预置面板）；
+   * 后端服务（service）→ 域名/grafana/d/maozi-cloud-business-service/maozi-cloud-business-service?orgId=1&refresh=auto
    *   &var-application=<服务名>&var-environment=<环境>（环境取值与编排一致：ENVIRONMENT → APPLICATION_ENVIRONMENT → dev）
    *   &var-instances=<容器 IP>（前端资源统计传入，多网络取首个；服务未运行无 IP 时省略该参数）
    */
@@ -3073,25 +3098,7 @@ export function registerProjectHandlers(): void {
       const service = String(serviceArg ?? '').trim()
       if (!/^[A-Za-z0-9_.-]+$/.test(service)) throw new Error('非法的服务名')
       const kind = kindArg === 'service' ? 'service' : 'nginx'
-      let values: Record<string, string> = {}
-      const ctx = getProjectCtx()
-      if (ctx.isRemote && ctx.ssh) {
-        for (const line of (await sshExec(ctx.ssh, 'env', 15_000)).split('\n')) {
-          const eq = line.indexOf('=')
-          if (eq > 0) values[line.slice(0, eq).trim()] = line.slice(eq + 1).trim()
-        }
-      } else {
-        values = buildChildEnv()
-      }
-      try {
-        values = { ...values, ...Object.fromEntries(parseEnvFile(await readProjFile(BUSINESS_ENV_FILE))) }
-      } catch {
-        /* .env 缺失时仅用系统环境 */
-      }
-      let domain = (values.APPLICATION_GRAFANA_SERVER ?? '').trim()
-      if (!domain) domain = 'http://localhost/'
-      if (!/^https?:\/\//i.test(domain)) domain = `http://${domain}`
-      const base = domain.replace(/\/+$/, '')
+      const { base, values } = await resolveGrafanaBase()
       if (kind === 'service') {
         const environment = values.ENVIRONMENT || values.APPLICATION_ENVIRONMENT || 'dev'
         const ip = String(ipArg ?? '').trim()
@@ -3102,6 +3109,42 @@ export function registerProjectHandlers(): void {
         }
       }
       return { ok: true, data: `${base}/grafana/d/${service}/${service}?orgId=1&refresh=5s` }
+    } catch (err) {
+      return { ok: false, error: (err as Error).message }
+    }
+  })
+
+  /**
+   * 链路查询：解析 Grafana Explore 的 Tempo TraceQL 跳转地址（前端拿地址后交系统浏览器打开）。
+   * 域名解析同监控查看（resolveGrafanaBase）；panes 为固定结构 —— tempo 数据源 + TraceQL 查询，
+   * query 填链路 ID（filters 按 span 精确匹配），时间范围 now-5m ~ now
+   */
+  ipcMain.handle('projects:traceExploreUrl', async (_e, traceIdArg: string) => {
+    try {
+      const traceId = String(traceIdArg ?? '').trim()
+      if (!/^[A-Za-z0-9_.-]{1,128}$/.test(traceId)) throw new Error('非法的链路 ID')
+      const { base } = await resolveGrafanaBase()
+      const panes = JSON.stringify({
+        wls: {
+          datasource: 'tempo',
+          queries: [
+            {
+              refId: 'A',
+              datasource: { type: 'tempo', uid: 'tempo' },
+              queryType: 'traceql',
+              limit: 20,
+              tableType: 'traces',
+              query: traceId,
+              filters: [{ id: '9beee2e1', operator: '=', scope: 'span' }]
+            }
+          ],
+          range: { from: 'now-5m', to: 'now' }
+        }
+      })
+      return {
+        ok: true,
+        data: `${base}/grafana/explore?schemaVersion=1&panes=${encodeURIComponent(panes)}&orgId=1`
+      }
     } catch (err) {
       return { ok: false, error: (err as Error).message }
     }

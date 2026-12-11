@@ -472,6 +472,18 @@
                       <span class="collect-dot"></span>
                       采集
                     </button>
+                    <!-- 监控查看：系统浏览器打开该服务的 Grafana 面板（域名取 APPLICATION_GRAFANA_SERVER，缺省 http://localhost/） -->
+                    <button
+                      class="svc-monitor-link"
+                      type="button"
+                      :title="`浏览器打开 Grafana 面板：域名/grafana/d/${s}/${s}?orgId=1&refresh=5s（域名取环境变量 APPLICATION_GRAFANA_SERVER，缺省 http://localhost/）`"
+                      @click="openBasicsMonitor(s)"
+                    >
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M3 12h3l2.5-6 4 12 2.5-6h6" />
+                      </svg>
+                      监控
+                    </button>
                   </div>
                 </div>
               </div>
@@ -1030,10 +1042,10 @@
             </div>
           </div>
 
-          <!-- 全链路日志：单体 / 微服务 Tab 均可用（按当前 Tab 的变体检索），放在服务列表下方 -->
+          <!-- 全链路接口查询：单体 / 微服务 Tab 均可用（按当前 Tab 的变体检索），放在服务列表下方 -->
           <div v-if="activeAppSvcServices.length" class="pas-trace-row">
             <span class="pas-trace-hint">输入链路 ID，跨所有运行中的{{ APP_SVC_LABELS[appSvcTab] }}与 nginx 入口检索日志</span>
-            <button class="pc-btn cyan" @click="openTraceQuery">🔍 全链路日志查询</button>
+            <button class="pc-btn cyan" @click="openTraceQuery">🔍 全链路接口查询</button>
           </div>
           </div>
         </div>
@@ -3143,7 +3155,7 @@
       </template>
     </el-dialog>
 
-    <!-- ===== 全链路日志查询弹窗：输入链路 ID，跨服务检索日志 ===== -->
+    <!-- ===== 全链路接口查询弹窗：输入链路 ID，跨服务检索日志 / 跳转 Grafana 链路 ===== -->
     <el-dialog
       v-model="traceVisible"
       width="960px"
@@ -3167,7 +3179,7 @@
               </svg>
             </div>
             <div>
-              <div class="pcd-title">全链路日志查询</div>
+              <div class="pcd-title">全链路接口查询</div>
               <div class="pcd-subtitle">输入链路 ID（trace ID），跨所有运行中的{{ APP_SVC_LABELS[appSvcTab] }}与 nginx 入口检索日志（含异常堆栈）</div>
             </div>
           </div>
@@ -3188,6 +3200,16 @@
           <button class="pcd-btn primary" type="button" :disabled="traceLoading" @click="runTraceQuery">
             <span v-if="traceLoading" class="pc-env-spin"></span>
             <template v-else>🔍 查询</template>
+          </button>
+          <!-- 链路查询：浏览器打开 Grafana Explore，按链路 ID 检索 Tempo 链路（域名取环境变量 APPLICATION_GRAFANA_SERVER，缺省 http://localhost/） -->
+          <button
+            class="pcd-btn ghost"
+            type="button"
+            :disabled="!traceId.trim()"
+            title="浏览器打开 Grafana Explore，按链路 ID 检索 Tempo 链路（域名取环境变量 APPLICATION_GRAFANA_SERVER，缺省 http://localhost/）"
+            @click="openTraceExplore"
+          >
+            🧭 链路查询
           </button>
         </div>
 
@@ -5476,6 +5498,16 @@ async function loadExporterStatuses(): Promise<void> {
   exporterStatuses.value = r.ok && r.data ? r.data : {}
 }
 
+/** 监控查看（基础服务）：取该服务的 Grafana 面板地址（域名取环境变量 APPLICATION_GRAFANA_SERVER，缺省 http://localhost/）并交系统浏览器打开 */
+async function openBasicsMonitor(s: string): Promise<void> {
+  const r = await api.projects.appServiceMonitorUrl(s, 'basic')
+  if (r.ok && r.data) {
+    await api.util.openUrl(r.data)
+    return
+  }
+  ElMessage.error(r.error ?? '获取监控面板地址失败')
+}
+
 /** 读取基础服务列表，随后刷新运行状态 */
 async function loadComposeServices(): Promise<void> {
   if (!binding.value) {
@@ -5828,7 +5860,7 @@ async function confirmSshClone(): Promise<void> {
   }
 }
 
-/** ===== 全链路日志查询：按链路 ID 检索当前变体（单体/微服务）所有运行中容器的日志（每条含异常堆栈） ===== */
+/** ===== 全链路接口查询：按链路 ID 检索当前变体（单体/微服务）所有运行中容器的日志（每条含异常堆栈），并可跳转 Grafana Explore 链路 ===== */
 const traceVisible = ref(false)
 const traceId = ref('')
 const traceLoading = ref(false)
@@ -5868,6 +5900,21 @@ function scrollTraceBottom(seq: number): void {
 
 function openTraceQuery(): void {
   traceVisible.value = true
+}
+
+/** 链路查询：取 Grafana Explore 的 Tempo TraceQL 跳转地址（域名取环境变量 APPLICATION_GRAFANA_SERVER，缺省 http://localhost/）并交系统浏览器打开 */
+async function openTraceExplore(): Promise<void> {
+  const kw = traceId.value.trim()
+  if (!kw) {
+    ElMessage.warning('请先输入链路 ID')
+    return
+  }
+  const r = await api.projects.traceExploreUrl(kw)
+  if (r.ok && r.data) {
+    await api.util.openUrl(r.data)
+    return
+  }
+  ElMessage.error(r.error ?? '获取链路查询地址失败')
 }
 
 /** 展示模型：首行识别等级并按关键字高亮，其余行（异常堆栈 / 多行消息）作为正文 */

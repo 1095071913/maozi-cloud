@@ -8,6 +8,7 @@ import com.maozi.common.context.TraceIdContext;
 import com.maozi.common.enums.LogCommonTypeEnum;
 import com.maozi.common.result.error.ErrorResult;
 import com.maozi.common.result.error.code.SystemErrorCode;
+import com.maozi.common.result.error.exception.BusinessResultException;
 import com.maozi.gateway.utils.WebUtil;
 import jakarta.annotation.Nonnull;
 import lombok.Setter;
@@ -177,10 +178,15 @@ public class GatewayExceptionHandler implements ErrorWebExceptionHandler {
             if (e instanceof NotFoundException) {
                 result = ResultUtil.error(SystemErrorCode.SERVICE_NOT_EXIST_ERROR)
                         .setHttpCode(SystemErrorCode.SYSTEM_ERROR_DEFAULT_CODE);
+                
+            } else if (e instanceof BusinessResultException businessResultException) {
+
+                result = businessResultException.getErrorResult();
 
             } else if (BlockException.isBlockException(e)) {
                 result = ResultUtil.error(SystemErrorCode.CURRENT_LIMITING_ERROR)
-                        .setHttpCode(SystemErrorCode.CURRENT_LIMITING_ERROR_DEFAULT_CODE);
+                    .setHttpCode(SystemErrorCode.CURRENT_LIMITING_ERROR_DEFAULT_CODE);
+                
             } else {
                 result = ResultUtil.error(SystemErrorCode.SYSTEM_ERROR)
                         .setHttpCode(SystemErrorCode.SYSTEM_ERROR_DEFAULT_CODE);

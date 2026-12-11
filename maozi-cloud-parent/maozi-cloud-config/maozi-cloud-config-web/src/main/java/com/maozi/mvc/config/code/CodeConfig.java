@@ -117,18 +117,18 @@ public class CodeConfig {
      * 根据错误码值获取错误码对象
      *
      * @param code 错误码值
-     * @return 对应的错误码对象，不存在时返回 {@link SystemErrorCode#NOT_EXIST_CODE_ERROR}
+     * @return 对应的错误码对象，不存在时返回 {@link SystemErrorCode#SYSTEM_ERROR}
      */
     public static ErrorCode getErrorCode(Integer code) {
 
         // 错误码值为空时直接返回默认错误码（ConcurrentHashMap 不允许 null 键）
         if (Objects.isNull(code)) {
-            return SystemErrorCode.NOT_EXIST_CODE_ERROR;
+            return SystemErrorCode.SYSTEM_ERROR;
         }
 
         ErrorCode errorCode = ERROR_CODES.get(code);
 
-        return Objects.isNull(errorCode) ? SystemErrorCode.NOT_EXIST_CODE_ERROR : errorCode;
+        return Objects.isNull(errorCode) ? SystemErrorCode.SYSTEM_ERROR : errorCode;
 
     }
 

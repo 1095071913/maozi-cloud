@@ -33,15 +33,12 @@ public final class SystemErrorCode extends BaseErrorCode {
 
     /** 系统最大错误码，大于此值的为业务错误 */
     public static final Integer MAX_SYSTEM_ERROR_CODE = 99999;
-
-    /** 无此错误编码（code=0，对外提示「网络服务异常」，用于错误码未定义的兜底） */
-    public static final ErrorCode NOT_EXIST_CODE_ERROR = new ErrorCode(0, SYSTEM_EXCEPTION_MESSAGE, "没有此编码");
-
+    
     /** 服务调用失败 */
     public static final ErrorCode SERVICE_RPC_ERROR = new ErrorCode(1, SYSTEM_EXCEPTION_MESSAGE, "服务调用失败");
 
     /** 服务不存在 */
-    public static final ErrorCode SERVICE_NOT_EXIST_ERROR = new ErrorCode(2, SYSTEM_EXCEPTION_MESSAGE, "服务不存在");
+    public static final ErrorCode SERVICE_NOT_EXIST_ERROR = new ErrorCode(503, SYSTEM_EXCEPTION_MESSAGE, "服务不存在");
 
     /** 未设置资源返回类型 */
     public static final ErrorCode NOT_SET_RESPONSE_ERROR =

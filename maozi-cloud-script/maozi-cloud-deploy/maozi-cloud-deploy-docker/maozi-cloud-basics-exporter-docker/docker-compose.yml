@@ -1,0 +1,57 @@
+# ============================================================
+# maozi-cloud-basics-exporter-docker —— 中间件指标导出器
+# ------------------------------------------------------------
+# 本 Compose 独立管理各中间件的 Prometheus exporter (指标从对应中间件
+# 拉取后以 Prometheus 格式转发, 供 maozi-cloud-basic-prometheus 抓取):
+#   - mysqld-exporter   MySQL  指标 → :9104/metrics
+#   - redis-exporter    Redis  指标 → :9121/metrics
+# 对应中间件本体在 maozi-cloud-basics-docker/docker-compose.yml,
+# 抓取目标登记在其 maozi-cloud-basic-prometheus/config/prometheus.yml。
+# ------------------------------------------------------------
+# 启动前提:
+#   1. 外部网络已创建: docker network create maozi-cloud-network
+#   2. MySQL 监控账号已创建 (仅 PROCESS / REPLICATION CLIENT / SELECT 权限):
+#      CREATE USER 'exporter'@'%' IDENTIFIED WITH mysql_native_password BY 'password'
+#        WITH MAX_USER_CONNECTIONS 3;
+#      GRANT PROCESS, REPLICATION CLIENT, SELECT ON *.* TO 'exporter'@'%';
+#      (账号存在 MySQL 数据卷内, 重建数据卷后需重新执行)
+#   3. REDIS_PASSWORD 与 maozi-cloud-basic-redis/config/redis.conf 的
+#      requirepass 保持一致
+# ============================================================
+version: "3.7"
+services:
+  # MySQL Exporter —— MySQL 指标导出, 供 Prometheus 抓取 (:9104/metrics)
+  # 连接配置见 maozi-cloud-basic-mysqld-exporter/config/my.cnf
+  # (v0.15.1 弃用 DATA_SOURCE_NAME 环境变量, 改读默认路径 /.my.cnf)
+  # 注: 本机镜像源拉不动 prometheuscommunity/*, 此镜像为 GitHub Release 二进制
+  #     自建的 scratch 镜像 (功能等价, 无 sh/tzdata, 日志时间为 UTC);
+  #     部署到其它机器需 docker save / load 或重新构建
+  maozi-cloud-basic-mysql-exporter:
+    restart: always
+    image: prometheuscommunity/mysqld-exporter:v0.15.1
+    container_name: maozi-cloud-basic-mysql-exporter
+    environment:
+      TZ: Asia/Shanghai
+    volumes:
+      - ./maozi-cloud-basic-mysqld-exporter/config/my.cnf:/.my.cnf:ro
+    ports:
+      - 9104:9104
+
+  # Redis Exporter —— Redis 指标导出, 供 Prometheus 抓取 (:9121/metrics)
+  # REDIS_PASSWORD 与 maozi-cloud-basic-redis/config/redis.conf 的 requirepass 保持一致
+  maozi-cloud-basic-redis-exporter:
+    restart: always
+    image: oliver006/redis_exporter:v1.67.0
+    container_name: maozi-cloud-basic-redis-exporter
+    environment:
+      TZ: Asia/Shanghai
+      REDIS_ADDR: redis://maozi-cloud-basic-redis:6379
+      REDIS_PASSWORD: password
+    ports:
+      - 9121:9121
+
+# 外部网络：与各中间件 / Prometheus 通过该网络互通, 启动前需先手动创建
+networks:
+  default:
+    external:
+      name: maozi-cloud-network

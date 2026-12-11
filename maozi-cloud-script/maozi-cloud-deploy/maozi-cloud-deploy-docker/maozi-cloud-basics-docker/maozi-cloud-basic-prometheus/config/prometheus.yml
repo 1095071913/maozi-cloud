@@ -73,3 +73,17 @@ scrape_configs:
     static_configs:
       - targets: ['maozi-cloud-nginx-monomer:8080']
       - targets: ['maozi-cloud-nginx-distributeds:8080']
+
+  # ---------- Redis (maozi-cloud-basic-redis-exporter 转发) ----------
+  # 指标由 oliver006/redis_exporter 从 redis:6379 拉取并转发 (连接密码在
+  # docker-compose.yml 的 REDIS_PASSWORD 与 redis.conf requirepass 对应)
+  - job_name: 'maozi-cloud-basic-redis'
+    static_configs:
+      - targets: ['maozi-cloud-basic-redis-exporter:9121']
+
+  # ---------- MySQL (maozi-cloud-basic-mysql-exporter 转发) ----------
+  # 指标由 mysqld_exporter 经监控专用账号 exporter 拉取并转发
+  # (账号创建 SQL 与连接配置见 docker-compose.yml / my.cnf 注释)
+  - job_name: 'maozi-cloud-basic-mysql'
+    static_configs:
+      - targets: ['maozi-cloud-basic-mysql-exporter:9104']

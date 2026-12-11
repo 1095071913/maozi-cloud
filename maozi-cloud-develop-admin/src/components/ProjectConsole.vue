@@ -456,7 +456,23 @@
                       {{ composeStats[s]!.ip }}
                     </span>
                   </div>
-                  <span class="pc-svc-state" :class="stateClass(s)"><i></i>{{ stateText(s) }}</span>
+                  <div class="pc-svc-badges">
+                    <span class="pc-svc-state" :class="stateClass(s)"><i></i>{{ stateText(s) }}</span>
+                    <!-- 监控采集开关：启停对应 exporter 容器（mysql ↔ maozi-cloud-basic-mysql-exporter），仅有 exporter 的服务显示 -->
+                    <button
+                      v-if="exporterStatuses[s] !== undefined"
+                      class="svc-collect-toggle"
+                      :class="{ on: exporterRunning(s) }"
+                      type="button"
+                      :title="(exporterRunning(s)
+                        ? `监控采集中：${s}-exporter 容器运行中，Prometheus 正在抓取该服务指标；点击关闭（stop + rm 移除容器，停止采集）`
+                        : `监控采集已停止；点击开启：启动 ${s}-exporter 容器供 Prometheus 抓取指标`)"
+                      @click="onExporterToggle(s)"
+                    >
+                      <span class="collect-dot"></span>
+                      采集
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -880,6 +896,19 @@
                     >
                       <i></i>{{ { healthy: '健康', unhealthy: '异常', starting: '启动中' }[appSvcHealth(appSvcTab, s.name)] || appSvcHealth(appSvcTab, s.name) }}
                     </span>
+                    <!-- 监控查看：系统浏览器打开该服务的 Grafana 面板（域名取 APPLICATION_GRAFANA_SERVER，缺省 http://localhost/），仅微服务 nginx 入口与后端服务显示 -->
+                    <button
+                      v-if="hasAppSvcMonitor(s)"
+                      class="svc-monitor-link"
+                      type="button"
+                      :title="appSvcMonitorTip(s)"
+                      @click="openServiceMonitor(s)"
+                    >
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M3 12h3l2.5-6 4 12 2.5-6h6" />
+                      </svg>
+                      监控
+                    </button>
                   </div>
                 </div>
               </div>
@@ -3649,6 +3678,7 @@ type LastAction =
   | { type: 'gitPull' }
   | { type: 'gitCheckout'; branch: string }
   | { type: 'compose'; service: string; action: 'start' | 'stop' | 'restart' | 'rebuild' }
+  | { type: 'exporter'; service: string; action: 'start' | 'stop' }
   | { type: 'adminStop' }
   | { type: 'hostsInit' }
   | { type: 'networkCreate' }
@@ -3908,6 +3938,7 @@ function onRerunLast(): Promise<void> {
   removeSession(s.id)
   if (a.type === 'script') return onRunScript(a.kind)
   if (a.type === 'compose') return onCompose(a.service, a.action, true)
+  if (a.type === 'exporter') return onExporterToggle(a.service) // 开关重放=再切一次，回到目标状态
   if (a.type === 'adminStop') return onAdminStop(true)
   if (a.type === 'hostsInit') return onHostsInit()
   if (a.type === 'networkCreate') return onNetworkCreate(true)
@@ -5268,6 +5299,32 @@ function openServiceConfig(s: AppServiceEntry): void {
   void loadServiceConfig()
 }
 
+/** 监控查看仅面向微服务的 nginx 入口与后端服务（Grafana 按服务名预置面板；admin 前端与单体暂无） */
+function hasAppSvcMonitor(s: AppServiceEntry): boolean {
+  return appSvcTab.value === 'distributeds' && (s.file === 'nginx' || s.file === 'services')
+}
+
+/** 监控按钮悬浮提示：按面板类型给出完整跳转地址样式（域名/环境由主进程点击时解析） */
+function appSvcMonitorTip(s: AppServiceEntry): string {
+  const name = s.base ?? s.name
+  return s.file === 'nginx'
+    ? `浏览器打开 Grafana 面板：域名/grafana/d/${name}/${name}?orgId=1&refresh=5s（域名取环境变量 APPLICATION_GRAFANA_SERVER，缺省 http://localhost/）`
+    : `浏览器打开 Grafana 面板：域名/grafana/d/maozi-cloud-business-service/maozi-cloud-business-service?orgId=1&refresh=auto&var-application=${name}&var-environment=环境&var-instances=容器IP（域名取环境变量 APPLICATION_GRAFANA_SERVER，缺省 http://localhost/；环境与编排取值一致，实例取当前容器 IP）`
+}
+
+/** 监控查看：取服务的 Grafana 面板地址（域名取环境变量 APPLICATION_GRAFANA_SERVER，缺省 http://localhost/）并交系统浏览器打开；
+ *  nginx 入口用独立面板，后端服务用 maozi-cloud-business-service 面板按 application + 环境 + 容器实例过滤 */
+async function openServiceMonitor(s: AppServiceEntry): Promise<void> {
+  // 容器 IP 取资源统计（多网络逗号分隔取首个；未运行 / 尚未采集到时无 IP，面板省略实例过滤）
+  const ip = appStat(appSvcTab.value, s.name)?.ip?.split(',')[0]?.trim() ?? ''
+  const r = await api.projects.appServiceMonitorUrl(s.base ?? s.name, s.file === 'nginx' ? 'nginx' : 'service', ip)
+  if (r.ok && r.data) {
+    await api.util.openUrl(r.data)
+    return
+  }
+  ElMessage.error(r.error ?? '获取监控面板地址失败')
+}
+
 /** 读取服务配置（未匹配到一级属性时为空列表） */
 async function loadServiceConfig(): Promise<void> {
   const t = svcCfgTarget.value
@@ -5400,6 +5457,25 @@ function stateClass(s: string): string {
   return isRunning(s) ? 'on' : 'off'
 }
 
+/** ===== 监控采集 exporter（独立 compose，服务名 = 基础服务名 + '-exporter'） ===== */
+/** 基础服务名 → exporter 容器 State（running / exited / none），仅有对应 exporter 的服务有键 */
+const exporterStatuses = ref<Record<string, string>>({})
+
+/** 该服务是否正在采集（exporter 容器 running） */
+function exporterRunning(s: string): boolean {
+  return (exporterStatuses.value[s] ?? '') === 'running'
+}
+
+/** 查询监控采集 exporter 状态（无 exporter 编排时返回空，卡片不显示开关；失败静默清空） */
+async function loadExporterStatuses(): Promise<void> {
+  if (!binding.value) {
+    exporterStatuses.value = {}
+    return
+  }
+  const r = await api.projects.exporterStatus()
+  exporterStatuses.value = r.ok && r.data ? r.data : {}
+}
+
 /** 读取基础服务列表，随后刷新运行状态 */
 async function loadComposeServices(): Promise<void> {
   if (!binding.value) {
@@ -5420,10 +5496,11 @@ async function loadComposeServices(): Promise<void> {
 /** 状态刷新中 */
 const statusLoading = ref(false)
 
-/** 刷新基础服务与后台前端容器的运行状态 */
+/** 刷新基础服务、监控采集 exporter 与后台前端容器的运行状态 */
 async function loadComposeStatuses(): Promise<void> {
   if (!binding.value) {
     composeStatuses.value = {}
+    exporterStatuses.value = {}
     adminState.value = 'unknown'
     return
   }
@@ -5434,6 +5511,7 @@ async function loadComposeStatuses(): Promise<void> {
     statusLoading.value = false
   }
   await loadAdminStatus()
+  await loadExporterStatuses()
 }
 
 /** ===== 后台前端容器（maozi-cloud-admin-distributeds）状态与启停 ===== */
@@ -6916,6 +6994,39 @@ async function onCompose(
                     : `服务 ${svcName(service)} 已重启`
       )
       await loadComposeStatuses()
+    }
+  } finally {
+    s.running = false
+    stopRequestedSids.delete(s.id)
+  }
+}
+
+/** 监控采集开关：开启 = up -d 对应 exporter 容器供 Prometheus 抓取；关闭 = stop + rm 停止采集；日志走执行会话 */
+async function onExporterToggle(service: string): Promise<void> {
+  if (focusRunning((a) => a.type === 'exporter' && a.service === service)) return
+  const action: 'start' | 'stop' = exporterRunning(service) ? 'stop' : 'start'
+  const name = svcName(service)
+  const exporter = `${service}-exporter`
+  const verb = action === 'start' ? '开启' : '关闭'
+  const s = startSession(
+    { type: 'exporter', service, action },
+    {
+      label: `${name} 监控采集${verb}`,
+      icon: '📡',
+      title: `监控采集 · ${verb} ${name}`,
+      sub:
+        action === 'start'
+          ? `docker compose up -d ${exporter} · 供 Prometheus 抓取 · 实时输出`
+          : `docker compose stop + rm ${exporter} · 停止指标采集 · 实时输出`
+    }
+  )
+  try {
+    const r = await api.projects.exporterAction(service, action, s.id)
+    finishSession(s, r.ok)
+    if (!r.ok && !stopRequestedSids.has(s.id)) ElMessage.error(r.error ?? 'docker 操作失败')
+    else if (r.ok && !stopRequestedSids.has(s.id)) {
+      ElMessage.success(`${name} 监控采集已${verb}`)
+      await loadExporterStatuses()
     }
   } finally {
     s.running = false
@@ -10044,6 +10155,77 @@ onMounted(loadState)
 .pc-svc-health.starting i {
   background: #f59e0b;
   animation: pc-live-pulse 1.1s ease infinite;
+}
+
+/* 监控采集开关（状态徽标右侧，仅有 exporter 的服务显示）：药丸滑块紧凑版，开启绿色（与「接口不停机更新」同视觉语言） */
+.svc-collect-toggle {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border: 1px solid #dbe4f0;
+  border-radius: 999px;
+  background: #fff;
+  color: #94a3b8;
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.svc-collect-toggle .collect-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #cbd5e1;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.18);
+  transition: all 0.18s ease;
+}
+
+.svc-collect-toggle.on {
+  border-color: #a7f3d0;
+  background: #ecfdf5;
+  color: #059669;
+}
+
+.svc-collect-toggle.on .collect-dot {
+  background: linear-gradient(135deg, #34d399, #059669);
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.16);
+}
+
+.svc-collect-toggle:hover {
+  border-color: #93c5fd;
+}
+
+/* 监控查看（状态徽标右侧）：点击经系统浏览器打开该服务的 Grafana 面板，仅微服务 nginx / 后端服务显示 */
+.svc-monitor-link {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border: 1px solid #dbe4f0;
+  border-radius: 999px;
+  background: #fff;
+  color: #64748b;
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.svc-monitor-link svg {
+  width: 10px;
+  height: 10px;
+}
+
+.svc-monitor-link:hover {
+  border-color: #5eead4;
+  background: #f0fdfa;
+  color: #0f766e;
 }
 
 /* 底部操作：日志 + 启动/停止 等宽双按钮 */

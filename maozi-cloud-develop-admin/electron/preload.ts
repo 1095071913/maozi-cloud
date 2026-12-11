@@ -80,6 +80,11 @@ contextBridge.exposeInMainWorld('api', {
       ipcRenderer.invoke('projects:composeAction', service, action, sid),
     composeStatus: () => ipcRenderer.invoke('projects:composeStatus'),
     composeStats: (preferCache?: boolean) => ipcRenderer.invoke('projects:composeStats', preferCache),
+    /** 监控采集 exporter 运行状态（基础服务名 → State，按 '-exporter' 规则映射；无 exporter 编排返回空） */
+    exporterStatus: () => ipcRenderer.invoke('projects:exporterStatus'),
+    /** 监控采集开关：start / stop 对应服务的 exporter 容器（up -d / stop + rm） */
+    exporterAction: (service: string, action: string, sid?: string) =>
+      ipcRenderer.invoke('projects:exporterAction', service, action, sid),
     /** 服务日志：一次性查询最近 N 行（ctx 缺省为基础服务，或应用服务 '<variant>:<admin|services|nginx>'） */
     composeLogs: (service: string, tail?: number, ctx?: string) => ipcRenderer.invoke('projects:composeLogs', service, tail, ctx),
     /** 服务日志实时跟踪（-f 流式，ctx 同 composeLogs，停止复用 stopScript） */
@@ -110,6 +115,9 @@ contextBridge.exposeInMainWorld('api', {
       ipcRenderer.invoke('projects:appServiceAction', variant, file, service, action, sid),
     appServiceAll: (variant: string, action: string, sid?: string, opts?: { foreground?: boolean }) =>
       ipcRenderer.invoke('projects:appServiceAll', variant, action, sid, opts),
+    /** 监控查看：解析服务的 Grafana 面板地址（kind：nginx 独立面板 / service 业务服务面板按 application+环境+实例 变量过滤，ip 为容器 IP；域名取 APPLICATION_GRAFANA_SERVER，缺省 http://localhost/） */
+    appServiceMonitorUrl: (service: string, kind: 'nginx' | 'service', ip?: string) =>
+      ipcRenderer.invoke('projects:appServiceMonitorUrl', service, kind, ip),
     /** 全链路日志查询：按链路 ID 检索指定变体（单体/微服务，缺省微服务）所有运行容器的日志（每条命中日志含异常堆栈） */
     traceLogQuery: (traceId: string, tail?: number, variant?: string) =>
       ipcRenderer.invoke('projects:traceLogQuery', traceId, tail, variant),

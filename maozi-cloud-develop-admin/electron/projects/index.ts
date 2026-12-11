@@ -59,6 +59,10 @@ const BASICS_DEPLOY_SCRIPT =
 /** 自研中间件服务强制重建脚本（相对项目根目录）：不检查已有镜像，强制 mvn + 重建全部中间件镜像，仅重启当前运行中的容器 */
 const BASICS_REBUILD_SCRIPT =
   'maozi-cloud-script/maozi-cloud-deploy/maozi-cloud-deploy-docker-run/maozi-cloud-build-basics-force.sh'
+/** 监控采集 exporter compose 目录（相对项目根目录）：各中间件的 Prometheus exporter 独立编排，
+ *  服务名 = 基础服务名 + '-exporter'（如 maozi-cloud-basic-mysql-exporter ↔ maozi-cloud-basic-mysql） */
+const EXPORTER_COMPOSE_DIR =
+  'maozi-cloud-script/maozi-cloud-deploy/maozi-cloud-deploy-docker/maozi-cloud-basics-exporter-docker'
 
 /** ===== SSH 远程服务器操作 ===== */
 interface SshTarget {
@@ -1387,6 +1391,24 @@ function parseComposeServices(text: string): string[] {
   return services
 }
 
+/** 解析 exporter compose 的服务映射（基础服务名 → exporter 服务名）：
+ *  exporter 服务名去掉 '-exporter' 后缀后在基础服务列表中精确匹配，匹配不上的忽略（未来新增 exporter 自动纳入开关） */
+async function exporterServiceMap(): Promise<Record<string, string>> {
+  const map: Record<string, string> = {}
+  if (!(await projFileExists(path.join(EXPORTER_COMPOSE_DIR, 'docker-compose.yml')))) return map
+  const [basicsYml, exporterYml] = await Promise.all([
+    readProjFileCached(path.join(COMPOSE_DIR, 'docker-compose.yml')),
+    readProjFileCached(path.join(EXPORTER_COMPOSE_DIR, 'docker-compose.yml'))
+  ])
+  const basicsSet = new Set(parseComposeServices(basicsYml))
+  for (const e of parseComposeServices(exporterYml)) {
+    if (!e.endsWith('-exporter')) continue
+    const base = e.slice(0, -'-exporter'.length)
+    if (basicsSet.has(base)) map[base] = e
+  }
+  return map
+}
+
 /** docker ps 的 Status 文本 → 健康状态：含 (healthy)/(unhealthy)/(health: starting) 标记时返回对应值，否则空串 */
 function parseHealthMark(status: string): string {
   if (status.includes('(healthy)')) return 'healthy'
@@ -2612,6 +2634,79 @@ export function registerProjectHandlers(): void {
     }
   })
 
+  /** 查询监控采集 exporter 运行状态：基础服务名 → State（running / exited，容器被 rm 后不在 ps 输出中记 none） */
+  ipcMain.handle('projects:exporterStatus', async () => {
+    try {
+      const b = getBinding()
+      if (!b) throw new Error('尚未绑定项目')
+      const states: Record<string, string> = {}
+      const map = await exporterServiceMap()
+      if (!Object.keys(map).length) return { ok: true, data: states }
+      await checkDockerCompose()
+      const { stdout } = await projExec('docker', ['compose', 'ps', '--all', '--format', 'json'], {
+        cwd: projPath(EXPORTER_COMPOSE_DIR),
+        timeout: 15_000
+      })
+      const ps = parseComposePs(stdout)
+      for (const [base, exporter] of Object.entries(map)) states[base] = ps[exporter] ?? 'none'
+      return { ok: true, data: states }
+    } catch (err) {
+      return { ok: false, error: (err as Error).message, data: {} as Record<string, string> }
+    }
+  })
+
+  /**
+   * 监控采集开关（service = 基础服务名，按 '-exporter' 规则映射）：
+   * 开启 = compose up -d 拉起 exporter 容器供 Prometheus 抓取；
+   * 关闭 = stop + rm 移除容器停止采集（与基础服务单服务停止同约定），日志走 projects:scriptLog
+   */
+  ipcMain.handle('projects:exporterAction', async (event, service: string, action: string, sidArg?: string) => {
+    try {
+      const sid = validSid(sidArg)
+      const b = getBinding()
+      if (!b) throw new Error('尚未绑定项目')
+      if (!/^[A-Za-z0-9_.-]+$/.test(String(service))) throw new Error('非法的服务名')
+      if (action !== 'start' && action !== 'stop') throw new Error('非法的操作')
+      await checkDockerCompose()
+      if (!(await projFileExists(path.join(EXPORTER_COMPOSE_DIR, 'docker-compose.yml')))) {
+        throw new Error(`未找到 ${EXPORTER_COMPOSE_DIR}/docker-compose.yml`)
+      }
+      const exporter = (await exporterServiceMap())[service]
+      if (!exporter) throw new Error(`服务 ${service} 没有对应的监控采集器`)
+      const dir = projPath(EXPORTER_COMPOSE_DIR)
+      const cmdList: string[][] =
+        action === 'start'
+          ? [['compose', 'up', '-d', exporter]]
+          : [['compose', 'stop', exporter], ['compose', 'rm', exporter]]
+      for (const args of cmdList) {
+        if (!event.sender.isDestroyed()) {
+          event.sender.send('projects:scriptLog', {
+            kind: 'line',
+            text: `▶ docker ${args.join(' ')}`,
+            sid
+          })
+        }
+        try {
+          await projStream(event.sender, 'projects:scriptLog', 'docker', args, {
+            cwd: dir,
+            timeoutMs: 10 * 60_000,
+            sid,
+            // rm 不带 --force 会交互式确认，stdin 预置 y 自动应答
+            stdinData: args.includes('rm') ? 'y\n' : undefined,
+            // 首次 up -d 可能拉取镜像，经系统代理（远程绑定时 extraEnv 由 SSH 前缀忽略，无副作用）
+            extraEnv: args.includes('up') ? await getProxyEnv() : undefined
+          })
+        } catch (err) {
+          const msg = (err as Error).message
+          throw new Error(msg.startsWith('exit ') ? `docker 操作失败（${msg}），详见日志` : msg)
+        }
+      }
+      return { ok: true }
+    } catch (err) {
+      return { ok: false, error: (err as Error).message }
+    }
+  })
+
   /** 查询后台前端容器状态：none（未创建）/ running / exited / unknown */
   ipcMain.handle('projects:adminContainerStatus', async () => {
     try {
@@ -2961,6 +3056,54 @@ export function registerProjectHandlers(): void {
       return { ok: true, data: { services, env } }
     } catch (err) {
       return { ok: false, error: (err as Error).message, data: { services: [] } }
+    }
+  })
+
+  /**
+   * 监控查看：解析服务的 Grafana 面板地址（前端拿地址后交系统浏览器打开）。
+   * 域名取环境变量 APPLICATION_GRAFANA_SERVER（远程绑定读远程 shell env，本地读 shell 配置 + 进程环境，
+   * 业务 .env 可覆盖），缺省 http://localhost/；无协议的值补 http://，去尾斜杠后按面板类型拼地址：
+   * nginx 入口 → 域名/grafana/d/<服务名>/<服务名>?orgId=1&refresh=5s（独立面板）；
+   * 后端服务 → 域名/grafana/d/maozi-cloud-business-service/maozi-cloud-business-service?orgId=1&refresh=auto
+   *   &var-application=<服务名>&var-environment=<环境>（环境取值与编排一致：ENVIRONMENT → APPLICATION_ENVIRONMENT → dev）
+   *   &var-instances=<容器 IP>（前端资源统计传入，多网络取首个；服务未运行无 IP 时省略该参数）
+   */
+  ipcMain.handle('projects:appServiceMonitorUrl', async (_e, serviceArg: string, kindArg: string, ipArg?: string) => {
+    try {
+      const service = String(serviceArg ?? '').trim()
+      if (!/^[A-Za-z0-9_.-]+$/.test(service)) throw new Error('非法的服务名')
+      const kind = kindArg === 'service' ? 'service' : 'nginx'
+      let values: Record<string, string> = {}
+      const ctx = getProjectCtx()
+      if (ctx.isRemote && ctx.ssh) {
+        for (const line of (await sshExec(ctx.ssh, 'env', 15_000)).split('\n')) {
+          const eq = line.indexOf('=')
+          if (eq > 0) values[line.slice(0, eq).trim()] = line.slice(eq + 1).trim()
+        }
+      } else {
+        values = buildChildEnv()
+      }
+      try {
+        values = { ...values, ...Object.fromEntries(parseEnvFile(await readProjFile(BUSINESS_ENV_FILE))) }
+      } catch {
+        /* .env 缺失时仅用系统环境 */
+      }
+      let domain = (values.APPLICATION_GRAFANA_SERVER ?? '').trim()
+      if (!domain) domain = 'http://localhost/'
+      if (!/^https?:\/\//i.test(domain)) domain = `http://${domain}`
+      const base = domain.replace(/\/+$/, '')
+      if (kind === 'service') {
+        const environment = values.ENVIRONMENT || values.APPLICATION_ENVIRONMENT || 'dev'
+        const ip = String(ipArg ?? '').trim()
+        const instances = ip ? `&var-instances=${encodeURIComponent(ip)}` : ''
+        return {
+          ok: true,
+          data: `${base}/grafana/d/maozi-cloud-business-service/maozi-cloud-business-service?orgId=1&refresh=auto&var-application=${encodeURIComponent(service)}&var-environment=${encodeURIComponent(environment)}${instances}`
+        }
+      }
+      return { ok: true, data: `${base}/grafana/d/${service}/${service}?orgId=1&refresh=5s` }
+    } catch (err) {
+      return { ok: false, error: (err as Error).message }
     }
   })
 

@@ -1408,8 +1408,8 @@
   },
   "timepicker": {},
   "timezone": "browser",
-  "title": "maozi-cloud-nginx",
-  "uid": "maozi-nginx",
+  "title": "maozi-cloud-nginx-distributeds",
+  "uid": "maozi-cloud-nginx-distributeds",
   "version": 1,
   "weekStart": ""
 }

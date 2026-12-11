@@ -77,6 +77,9 @@ services:
     command:
       /bin/bash -c "redis-server /usr/local/etc/redis/redis.conf "
 
+  # 注: MySQL / Redis 的 Prometheus exporter 已独立到平级目录
+  #     maozi-cloud-basics-exporter-docker/ 单独 compose 管理
+
   # Grafana —— 可视化面板，统一查看 Loki 日志 / Tempo 追踪 / Prometheus 指标
   maozi-cloud-basic-grafana:
     restart: always

@@ -146,6 +146,10 @@ export interface ElectronApi {
     composeAction: (service: string, action: string, sid?: string) => Promise<PlatformResult>
     /** 基础服务运行状态（服务名 → State） */
     composeStatus: () => Promise<IpcResult<Record<string, string>>>
+    /** 监控采集 exporter 运行状态（基础服务名 → State，按 '-exporter' 规则映射；容器被移除记 none） */
+    exporterStatus: () => Promise<IpcResult<Record<string, string>>>
+    /** 监控采集开关：start / stop 对应服务的 exporter 容器（up -d / stop + rm） */
+    exporterAction: (service: string, action: string, sid?: string) => Promise<PlatformResult>
     /** 基础服务实时资源占用（CPU/内存，按服务名索引；hostMemTotal 为物理内存，未设配额时作分母）。preferCache=首屏命中启动预取快照 */
     composeStats: (preferCache?: boolean) => Promise<IpcResult<{ stats: Record<string, ComposeServiceStats>; cpuCount: number; hostMemTotal: number } | null>>
     /**
@@ -175,6 +179,8 @@ export interface ElectronApi {
     ) => Promise<PlatformResult>
     /** 应用服务全量启动/关闭（start 前自动互斥关闭另一变体） */
     appServiceAll: (variant: string, action: string, sid?: string, opts?: { foreground?: boolean }) => Promise<PlatformResult>
+    /** 监控查看：解析服务的 Grafana 面板地址（kind：nginx 独立面板 / service 业务服务面板按 application+环境+实例 变量过滤，ip 为容器 IP；域名取环境变量 APPLICATION_GRAFANA_SERVER，缺省 http://localhost/） */
+    appServiceMonitorUrl: (service: string, kind: 'nginx' | 'service', ip?: string) => Promise<IpcResult<string>>
     /** 全链路日志查询：按链路 ID 检索指定变体（单体/微服务，缺省微服务）所有运行中服务容器的日志，每条命中日志含异常堆栈 / 多行消息 */
     traceLogQuery: (
       traceId: string,

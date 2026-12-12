@@ -26,6 +26,11 @@ services:
       - ./maozi-cloud-business-nginx/config/html:/usr/local/openresty/nginx/html:ro
       # 各应用路由片段 (按应用一文件, 由 default.conf 内 server 级 include 引入)
       - ./maozi-cloud-business-nginx/config/routes/distributeds:/etc/nginx/conf.d/routes:ro
+      # 访问日志落共享日志目录 (promtail 采集入 Loki, monomer/distributeds 各挂各的
+      # 子目录以区分形态; 目录层级 <env>/<version>/ 对齐 promtail 的通配采集路径;
+      # APPLICATION_LOG_PATH 与 basics compose 的 promtail 挂载同一变量, 部署时
+      # 二者必须指向同一宿主机目录, 否则 promtail 采不到)
+      - ${APPLICATION_LOG_PATH:-../maozi-cloud-basics-docker/maozi-cloud-basic-promtail/maozi-cloud-logs}/${ENVIRONMENT:-${APPLICATION_ENVIRONMENT:-dev}}/${VERSION:-${APPLICATION_VERSION:-main}}/maozi-cloud-nginx-service-distributeds:/var/log/nginx/maozi-cloud
 
 networks:
   default:

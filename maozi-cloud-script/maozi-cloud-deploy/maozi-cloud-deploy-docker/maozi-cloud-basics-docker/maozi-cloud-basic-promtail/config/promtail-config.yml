@@ -52,11 +52,23 @@ scrape_configs:
           service:
           environment:
 
+      # 把 logtime 的冒号毫秒 (logback/nginx 均为 HH:mm:ss:SSS) 规整为点毫秒:
+      # Go 的 time.Parse 只认 . 或 , 分隔的小数秒, 冒号会解析失败 → 条目被
+      # 静默 fallback 成 promtail 的接收时间 (批处理延迟造成入库时间偏差、
+      # Grafana 里排序错乱)。
+      # 注意: 不能用 replace stage —— promtail 的 replace 参数是纯字面量,
+      # "$1" 捕获组引用不会展开 (实测输出 ":.$1"); template stage 的 Sprig
+      # regexReplaceAll 底层走 Go ReplaceAllString, $1 才会正确展开
+      - template:
+          source: logtime
+          template: '{{ regexReplaceAll ":(\\d{3})$" .logtime ".$1" }}'
+
       # 用日志行里的时间作为 Loki 时间戳 (而非默认的接收时间)
       # location 必填: logback 时间是本地时间 (Asia/Shanghai, UTC+8), 不指定会被当 UTC → 比真实时间晚 8 小时 → Loki 判定 "timestamp too new" 拒收
+      # format 的 .000 与上方 template 后的点毫秒对应 (毫秒级精确, 排序正确)
       - timestamp:
           source: logtime
-          format: '2006-01-02 15:04:05'
+          format: '2006-01-02 15:04:05.000'
           location: Asia/Shanghai
 
       # 按 6 个核心字段构造 JSON 行

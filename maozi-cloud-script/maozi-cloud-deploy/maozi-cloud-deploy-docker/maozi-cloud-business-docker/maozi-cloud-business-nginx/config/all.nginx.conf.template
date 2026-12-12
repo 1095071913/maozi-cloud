@@ -92,9 +92,14 @@ server {
 # Prometheus (maozi-cloud-basic-prometheus) 能通过服务名抓取 /metrics;
 # 连接数 gauge 取的是 nginx 全局即时状态, 故在输出前一刻 set 而非 log 阶段
 # (抓取请求本身也贡献 reading/writing, 属正常现象)
+# access_log off: http 级 access_log 对本 server 同样生效, 会把每 15s 一次的
+# /metrics 抓取也写进 docker logs 与 Loki (且 $log_environment 仅在 80 server
+# 设置, 此处 Environment 为空), 属纯噪音, 显式关闭
 # ============================================================
 server {
     listen 8080;
+
+    access_log off;
 
     location = /metrics {
         content_by_lua_block {

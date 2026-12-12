@@ -63,6 +63,10 @@ const BASICS_REBUILD_SCRIPT =
  *  服务名 = 基础服务名 + '-exporter'（如 maozi-cloud-basic-mysql-exporter ↔ maozi-cloud-basic-mysql） */
 const EXPORTER_COMPOSE_DIR =
   'maozi-cloud-script/maozi-cloud-deploy/maozi-cloud-deploy-docker/maozi-cloud-basics-exporter-docker'
+/** Grafana 预置面板 JSON 目录（相对项目根目录）：文件名（去 .json）= 面板 uid = compose 服务名，
+ *  控制台按「目录下是否存在服务同名文件」决定服务卡片监控按钮的显隐 */
+const GRAFANA_DASHBOARDS_DIR =
+  'maozi-cloud-script/maozi-cloud-utils/maozi-cloud-grafana-dashboards-utils'
 
 /** ===== SSH 远程服务器操作 ===== */
 interface SshTarget {
@@ -527,6 +531,27 @@ function projFileExistsSync(relPath: string): boolean {
   if (!b) return false
   if (b.remote) return true // 远程绑定无法同步检查，乐观返回 true
   return fs.existsSync(path.join(b.path, relPath))
+}
+
+/** 列出项目内目录下的 JSON 文件基础名（去 .json，忽略隐藏项与子目录；远程绑定走 SSH ls，目录缺失抛错） */
+async function projListJsonBasenames(relDir: string): Promise<string[]> {
+  const ctx = getProjectCtx()
+  const abs = path.join(ctx.root, relDir)
+  if (ctx.isRemote && ctx.ssh) {
+    // 与 sshListDir 同款 ls -1ap：子目录带尾斜杠便于排除；目录不存在时 __ERROR__ 兜底
+    const out = await sshExec(ctx.ssh, `ls -1ap "${abs}" 2>/dev/null || echo "__ERROR__"`, 15_000)
+    if (out.includes('__ERROR__')) throw new Error(`未找到 ${relDir}`)
+    return out
+      .split('\n')
+      .map((l) => l.trim())
+      .filter((n) => n && !n.startsWith('.') && !n.endsWith('/') && n.endsWith('.json'))
+      .map((n) => n.slice(0, -'.json'.length))
+  }
+  if (!fs.existsSync(abs)) throw new Error(`未找到 ${relDir}`)
+  return fs
+    .readdirSync(abs)
+    .filter((n) => !n.startsWith('.') && n.endsWith('.json'))
+    .map((n) => n.slice(0, -'.json'.length))
 }
 
 /** 项目内置 hosts 映射文件：JSON，key = ip，value = 域名（可逗号/空格分隔多个或字符串数组） */
@@ -3081,6 +3106,21 @@ export function registerProjectHandlers(): void {
       return { ok: true, data: { services, env } }
     } catch (err) {
       return { ok: false, error: (err as Error).message, data: { services: [] } }
+    }
+  })
+
+  /**
+   * 列出 Grafana 预置面板清单（maozi-cloud-grafana-dashboards-utils 目录下的 JSON 文件名，去 .json）：
+   * 文件名即面板 uid（与 compose 服务名同构），前端按「服务名是否在清单中」决定服务卡片监控按钮的显隐 ——
+   * 面板 JSON 随仓库演进增删，目录里没有的服务不展示监控入口
+   */
+  ipcMain.handle('projects:dashboardServices', async () => {
+    try {
+      const b = getBinding()
+      if (!b) throw new Error('尚未绑定项目')
+      return { ok: true, data: await projListJsonBasenames(GRAFANA_DASHBOARDS_DIR) }
+    } catch (err) {
+      return { ok: false, error: (err as Error).message, data: [] }
     }
   })
 

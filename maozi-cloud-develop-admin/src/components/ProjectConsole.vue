@@ -482,8 +482,10 @@
                       <span class="collect-dot"></span>
                       采集
                     </button>
-                    <!-- 监控查看：系统浏览器打开该服务的 Grafana 面板（域名取 APPLICATION_GRAFANA_SERVER，缺省 http://localhost/） -->
+                    <!-- 监控查看：系统浏览器打开该服务的 Grafana 面板（域名取 APPLICATION_GRAFANA_SERVER，缺省 http://localhost/）；
+                         仅当 maozi-cloud-grafana-dashboards-utils 目录下存在服务同名 JSON（面板随文件预置）时显示 -->
                     <button
+                      v-if="hasBasicsMonitor(s)"
                       class="svc-monitor-link"
                       type="button"
                       :title="`浏览器打开 Grafana 面板：域名/grafana/d/${s}/${s}?orgId=1&refresh=5s（域名取环境变量 APPLICATION_GRAFANA_SERVER，缺省 http://localhost/）`"
@@ -3642,6 +3644,7 @@ async function loadState(): Promise<void> {
   void loadGitInfo()
   await Promise.all([
     loadComposeServices(),
+    loadDashboardServices(),
     loadHostsInitStatus(),
     loadNetworkStatus(),
     loadDbInitStatus(),
@@ -5534,6 +5537,25 @@ async function loadExporterStatuses(): Promise<void> {
   exporterStatuses.value = r.ok && r.data ? r.data : {}
 }
 
+/** ===== 监控面板显隐（Grafana 预置面板目录 maozi-cloud-grafana-dashboards-utils） ===== */
+/** 已有预置面板的服务名集合（目录下存在服务同名 JSON，文件名 = 面板 uid = compose 服务名） */
+const dashboardServices = ref<Set<string>>(new Set())
+
+/** 该服务是否有 Grafana 预置面板（目录下存在服务同名 JSON）：监控按钮按此显隐 */
+function hasBasicsMonitor(s: string): boolean {
+  return dashboardServices.value.has(s)
+}
+
+/** 读取 Grafana 预置面板清单（目录缺失或读取失败视为无面板，监控按钮全部隐藏；失败静默不打扰） */
+async function loadDashboardServices(): Promise<void> {
+  if (!binding.value) {
+    dashboardServices.value = new Set()
+    return
+  }
+  const r = await api.projects.dashboardServices()
+  dashboardServices.value = new Set(r.ok && r.data ? r.data : [])
+}
+
 /** 监控查看（基础服务）：取该服务的 Grafana 面板地址（域名取环境变量 APPLICATION_GRAFANA_SERVER，缺省 http://localhost/）并交系统浏览器打开 */
 async function openBasicsMonitor(s: string): Promise<void> {
   const r = await api.projects.appServiceMonitorUrl(s, 'basic')
@@ -7029,6 +7051,8 @@ onActivated(() => {
   // 回到页面时刷新准备态：docker-compose.yml 可能已被外部修改（新增/删除服务、改网段名），
   // 服务列表需重读（loadComposeServices 内部连带刷新运行状态），hosts 与容器网段同理
   void loadComposeServices()
+  // 预置面板目录同理可能已被外部增删（面板 JSON 随仓库演进），重读以更新监控按钮显隐
+  void loadDashboardServices()
   void loadHostsInitStatus()
   void loadNetworkStatus()
   void loadDbInitStatus()

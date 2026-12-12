@@ -142,6 +142,8 @@ export interface ElectronApi {
     runScript: (key: string, sid?: string) => Promise<PlatformResult>
     /** 基础服务 compose 服务名列表 */
     composeServices: () => Promise<IpcResult<string[]>>
+    /** Grafana 预置面板清单（maozi-cloud-grafana-dashboards-utils 下 JSON 文件名去 .json = 面板 uid；监控按钮按服务同名文件是否存在显隐） */
+    dashboardServices: () => Promise<IpcResult<string[]>>
     /** 基础服务操作：start / stop / restart / rebuild（service 传 all 为全部） */
     composeAction: (service: string, action: string, sid?: string) => Promise<PlatformResult>
     /** 基础服务运行状态（服务名 → State） */

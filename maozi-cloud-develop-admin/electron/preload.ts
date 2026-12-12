@@ -76,6 +76,8 @@ contextBridge.exposeInMainWorld('api', {
     unbind: () => ipcRenderer.invoke('projects:unbind'),
     runScript: (key: string, sid?: string) => ipcRenderer.invoke('projects:runScript', key, sid),
     composeServices: () => ipcRenderer.invoke('projects:composeServices'),
+    /** Grafana 预置面板清单（maozi-cloud-grafana-dashboards-utils 下 JSON 文件名去 .json = 面板 uid），监控按钮按服务同名文件是否存在显隐 */
+    dashboardServices: () => ipcRenderer.invoke('projects:dashboardServices'),
     composeAction: (service: string, action: string, sid?: string) =>
       ipcRenderer.invoke('projects:composeAction', service, action, sid),
     composeStatus: () => ipcRenderer.invoke('projects:composeStatus'),

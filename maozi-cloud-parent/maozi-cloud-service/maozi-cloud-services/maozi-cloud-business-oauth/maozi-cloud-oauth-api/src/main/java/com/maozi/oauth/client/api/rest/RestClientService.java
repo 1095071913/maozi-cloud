@@ -109,7 +109,7 @@ public interface RestClientService {
      * @param id 客户端唯一标识 ID
      * @return 返回空结果，表示操作成功
      */
-    @Delete(value = CURRENT_PATH + "/delete", description = "删除")
+    @Delete(value = CURRENT_PATH + "/remove", description = "删除")
     @RequiresPermission("system:client:remove")
     AbstractBaseResult<Void> removeByIdResult(@PathVariable Long id);
 

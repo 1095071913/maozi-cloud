@@ -1196,7 +1196,7 @@
                   "api": {
                     "id": "537926646",
                     "method": "delete",
-                    "path": "/oauth/client/{id}/delete",
+                    "path": "/oauth/client/{id}/remove",
                     "parameters": {
                       "path": [
                         {

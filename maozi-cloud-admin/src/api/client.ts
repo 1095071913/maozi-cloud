@@ -65,10 +65,10 @@ export function updateClientStatus(id: string | number, status: number) {
 
 /**
  * 删除客户端
- * DELETE /oauth/client/{id}/delete
+ * DELETE /oauth/client/{id}/remove
  */
 export function removeClient(id: string | number) {
-  return request.delete(`/oauth/client/${id}/delete`) as unknown as Promise<
+  return request.delete(`/oauth/client/${id}/remove`) as unknown as Promise<
     ApiResponse<string>
   >
 }

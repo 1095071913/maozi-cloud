@@ -117,13 +117,13 @@ contextBridge.exposeInMainWorld('api', {
       ipcRenderer.invoke('projects:appServiceAction', variant, file, service, action, sid),
     appServiceAll: (variant: string, action: string, sid?: string, opts?: { foreground?: boolean }) =>
       ipcRenderer.invoke('projects:appServiceAll', variant, action, sid, opts),
-    /** 监控查看：解析服务的 Grafana 面板地址（kind：nginx/basic 按服务名预置面板 / service 业务服务面板按 application+环境+实例 变量过滤，ip 为容器 IP；域名取 APPLICATION_GRAFANA_SERVER，缺省 http://localhost/） */
+    /** 监控查看：解析服务的 Grafana 面板地址（kind：nginx/basic 按服务名预置面板 / service 业务服务面板按 application+环境+实例 变量过滤，ip 为容器 IP；域名取 APPLICATION_GRAFANA_SERVER，缺省 http://localhost/grafana） */
     appServiceMonitorUrl: (service: string, kind: 'nginx' | 'service' | 'basic', ip?: string) =>
       ipcRenderer.invoke('projects:appServiceMonitorUrl', service, kind, ip),
     /** 全链路日志查询：按链路 ID 检索指定变体（单体/微服务，缺省微服务）所有运行容器的日志（每条命中日志含异常堆栈） */
     traceLogQuery: (traceId: string, tail?: number, variant?: string) =>
       ipcRenderer.invoke('projects:traceLogQuery', traceId, tail, variant),
-    /** 链路查询：解析 Grafana Explore 的 Tempo TraceQL 跳转地址（域名取 APPLICATION_GRAFANA_SERVER，缺省 http://localhost/） */
+    /** 链路查询：解析 Grafana Explore 的 Tempo TraceQL 跳转地址（域名取 APPLICATION_GRAFANA_SERVER，缺省 http://localhost/grafana） */
     traceExploreUrl: (traceId: string) => ipcRenderer.invoke('projects:traceExploreUrl', traceId),
     /** 远程服务器（SSH）：密钥列表 / 连接测试 / 目录浏览 / 绑定 / git 检测 / 远程 clone */
     sshConfigs: () => ipcRenderer.invoke('projects:sshConfigs'),

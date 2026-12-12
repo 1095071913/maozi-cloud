@@ -1,6 +1,6 @@
 {
     "全局": {
-        "Grafana（默认:127.0.0.1）": "APPLICATION_GRAFANA_SERVER",
+        "Grafana（默认:http://localhost/grafana）": "APPLICATION_GRAFANA_SERVER",
         "服务": {
             "JVM": "APPLICATION_JVM_PARAMS",
             "环境（默认:dev）": "APPLICATION_ENVIRONMENT",

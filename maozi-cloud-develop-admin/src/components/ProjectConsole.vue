@@ -482,13 +482,13 @@
                       <span class="collect-dot"></span>
                       采集
                     </button>
-                    <!-- 监控查看：系统浏览器打开该服务的 Grafana 面板（域名取 APPLICATION_GRAFANA_SERVER，缺省 http://localhost/）；
+                    <!-- 监控查看：系统浏览器打开该服务的 Grafana 面板（域名取 APPLICATION_GRAFANA_SERVER，缺省 http://localhost/grafana）；
                          仅当 maozi-cloud-grafana-dashboards-utils 目录下存在服务同名 JSON（面板随文件预置）时显示 -->
                     <button
                       v-if="hasBasicsMonitor(s)"
                       class="svc-monitor-link"
                       type="button"
-                      :title="`浏览器打开 Grafana 面板：域名/grafana/d/${s}/${s}?orgId=1&refresh=5s（域名取环境变量 APPLICATION_GRAFANA_SERVER，缺省 http://localhost/）`"
+                      :title="`浏览器打开 Grafana 面板：域名/d/${s}/${s}?orgId=1&refresh=5s（域名取环境变量 APPLICATION_GRAFANA_SERVER，缺省 http://localhost/grafana）`"
                       @click="openBasicsMonitor(s)"
                     >
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -930,7 +930,7 @@
                     >
                       <i></i>{{ { healthy: '健康', unhealthy: '异常', starting: '启动中' }[appSvcHealth(appSvcTab, s.name)] || appSvcHealth(appSvcTab, s.name) }}
                     </span>
-                    <!-- 监控查看：系统浏览器打开该服务的 Grafana 面板（域名取 APPLICATION_GRAFANA_SERVER，缺省 http://localhost/），仅微服务 nginx 入口与后端服务显示 -->
+                    <!-- 监控查看：系统浏览器打开该服务的 Grafana 面板（域名取 APPLICATION_GRAFANA_SERVER，缺省 http://localhost/grafana），仅微服务 nginx 入口与后端服务显示 -->
                     <button
                       v-if="hasAppSvcMonitor(s)"
                       class="svc-monitor-link"
@@ -3223,12 +3223,12 @@
             <span v-if="traceLoading" class="pc-env-spin"></span>
             <template v-else>🔍 查询</template>
           </button>
-          <!-- 链路查询：浏览器打开 Grafana Explore，按链路 ID 检索 Tempo 链路（域名取环境变量 APPLICATION_GRAFANA_SERVER，缺省 http://localhost/） -->
+          <!-- 链路查询：浏览器打开 Grafana Explore，按链路 ID 检索 Tempo 链路（域名取环境变量 APPLICATION_GRAFANA_SERVER，缺省 http://localhost/grafana） -->
           <button
             class="pcd-btn ghost"
             type="button"
             :disabled="!traceId.trim()"
-            title="浏览器打开 Grafana Explore，按链路 ID 检索 Tempo 链路（域名取环境变量 APPLICATION_GRAFANA_SERVER，缺省 http://localhost/）"
+            title="浏览器打开 Grafana Explore，按链路 ID 检索 Tempo 链路（域名取环境变量 APPLICATION_GRAFANA_SERVER，缺省 http://localhost/grafana）"
             @click="openTraceExplore"
           >
             🧭 链路查询
@@ -5369,11 +5369,11 @@ function hasAppSvcMonitor(s: AppServiceEntry): boolean {
 function appSvcMonitorTip(s: AppServiceEntry): string {
   const name = s.base ?? s.name
   return s.file === 'nginx'
-    ? `浏览器打开 Grafana 面板：域名/grafana/d/${name}/${name}?orgId=1&refresh=5s（域名取环境变量 APPLICATION_GRAFANA_SERVER，缺省 http://localhost/）`
-    : `浏览器打开 Grafana 面板：域名/grafana/d/maozi-cloud-business-service/maozi-cloud-business-service?orgId=1&refresh=auto&var-application=${name}&var-environment=环境&var-instances=容器IP（域名取环境变量 APPLICATION_GRAFANA_SERVER，缺省 http://localhost/；环境与编排取值一致，实例取当前容器 IP）`
+    ? `浏览器打开 Grafana 面板：域名/d/${name}/${name}?orgId=1&refresh=5s（域名取环境变量 APPLICATION_GRAFANA_SERVER，缺省 http://localhost/grafana）`
+    : `浏览器打开 Grafana 面板：域名/d/maozi-cloud-business-service/maozi-cloud-business-service?orgId=1&refresh=auto&var-application=${name}&var-environment=环境&var-instances=容器IP（域名取环境变量 APPLICATION_GRAFANA_SERVER，缺省 http://localhost/grafana；环境与编排取值一致，实例取当前容器 IP）`
 }
 
-/** 监控查看：取服务的 Grafana 面板地址（域名取环境变量 APPLICATION_GRAFANA_SERVER，缺省 http://localhost/）并交系统浏览器打开；
+/** 监控查看：取服务的 Grafana 面板地址（域名取环境变量 APPLICATION_GRAFANA_SERVER，缺省 http://localhost/grafana）并交系统浏览器打开；
  *  nginx 入口用独立面板，后端服务用 maozi-cloud-business-service 面板按 application + 环境 + 容器实例过滤 */
 async function openServiceMonitor(s: AppServiceEntry): Promise<void> {
   // 容器 IP 取资源统计（多网络逗号分隔取首个；未运行 / 尚未采集到时无 IP，面板省略实例过滤）
@@ -5556,7 +5556,7 @@ async function loadDashboardServices(): Promise<void> {
   dashboardServices.value = new Set(r.ok && r.data ? r.data : [])
 }
 
-/** 监控查看（基础服务）：取该服务的 Grafana 面板地址（域名取环境变量 APPLICATION_GRAFANA_SERVER，缺省 http://localhost/）并交系统浏览器打开 */
+/** 监控查看（基础服务）：取该服务的 Grafana 面板地址（域名取环境变量 APPLICATION_GRAFANA_SERVER，缺省 http://localhost/grafana）并交系统浏览器打开 */
 async function openBasicsMonitor(s: string): Promise<void> {
   const r = await api.projects.appServiceMonitorUrl(s, 'basic')
   if (r.ok && r.data) {
@@ -5960,7 +5960,7 @@ function openTraceQuery(): void {
   traceVisible.value = true
 }
 
-/** 链路查询：取 Grafana Explore 的 Tempo TraceQL 跳转地址（域名取环境变量 APPLICATION_GRAFANA_SERVER，缺省 http://localhost/）并交系统浏览器打开 */
+/** 链路查询：取 Grafana Explore 的 Tempo TraceQL 跳转地址（域名取环境变量 APPLICATION_GRAFANA_SERVER，缺省 http://localhost/grafana）并交系统浏览器打开 */
 async function openTraceExplore(): Promise<void> {
   const kw = traceId.value.trim()
   if (!kw) {

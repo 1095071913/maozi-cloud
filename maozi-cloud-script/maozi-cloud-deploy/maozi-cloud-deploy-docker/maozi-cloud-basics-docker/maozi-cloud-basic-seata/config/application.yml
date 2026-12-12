@@ -59,6 +59,18 @@ seata:
       cluster: default
       username: nacos
       password: nacos
+
+  # ---------- Prometheus 指标导出 ----------
+  # 注意: 实测 seata 的 metrics.* 键实际从配置中心读取 (nacos seata.properties
+  # 的 metrics.enabled 等四行, 远程优先), 本地此段在 2.0.0 未生效, 仅作对照保留;
+  # 9898 端口以 Prometheus 格式输出全局事务指标 (seata_transaction{role/meter/status}),
+  # 供 maozi-cloud-basic-prometheus 抓取 (job=maozi-cloud-basic-seata);
+  # 指标为惰性注册: 首个全局事务发生后 seata_transaction 系列才出现
+  metrics:
+    enabled: true
+    registry-type: compact
+    exporter-list: prometheus
+    exporter-prometheus-port: 9898
   #  server:
   #    service-port: 8091 #If not configured, the default is '${server.port} + 1000'
   # 控制台/API 的 token 鉴权: secretKey 签发, 30 分钟有效; ignore 为免鉴权静态资源路径

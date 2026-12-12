@@ -215,6 +215,8 @@ services:
     ports:
       - "7091:7091"
       - "8091:8091"
+      # Prometheus 指标端口 (application.yml 的 seata.metrics 开启)
+      - "9898:9898"
     environment:
       SEATA_IP: ${APPLICATION_TO_REGISTER_IP}
       SEATA_PORT: 8091

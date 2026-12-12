@@ -96,3 +96,12 @@ scrape_configs:
     metrics_path: '/nacos/actuator/prometheus'
     static_configs:
       - targets: ['maozi-cloud-basic-nacos:8848']
+
+  # ---------- Seata TC (原生 prometheus exporter, 无需 sidecar) ----------
+  # 指标端口 9898 由 seata 的 seata.metrics 开启 (生效配置在 nacos 的
+  # seata.properties, 见 maozi-cloud-basic-seata/config/application.yml 注释);
+  # 核心指标 seata_transaction{role="tc",meter=...,status=...} 为惰性注册,
+  # 首个全局事务发生后才会出现, 此前仅有 nacos 客户端指标
+  - job_name: 'maozi-cloud-basic-seata'
+    static_configs:
+      - targets: ['maozi-cloud-basic-seata:9898']

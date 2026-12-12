@@ -49,13 +49,29 @@ public class NativeMemoryMetricsConfig {
     /** NMT 诊断命令 MBean 名称 */
     private static final ObjectName DIAGNOSTIC_COMMAND;
 
-    /** NMT 摘要行解析：类别名 + committed 千字节数（如 "-  Thread (reserved=..., committed=123KB)"），多行模式匹配 */
+    /**
+     * NMT 摘要行解析：类别名 + committed 千字节数（如 "-  Thread (reserved=..., committed=123KB)"），多行模式匹配。
+     * <p>
+     * 全量占有量词（{@code ++}）消除回溯：类别名 {@code [^()\r\n]*[^\s()]} 一次贪婪匹配到
+     * {@code (} 或行尾即止、以非空白结尾，避免原 {@code (.+?)\s+} 懒惰组与空白量词的双重伸缩
+     * 在长空白输入上产生 O(n²) 回溯；{@code [^)]*committed=} 保留回溯（committed 位于
+     * reserved 同一括号段内，段长有限，属线性常数）。
+     * </p>
+     */
     private static final Pattern NMT_CATEGORY_PATTERN =
-            Pattern.compile("^\\s*-\\s+(.+?)\\s+\\(reserved=\\d+[^)]*committed=(\\d+)(KB|MB|GB)?", Pattern.MULTILINE);
+            Pattern.compile("^\\s*+-\\s++([^()\r\n]*[^\\s()])\\s*+\\(reserved=\\d++[^)]*committed=(\\d++)(KB|MB|GB)?",
+                    Pattern.MULTILINE);
 
-    /** NMT 总计行（多行模式匹配） */
+    /**
+     * NMT 总计行（多行模式匹配）。
+     * <p>
+     * 全量占有量词（{@code ++}）消除回溯：{@code \d++} 与 {@code [^,]*+} 无字符集交集，
+     * 避免原 {@code \d+[^,]*} 在长数字且无逗号的异常输入上产生 O(n²) 回溯；
+     * {@code \s++}、{@code \s*+} 与相邻字面零交集，安全占有。
+     * </p>
+     */
     private static final Pattern NMT_TOTAL_PATTERN =
-            Pattern.compile("^Total:\\s+reserved=\\d+[^,]*,\\s*committed=(\\d+)(KB|MB|GB)?", Pattern.MULTILINE);
+            Pattern.compile("^Total:\\s++reserved=\\d++[^,]*+,\\s*+committed=(\\d++)(KB|MB|GB)?", Pattern.MULTILINE);
 
     /** NMT 类别到指标短名的映射（蛇形命名进指标） */
     private static final Map<String, String> NMT_CATEGORY_METRIC_NAMES = Map.ofEntries(

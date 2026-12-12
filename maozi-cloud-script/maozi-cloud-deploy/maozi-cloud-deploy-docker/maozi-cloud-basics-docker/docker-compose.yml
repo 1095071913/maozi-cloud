@@ -179,6 +179,10 @@ services:
     environment:
       MODE: standalone
       PREFER_HOST_MODE: hostname
+      # Prometheus 指标导出 (Nacos 2.4+ 默认关闭): 打开 /nacos/actuator/prometheus,
+      # 供 maozi-cloud-basic-prometheus 抓取 (job=maozi-cloud-basic-nacos)
+      NACOS_PROMETHEUS_METRICS_ENABLED: "true"
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: "health,prometheus"
       SPRING_DATASOURCE_PLATFORM: mysql
       MYSQL_SERVICE_HOST: maozi-cloud-basic-mysql
       MYSQL_SERVICE_PORT: 3306

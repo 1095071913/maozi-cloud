@@ -87,3 +87,12 @@ scrape_configs:
   - job_name: 'maozi-cloud-basic-mysql'
     static_configs:
       - targets: ['maozi-cloud-basic-mysql-exporter:9104']
+
+  # ---------- Nacos (原生 actuator 端点, 无需 exporter) ----------
+  # Nacos 2.4+ 默认关闭 prometheus 端点, 已在 basics compose 通过
+  # NACOS_PROMETHEUS_METRICS_ENABLED / MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE 打开;
+  # 指标含服务数/配置数/长连接/JVM/HTTP 等 (nacos_monitor / jvm_* / system_*)
+  - job_name: 'maozi-cloud-basic-nacos'
+    metrics_path: '/nacos/actuator/prometheus'
+    static_configs:
+      - targets: ['maozi-cloud-basic-nacos:8848']

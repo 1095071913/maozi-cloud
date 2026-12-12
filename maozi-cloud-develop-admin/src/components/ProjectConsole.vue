@@ -292,13 +292,14 @@
                 </span>
               </div>
               <div class="pc-share-chart">
-                <div class="pc-ring" title="中心 = 全部服务 CPU 合计（核）；环上每段 = 单个服务占合计的比例，悬浮查看">
+                <div class="pc-ring">
                   <svg class="pc-ring-svg" viewBox="0 0 42 42">
                     <circle class="pc-ring-track" cx="21" cy="21" r="18.55" pathLength="100" />
                     <circle
                       v-for="seg in cpuShareSegs"
                       :key="seg.key"
                       class="pc-ring-arc"
+                      :class="ringSegCls('cpu', seg.key)"
                       cx="21"
                       cy="21"
                       r="18.55"
@@ -307,9 +308,10 @@
                       :stroke-dasharray="`${seg.len} ${100 - seg.len}`"
                       :stroke-dashoffset="seg.offset"
                       transform="rotate(-90 21 21)"
-                    >
-                      <title>{{ seg.label }} · 占合计 {{ seg.pct.toFixed(1) }}% · {{ seg.tip }}</title>
-                    </circle>
+                      @mouseenter="ringSegEnter('cpu', seg, $event)"
+                      @mousemove="ringSegMove"
+                      @mouseleave="ringSegLeave(seg.key, $event)"
+                    />
                   </svg>
                   <div class="pc-ring-core">
                     <span class="pc-ring-val mono-text" :class="{ waiting: !statsLoaded }">
@@ -324,7 +326,10 @@
                     v-for="seg in cpuShareSegs"
                     :key="seg.key"
                     class="pc-share-item"
+                    :class="ringSegCls('cpu', seg.key)"
                     :title="`${seg.label} · 占合计 ${seg.pct.toFixed(1)}% · ${seg.tip}`"
+                    @mouseenter="ringSegLink('cpu', seg)"
+                    @mouseleave="ringSegLeave(seg.key, $event)"
                   >
                     <i :style="{ background: seg.color }"></i><em>{{ seg.label }}</em><b class="mono-text">{{ seg.pct.toFixed(1) }}%</b>
                   </span>
@@ -353,13 +358,14 @@
                 </span>
               </div>
               <div class="pc-share-chart">
-                <div class="pc-ring" title="中心 = 全部服务已用内存合计；环上每段 = 单个服务占合计的比例，悬浮查看">
+                <div class="pc-ring">
                   <svg class="pc-ring-svg" viewBox="0 0 42 42">
                     <circle class="pc-ring-track" cx="21" cy="21" r="18.55" pathLength="100" />
                     <circle
                       v-for="seg in memShareSegs"
                       :key="seg.key"
                       class="pc-ring-arc"
+                      :class="ringSegCls('mem', seg.key)"
                       cx="21"
                       cy="21"
                       r="18.55"
@@ -368,9 +374,10 @@
                       :stroke-dasharray="`${seg.len} ${100 - seg.len}`"
                       :stroke-dashoffset="seg.offset"
                       transform="rotate(-90 21 21)"
-                    >
-                      <title>{{ seg.label }} · 占合计 {{ seg.pct.toFixed(1) }}% · {{ seg.tip }}</title>
-                    </circle>
+                      @mouseenter="ringSegEnter('mem', seg, $event)"
+                      @mousemove="ringSegMove"
+                      @mouseleave="ringSegLeave(seg.key, $event)"
+                    />
                   </svg>
                   <div class="pc-ring-core">
                     <span class="pc-ring-val mono-text" :class="{ waiting: !statsLoaded }">
@@ -385,7 +392,10 @@
                     v-for="seg in memShareSegs"
                     :key="seg.key"
                     class="pc-share-item"
+                    :class="ringSegCls('mem', seg.key)"
                     :title="`${seg.label} · 占合计 ${seg.pct.toFixed(1)}% · ${seg.tip}`"
+                    @mouseenter="ringSegLink('mem', seg)"
+                    @mouseleave="ringSegLeave(seg.key, $event)"
                   >
                     <i :style="{ background: seg.color }"></i><em>{{ seg.label }}</em><b class="mono-text">{{ seg.pct.toFixed(1) }}%</b>
                   </span>
@@ -736,13 +746,14 @@
                 </span>
               </div>
               <div class="pc-share-chart">
-                <div class="pc-ring" title="中心 = 全部服务 CPU 合计（核）；环上每段 = 单个服务占合计的比例，悬浮查看">
+                <div class="pc-ring">
                   <svg class="pc-ring-svg" viewBox="0 0 42 42">
                     <circle class="pc-ring-track" cx="21" cy="21" r="18.55" pathLength="100" />
                     <circle
                       v-for="seg in appSvcCpuShareSegs"
                       :key="seg.key"
                       class="pc-ring-arc"
+                      :class="ringSegCls('appCpu', seg.key)"
                       cx="21"
                       cy="21"
                       r="18.55"
@@ -751,9 +762,10 @@
                       :stroke-dasharray="`${seg.len} ${100 - seg.len}`"
                       :stroke-dashoffset="seg.offset"
                       transform="rotate(-90 21 21)"
-                    >
-                      <title>{{ seg.label }} · 占合计 {{ seg.pct.toFixed(1) }}% · {{ seg.tip }}</title>
-                    </circle>
+                      @mouseenter="ringSegEnter('appCpu', seg, $event)"
+                      @mousemove="ringSegMove"
+                      @mouseleave="ringSegLeave(seg.key, $event)"
+                    />
                   </svg>
                   <div class="pc-ring-core">
                     <span class="pc-ring-val mono-text" :class="{ waiting: !appStatsLoaded }">
@@ -768,7 +780,10 @@
                     v-for="seg in appSvcCpuShareSegs"
                     :key="seg.key"
                     class="pc-share-item"
+                    :class="ringSegCls('appCpu', seg.key)"
                     :title="`${seg.label} · 占合计 ${seg.pct.toFixed(1)}% · ${seg.tip}`"
+                    @mouseenter="ringSegLink('appCpu', seg)"
+                    @mouseleave="ringSegLeave(seg.key, $event)"
                   >
                     <i :style="{ background: seg.color }"></i><em>{{ seg.label }}</em><b class="mono-text">{{ seg.pct.toFixed(1) }}%</b>
                   </span>
@@ -796,13 +811,14 @@
                 </span>
               </div>
               <div class="pc-share-chart">
-                <div class="pc-ring" title="中心 = 全部服务已用内存合计；环上每段 = 单个服务占合计的比例，悬浮查看">
+                <div class="pc-ring">
                   <svg class="pc-ring-svg" viewBox="0 0 42 42">
                     <circle class="pc-ring-track" cx="21" cy="21" r="18.55" pathLength="100" />
                     <circle
                       v-for="seg in appSvcMemShareSegs"
                       :key="seg.key"
                       class="pc-ring-arc"
+                      :class="ringSegCls('appMem', seg.key)"
                       cx="21"
                       cy="21"
                       r="18.55"
@@ -811,9 +827,10 @@
                       :stroke-dasharray="`${seg.len} ${100 - seg.len}`"
                       :stroke-dashoffset="seg.offset"
                       transform="rotate(-90 21 21)"
-                    >
-                      <title>{{ seg.label }} · 占合计 {{ seg.pct.toFixed(1) }}% · {{ seg.tip }}</title>
-                    </circle>
+                      @mouseenter="ringSegEnter('appMem', seg, $event)"
+                      @mousemove="ringSegMove"
+                      @mouseleave="ringSegLeave(seg.key, $event)"
+                    />
                   </svg>
                   <div class="pc-ring-core">
                     <span class="pc-ring-val mono-text" :class="{ waiting: !appStatsLoaded }">
@@ -828,7 +845,10 @@
                     v-for="seg in appSvcMemShareSegs"
                     :key="seg.key"
                     class="pc-share-item"
+                    :class="ringSegCls('appMem', seg.key)"
                     :title="`${seg.label} · 占合计 ${seg.pct.toFixed(1)}% · ${seg.tip}`"
+                    @mouseenter="ringSegLink('appMem', seg)"
+                    @mouseleave="ringSegLeave(seg.key, $event)"
                   >
                     <i :style="{ background: seg.color }"></i><em>{{ seg.label }}</em><b class="mono-text">{{ seg.pct.toFixed(1) }}%</b>
                   </span>
@@ -3375,6 +3395,22 @@
         </div>
       </template>
     </el-dialog>
+
+    <!-- 分段环跟随提示：悬浮段对应服务与占比（fixed 定位跟随鼠标，与占比卡同主题色） -->
+    <div
+      v-if="ringTipData"
+      ref="ringTipEl"
+      class="pc-ring-tip"
+      :class="ringTipData.kind === 'mem' || ringTipData.kind === 'appMem' ? 'mem' : 'cpu'"
+      :style="{ left: `${ringTipXY.x}px`, top: `${ringTipXY.y}px` }"
+    >
+      <span class="pc-ring-tip-head">
+        <i :style="{ background: ringTipData.seg.color }"></i>
+        <em>{{ ringTipData.seg.label }}</em>
+        <b class="mono-text">占合计 {{ ringTipData.seg.pct.toFixed(1) }}%</b>
+      </span>
+      <span class="pc-ring-tip-sub">{{ ringTipData.seg.tip }}</span>
+    </div>
   </div>
 </template>
 
@@ -6802,6 +6838,75 @@ const memShareSegs = computed<RingShareSeg[]>(() =>
   )
 )
 
+/** ===== 分段环悬浮联动：悬浮段高亮 + 跟随鼠标提示（基础服务 / 应用服务四张环卡共用） ===== */
+/** 悬浮态所在环卡：基础服务与应用服务（当前 Tab 变体）的 CPU / 内存环分别标记 */
+type RingKind = 'cpu' | 'mem' | 'appCpu' | 'appMem'
+
+/** 当前悬浮段：kind 标记所在环卡，seg 为悬浮段数据，tip 标记是否显示跟随提示（占比列表联动只高亮不弹提示） */
+const ringHover = ref<{ kind: RingKind; seg: RingShareSeg; tip: boolean } | null>(null)
+
+/** 跟随提示的窗口坐标（fixed 定位） */
+const ringTipXY = ref({ x: 0, y: 0 })
+
+/** 跟随提示元素：定位时量取实际尺寸用于窗口边缘翻转 */
+const ringTipEl = ref<HTMLElement | null>(null)
+
+/** 提示内容：仅悬浮环段时开启（悬浮占比列表项不弹提示） */
+const ringTipData = computed(() => {
+  const h = ringHover.value
+  return h?.tip ? h : null
+})
+
+/** 环段样式类：悬浮段高亮，同环其余段弱化（环与占比列表双向联动共用） */
+function ringSegCls(kind: RingKind, key: string): { hover: boolean; dim: boolean } {
+  const h = ringHover.value
+  if (!h || h.kind !== kind) return { hover: false, dim: false }
+  return { hover: h.seg.key === key, dim: h.seg.key !== key }
+}
+
+/** 环段进入悬浮：记录悬浮段并定位跟随提示 */
+function ringSegEnter(kind: RingKind, seg: RingShareSeg, e: MouseEvent) {
+  ringHover.value = { kind, seg, tip: true }
+  placeRingTip(e)
+}
+
+/** 环段上移动：提示跟随鼠标 */
+function ringSegMove(e: MouseEvent) {
+  if (ringHover.value?.tip) placeRingTip(e)
+}
+
+/** 环段离开悬浮：段间穿越时新段进入先于旧段离开触发（悬浮态已易主），仅真正离开环时清空 */
+function ringSegLeave(key: string, e: MouseEvent) {
+  if (ringHover.value?.seg.key !== key) return
+  if ((e.relatedTarget as Element | null)?.classList?.contains('pc-ring-arc')) return
+  ringHover.value = null
+}
+
+/** 占比列表项悬浮：仅联动高亮环上对应段（列表项自身已含全部信息，不弹跟随提示） */
+function ringSegLink(kind: RingKind, seg: RingShareSeg) {
+  ringHover.value = { kind, seg, tip: false }
+}
+
+/** 跟随提示定位：默认鼠标右下角，临近窗口边缘翻转到鼠标左上（元素量取失败按预估值兜底） */
+function placeRingTip(e: MouseEvent) {
+  const gap = 12
+  const w = ringTipEl.value?.offsetWidth ?? 176
+  const h = ringTipEl.value?.offsetHeight ?? 58
+  let x = e.clientX + gap
+  let y = e.clientY + gap
+  if (x + w > window.innerWidth) x = e.clientX - w - gap
+  if (y + h > window.innerHeight) y = e.clientY - h - gap
+  ringTipXY.value = { x, y }
+}
+
+/** 数据刷新或 Tab 切换后悬浮段可能已消失：不在环内时清空联动，防止提示滞留 */
+watch([cpuShareSegs, memShareSegs, appSvcCpuShareSegs, appSvcMemShareSegs], ([cpu, mem, appCpu, appMem]) => {
+  const h = ringHover.value
+  if (!h) return
+  const segs = h.kind === 'cpu' ? cpu : h.kind === 'mem' ? mem : h.kind === 'appCpu' ? appCpu : appMem
+  if (!segs.some((s) => s.key === h.seg.key)) ringHover.value = null
+})
+
 /** 基础服务内存合计的中心排版（数值 + 单位拆分） */
 const memUsedCenter = computed(() => splitBytes(statsTotal.value.memUsed))
 
@@ -9613,13 +9718,98 @@ onMounted(loadState)
 
 .pc-ring-arc {
   transition: stroke-dasharray 0.9s cubic-bezier(0.25, 0.8, 0.35, 1), stroke-dashoffset 0.9s cubic-bezier(0.25, 0.8, 0.35, 1),
-    stroke-width 0.25s ease, filter 0.25s ease;
+    stroke-width 0.25s ease, filter 0.25s ease, opacity 0.25s ease;
 }
 
-/* 悬浮色段加粗提亮：快速定位该段对应的服务 */
-.pc-ring-arc:hover {
+/* 悬浮色段加粗提亮：快速定位该段对应的服务（.hover 为环 / 占比列表悬浮联动类） */
+.pc-ring-arc:hover,
+.pc-ring-arc.hover {
   stroke-width: 5.9;
   filter: brightness(1.06) saturate(1.12);
+}
+
+/* 联动悬浮时同环其余段弱化：反衬悬浮段 */
+.pc-ring-arc.dim {
+  opacity: 0.32;
+}
+
+/* ===== 分段环跟随提示：悬浮段对应服务与占比的浮动小卡（fixed 挂在页面根） ===== */
+.pc-ring-tip {
+  position: fixed;
+  z-index: 9999;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: max-content;
+  max-width: 300px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.92);
+  color: #fff;
+  box-shadow: 0 14px 32px -12px rgba(15, 23, 42, 0.5);
+  animation: pc-ring-tip-in 0.16s ease;
+}
+
+@keyframes pc-ring-tip-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* 头行：品牌色点 + 服务名 + 占合计百分比 */
+.pc-ring-tip-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+/* 品牌色点：与环段 / 占比列表项同色 */
+.pc-ring-tip-head > i {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+/* 服务名：超长省略 */
+.pc-ring-tip-head > em {
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 占合计百分比：随所在环卡主题（CPU 蓝 / 内存紫） */
+.pc-ring-tip-head > b {
+  font-size: 12.5px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.pc-ring-tip.cpu .pc-ring-tip-head > b {
+  color: #93c5fd;
+}
+
+.pc-ring-tip.mem .pc-ring-tip-head > b {
+  color: #c4b5fd;
+}
+
+/* 次行：该服务具体占用（CPU xx% / 内存 xx） */
+.pc-ring-tip-sub {
+  font-size: 10.5px;
+  color: #cbd5e1;
+  white-space: nowrap;
 }
 
 /* 占比卡：上排（标题 + 合计说明），下方环绕式占比区（左右两列标注夹住分段环） */
@@ -9702,7 +9892,8 @@ onMounted(loadState)
   transition: background 0.2s ease;
 }
 
-.pc-share-item:hover {
+.pc-share-item:hover,
+.pc-share-item.hover {
   background: rgba(15, 23, 42, 0.05);
 }
 

@@ -2,7 +2,9 @@ package com.maozi.system.permission.api.rest;
 
 import com.maozi.base.result.DropDownResult;
 import com.maozi.common.result.AbstractBaseResult;
+import com.maozi.service.annotation.Delete;
 import com.maozi.service.annotation.Get;
+import com.maozi.service.annotation.Patch;
 import com.maozi.service.annotation.Post;
 import com.maozi.system.permission.param.PermissionSaveUpdateParam;
 import com.maozi.system.permission.result.PermissionInfoResult;
@@ -89,7 +91,7 @@ public interface RestPermissionService {
      * @param id 权限 ID
      * @return 操作结果
      */
-    @Post(value = CURRENT_PATH + "/remove", description = "删除")
+    @Delete(value = CURRENT_PATH + "/remove", description = "删除")
     @PreAuthorize("hasAuthority('system:permission:remove')")
     AbstractBaseResult<Void> removeByIdResult(@PathVariable Long id);
 
@@ -100,7 +102,7 @@ public interface RestPermissionService {
      * @param param 权限更新参数
      * @return 操作结果
      */
-    @Post(value = CURRENT_PATH + "/update", description = "更新")
+    @Patch(value = CURRENT_PATH + "/update", description = "更新")
     @PreAuthorize("hasAuthority('system:permission:update')")
     AbstractBaseResult<Void> updateResult(@PathVariable Long id, @RequestBody PermissionSaveUpdateParam param);
 

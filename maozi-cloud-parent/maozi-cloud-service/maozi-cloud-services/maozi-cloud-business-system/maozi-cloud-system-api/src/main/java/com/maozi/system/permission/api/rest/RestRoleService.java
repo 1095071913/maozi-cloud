@@ -4,7 +4,9 @@ import com.maozi.base.enums.StatusEnum;
 import com.maozi.base.param.RequestParam;
 import com.maozi.base.result.DropDownResult;
 import com.maozi.common.result.AbstractBaseResult;
+import com.maozi.service.annotation.Delete;
 import com.maozi.service.annotation.Get;
+import com.maozi.service.annotation.Patch;
 import com.maozi.service.annotation.Post;
 import com.maozi.system.role.param.RoleSaveUpdateParam;
 import com.maozi.system.role.result.RoleInfoResult;
@@ -90,7 +92,7 @@ public interface RestRoleService {
      * @param id 角色 ID
      * @return 操作结果
      */
-    @Post(value = CURRENT_PATH + "/remove", description = "删除")
+    @Delete(value = CURRENT_PATH + "/remove", description = "删除")
     @PreAuthorize("hasAuthority('system:role:remove')")
     AbstractBaseResult<Void> removeByIdResult(@PathVariable Long id);
 
@@ -104,7 +106,7 @@ public interface RestRoleService {
      * @param param 角色更新参数
      * @return 操作结果
      */
-    @Post(value = CURRENT_PATH + "/update", description = "更新")
+    @Patch(value = CURRENT_PATH + "/update", description = "更新")
     @PreAuthorize("hasAuthority('system:role:update')")
     AbstractBaseResult<Void> updateResult(@PathVariable Long id, @RequestBody RoleSaveUpdateParam param);
 
@@ -118,7 +120,7 @@ public interface RestRoleService {
      * @param param 目标状态参数（启用/禁用）
      * @return 操作结果
      */
-    @Post(value = CURRENT_PATH + "/updateStatus", description = "更新状态")
+    @Patch(value = CURRENT_PATH + "/updateStatus", description = "更新状态")
     @PreAuthorize("hasAuthority('system:role:update')")
     AbstractBaseResult<Void> updateStatusResult(@PathVariable Long id, @RequestBody RequestParam<StatusEnum> param);
 

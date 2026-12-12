@@ -45,30 +45,30 @@ export function saveClient(data: ClientSaveParam) {
 
 /**
  * 更新客户端
- * POST /oauth/client/{id}/update
+ * PATCH /oauth/client/{id}/update
  */
 export function updateClient(id: string | number, data: ClientSaveParam) {
-  return request.post(`/oauth/client/${id}/update`, data) as unknown as Promise<
+  return request.patch(`/oauth/client/${id}/update`, data) as unknown as Promise<
     ApiResponse<string>
   >
 }
 
 /**
  * 更新客户端状态（0=禁用 1=启用）
- * POST /oauth/client/{id}/updateStatus
+ * PATCH /oauth/client/{id}/updateStatus
  */
 export function updateClientStatus(id: string | number, status: number) {
-  return request.post(`/oauth/client/${id}/updateStatus`, {
+  return request.patch(`/oauth/client/${id}/updateStatus`, {
     data: status
   }) as unknown as Promise<ApiResponse<string>>
 }
 
 /**
  * 删除客户端
- * POST /oauth/client/{id}/delete
+ * DELETE /oauth/client/{id}/delete
  */
 export function removeClient(id: string | number) {
-  return request.post(`/oauth/client/${id}/delete`) as unknown as Promise<
+  return request.delete(`/oauth/client/${id}/delete`) as unknown as Promise<
     ApiResponse<string>
   >
 }

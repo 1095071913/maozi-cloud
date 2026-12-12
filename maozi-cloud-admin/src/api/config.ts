@@ -1,11 +1,11 @@
 import request from './request'
 import type {
-  ApiResponse,
-  ConfigDetail,
-  ConfigListItem,
-  ConfigOptionItem,
-  ConfigSaveParam,
-  PageResult
+    ApiResponse,
+    ConfigDetail,
+    ConfigListItem,
+    ConfigOptionItem,
+    ConfigSaveParam,
+    PageResult
 } from '@/types/api'
 
 /** 配置列表查询参数 */
@@ -87,30 +87,30 @@ export function saveConfig(data: ConfigSaveParam) {
 
 /**
  * 更新配置
- * POST /system/config/{id}/update
+ * PATCH /system/config/{id}/update
  */
 export function updateConfig(id: string | number, data: ConfigSaveParam) {
-  return request.post(`/system/config/${id}/update`, data) as unknown as Promise<
+  return request.patch(`/system/config/${id}/update`, data) as unknown as Promise<
     ApiResponse<string>
   >
 }
 
 /**
  * 更新配置状态（0=禁用 1=启用）
- * POST /system/config/{id}/updateStatus
+ * PATCH /system/config/{id}/updateStatus
  */
 export function updateConfigStatus(id: string | number, status: number) {
-  return request.post(`/system/config/${id}/updateStatus`, {
+  return request.patch(`/system/config/${id}/updateStatus`, {
     data: status
   }) as unknown as Promise<ApiResponse<string>>
 }
 
 /**
  * 删除配置
- * POST /system/config/{id}/remove
+ * DELETE /system/config/{id}/remove
  */
 export function removeConfig(id: string | number) {
-  return request.post(`/system/config/${id}/remove`) as unknown as Promise<
+  return request.delete(`/system/config/${id}/remove`) as unknown as Promise<
     ApiResponse<string>
   >
 }

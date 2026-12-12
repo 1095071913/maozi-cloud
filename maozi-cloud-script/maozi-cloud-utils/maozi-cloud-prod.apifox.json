@@ -1195,7 +1195,7 @@
                   "name": "删除",
                   "api": {
                     "id": "537926646",
-                    "method": "post",
+                    "method": "delete",
                     "path": "/oauth/client/{id}/delete",
                     "parameters": {
                       "path": [
@@ -1374,7 +1374,7 @@
                   "name": "更新",
                   "api": {
                     "id": "537926647",
-                    "method": "post",
+                    "method": "patch",
                     "path": "/oauth/client/{id}/update",
                     "parameters": {
                       "path": [
@@ -2050,7 +2050,7 @@
                   "name": "更新状态",
                   "api": {
                     "id": "537926651",
-                    "method": "post",
+                    "method": "patch",
                     "path": "/oauth/client/{id}/updateStatus",
                     "parameters": {
                       "path": [
@@ -4403,7 +4403,7 @@
                   "name": "配置更新",
                   "api": {
                     "id": "537926666",
-                    "method": "post",
+                    "method": "patch",
                     "path": "/system/config/{id}/update",
                     "parameters": {
                       "path": [
@@ -4587,7 +4587,7 @@
                   "name": "配置更新状态",
                   "api": {
                     "id": "537926667",
-                    "method": "post",
+                    "method": "patch",
                     "path": "/system/config/{id}/updateStatus",
                     "parameters": {
                       "path": [
@@ -4763,7 +4763,7 @@
                   "name": "配置删除",
                   "api": {
                     "id": "537926668",
-                    "method": "post",
+                    "method": "delete",
                     "path": "/system/config/{id}/remove",
                     "parameters": {
                       "path": [
@@ -5298,7 +5298,7 @@
                   "name": "更新",
                   "api": {
                     "id": "537926671",
-                    "method": "post",
+                    "method": "patch",
                     "path": "/system/user/{id}/update",
                     "parameters": {
                       "path": [
@@ -5474,7 +5474,7 @@
                   "name": "更新状态",
                   "api": {
                     "id": "537926672",
-                    "method": "post",
+                    "method": "patch",
                     "path": "/system/user/{id}/updateStatus",
                     "parameters": {
                       "path": [
@@ -6013,7 +6013,7 @@
                   "name": "删除",
                   "api": {
                     "id": "537926675",
-                    "method": "post",
+                    "method": "delete",
                     "path": "/system/user/{id}/remove",
                     "parameters": {
                       "path": [
@@ -6351,7 +6351,7 @@
                   "name": "更新个人信息",
                   "api": {
                     "id": "537926677",
-                    "method": "post",
+                    "method": "patch",
                     "path": "/system/user/individual/update",
                     "parameters": {
                       "path": [],
@@ -6727,7 +6727,7 @@
                   "name": "更新状态",
                   "api": {
                     "id": "537926679",
-                    "method": "post",
+                    "method": "patch",
                     "path": "/system/role/{id}/updateStatus",
                     "parameters": {
                       "path": [
@@ -7223,7 +7223,7 @@
                   "name": "更新",
                   "api": {
                     "id": "537926682",
-                    "method": "post",
+                    "method": "patch",
                     "path": "/system/role/{id}/update",
                     "parameters": {
                       "path": [
@@ -7399,7 +7399,7 @@
                   "name": "删除",
                   "api": {
                     "id": "537926683",
-                    "method": "post",
+                    "method": "delete",
                     "path": "/system/role/{id}/remove",
                     "parameters": {
                       "path": [
@@ -7911,7 +7911,7 @@
                   "name": "更新",
                   "api": {
                     "id": "537926686",
-                    "method": "post",
+                    "method": "patch",
                     "path": "/system/permission/{id}/update",
                     "parameters": {
                       "path": [
@@ -8235,7 +8235,7 @@
                   "name": "删除",
                   "api": {
                     "id": "537926688",
-                    "method": "post",
+                    "method": "delete",
                     "path": "/system/permission/{id}/remove",
                     "parameters": {
                       "path": [
@@ -9566,7 +9566,7 @@
                   "name": "更新标题",
                   "api": {
                     "id": "537926696",
-                    "method": "post",
+                    "method": "patch",
                     "path": "/ai/chat/conversation/{conversationId}/updateTitle",
                     "parameters": {
                       "path": [
@@ -9742,7 +9742,7 @@
                   "name": "删除",
                   "api": {
                     "id": "537926697",
-                    "method": "post",
+                    "method": "delete",
                     "path": "/ai/chat/conversation/{conversationId}/remove",
                     "parameters": {
                       "path": [
@@ -10775,7 +10775,7 @@
                   "name": "删除消息",
                   "api": {
                     "id": "537926703",
-                    "method": "post",
+                    "method": "delete",
                     "path": "/ai/chat/conversation/{conversationId}/message/{messageId}/remove",
                     "parameters": {
                       "path": [

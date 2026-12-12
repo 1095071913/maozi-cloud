@@ -7,6 +7,7 @@ import com.maozi.ai.ai.result.ChatItemResult;
 import com.maozi.ai.ai.result.ChatListResult;
 import com.maozi.ai.ai.result.ChatResult;
 import com.maozi.common.result.AbstractBaseResult;
+import com.maozi.service.annotation.Delete;
 import com.maozi.service.annotation.Get;
 import com.maozi.service.annotation.Post;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -91,7 +92,7 @@ public interface RestChatMessageService {
      * @param messageId 消息 ID
      * @return 空结果
      */
-    @Post(value = CURRENT_PATH + "/remove", description = "删除消息")
+    @Delete(value = CURRENT_PATH + "/remove", description = "删除消息")
     AbstractBaseResult<Void> removeMessageResult(@PathVariable Long conversationId, @PathVariable Long messageId);
 
 }

@@ -19,19 +19,19 @@ import io.swagger.v3.oas.annotations.tags.Tag;
  */
 @RestService
 @Tag(name = "公用模块/无用忽略掉")
-public class RestApplicationBase {
+public class RestApplicationTemplateService {
 
     /** 基础路径 */
-    private static final String PATH = "/application";
+    private static final String PATH = "/application/template";
 
     /**
      * 模版接口
      *
      * @return 空的模版结果
      */
-    @Get(value = PATH + "/template", description = "模版")
+    @Get(value = PATH, description = "模版")
     public AbstractBaseResult<TemplateResult> template() {
-        return new SuccessResult<>(null);
+        return new SuccessResult<>();
     }
 
 }

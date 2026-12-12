@@ -5,7 +5,9 @@ import com.maozi.base.param.PageParam;
 import com.maozi.base.param.RequestParam;
 import com.maozi.base.result.PageResult;
 import com.maozi.common.result.AbstractBaseResult;
+import com.maozi.service.annotation.Delete;
 import com.maozi.service.annotation.Get;
+import com.maozi.service.annotation.Patch;
 import com.maozi.service.annotation.Post;
 import com.maozi.system.user.param.UserIndividualUpdateParam;
 import com.maozi.system.user.param.UserListParam;
@@ -84,7 +86,7 @@ public interface RestUserService {
      * @param id 用户 ID
      * @return 操作结果
      */
-    @Post(value = CURRENT_PATH + "/remove", description = "删除")
+    @Delete(value = CURRENT_PATH + "/remove", description = "删除")
     @PreAuthorize("hasAuthority('system:user:remove')")
     AbstractBaseResult<Void> removeByIdResult(@PathVariable Long id);
 
@@ -98,7 +100,7 @@ public interface RestUserService {
      * @param param 目标状态参数（启用/禁用）
      * @return 操作结果
      */
-    @Post(value = CURRENT_PATH + "/updateStatus", description = "更新状态")
+    @Patch(value = CURRENT_PATH + "/updateStatus", description = "更新状态")
     @PreAuthorize("hasAuthority('system:user:update')")
     AbstractBaseResult<Void> updateStatusResult(@PathVariable Long id, @RequestBody RequestParam<StatusEnum> param);
 
@@ -112,7 +114,7 @@ public interface RestUserService {
      * @param param 用户更新参数
      * @return 操作结果
      */
-    @Post(value = CURRENT_PATH + "/update", description = "更新")
+    @Patch(value = CURRENT_PATH + "/update", description = "更新")
     @PreAuthorize("hasAuthority('system:user:update')")
     AbstractBaseResult<Void> updateResult(@PathVariable Long id, @RequestBody UserSaveUpdateParam param);
 
@@ -142,7 +144,7 @@ public interface RestUserService {
      * @param param 个人信息更新参数
      * @return 操作结果
      */
-    @Post(value = INDIVIDUAL_PATH + "/update", description = "个人信息更新")
+    @Patch(value = INDIVIDUAL_PATH + "/update", description = "个人信息更新")
     AbstractBaseResult<Void> individualUpdateResult(@RequestBody UserIndividualUpdateParam param);
 
 }

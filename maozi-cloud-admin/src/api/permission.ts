@@ -52,10 +52,10 @@ export function savePermission(data: PermissionSaveParam) {
 
 /**
  * 更新权限
- * POST /system/permission/{id}/update
+ * PATCH /system/permission/{id}/update
  */
 export function updatePermission(id: string | number, data: PermissionSaveParam) {
-  return request.post(
+  return request.patch(
     `/system/permission/${id}/update`,
     data
   ) as unknown as Promise<ApiResponse<string>>
@@ -63,10 +63,10 @@ export function updatePermission(id: string | number, data: PermissionSaveParam)
 
 /**
  * 删除权限
- * POST /system/permission/{id}/remove
+ * DELETE /system/permission/{id}/remove
  */
 export function removePermission(id: string | number) {
-  return request.post(`/system/permission/${id}/remove`) as unknown as Promise<
+  return request.delete(`/system/permission/${id}/remove`) as unknown as Promise<
     ApiResponse<string>
   >
 }

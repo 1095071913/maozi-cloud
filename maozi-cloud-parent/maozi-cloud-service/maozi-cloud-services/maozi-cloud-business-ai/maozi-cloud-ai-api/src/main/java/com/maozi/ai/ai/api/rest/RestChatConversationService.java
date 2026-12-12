@@ -6,6 +6,8 @@ import com.maozi.base.param.PageParam;
 import com.maozi.base.param.RequestParam;
 import com.maozi.base.result.PageResult;
 import com.maozi.common.result.AbstractBaseResult;
+import com.maozi.service.annotation.Delete;
+import com.maozi.service.annotation.Patch;
 import com.maozi.service.annotation.Post;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -52,7 +54,7 @@ public interface RestChatConversationService {
      * @param param 携带新标题的请求参数
      * @return 空结果
      */
-    @Post(value = CURRENT_PATH + "/updateTitle", description = "更新标题")
+    @Patch(value = CURRENT_PATH + "/updateTitle", description = "更新标题")
     AbstractBaseResult<Void> updateTitleResult(@PathVariable Long conversationId,
             @RequestBody RequestParam<String> param);
 
@@ -62,7 +64,7 @@ public interface RestChatConversationService {
      * @param conversationId 会话 ID
      * @return 空结果
      */
-    @Post(value = CURRENT_PATH + "/remove", description = "删除")
+    @Delete(value = CURRENT_PATH + "/remove", description = "删除")
     AbstractBaseResult<Void> removeResult(@PathVariable Long conversationId);
 
 }

@@ -5,7 +5,9 @@ import com.maozi.base.param.PageParam;
 import com.maozi.base.param.RequestParam;
 import com.maozi.base.result.PageResult;
 import com.maozi.common.result.AbstractBaseResult;
+import com.maozi.service.annotation.Delete;
 import com.maozi.service.annotation.Get;
+import com.maozi.service.annotation.Patch;
 import com.maozi.service.annotation.Post;
 import com.maozi.system.config.param.ConfigListParam;
 import com.maozi.system.config.param.ConfigSaveUpdateParam;
@@ -107,7 +109,7 @@ public interface RestConfigService {
      * @param id 配置 ID
      * @return 操作结果
      */
-    @Post(value = CURRENT_PATH + "/remove", description = "配置删除")
+    @Delete(value = CURRENT_PATH + "/remove", description = "配置删除")
     @PreAuthorize("hasAuthority('system:config:remove')")
     AbstractBaseResult<Void> removeByIdResult(@PathVariable Long id);
 
@@ -121,7 +123,7 @@ public interface RestConfigService {
      * @param param 配置更新参数（仅传需修改的字段）
      * @return 操作结果
      */
-    @Post(value = CURRENT_PATH + "/update", description = "配置更新")
+    @Patch(value = CURRENT_PATH + "/update", description = "配置更新")
     @PreAuthorize("hasAuthority('system:config:update')")
     AbstractBaseResult<Void> updateResult(@PathVariable Long id, @RequestBody ConfigSaveUpdateParam param);
 
@@ -132,7 +134,7 @@ public interface RestConfigService {
      * @param param 目标状态参数（启用/禁用）
      * @return 操作结果
      */
-    @Post(value = CURRENT_PATH + "/updateStatus", description = "配置更新状态")
+    @Patch(value = CURRENT_PATH + "/updateStatus", description = "配置更新状态")
     @PreAuthorize("hasAuthority('system:config:update')")
     AbstractBaseResult<Void> updateStatusResult(@PathVariable Long id, @RequestBody RequestParam<StatusEnum> param);
 

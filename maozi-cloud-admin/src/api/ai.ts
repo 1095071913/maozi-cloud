@@ -85,13 +85,13 @@ export function generateImage(params: GenerateImageParams, signal?: AbortSignal)
 
 /**
  * AI 会话更新标题
- * POST /ai/chat/conversation/{conversationId}/updateTitle
+ * PATCH /ai/chat/conversation/{conversationId}/updateTitle
  */
 export function updateConversationTitle(
   conversationId: string | number,
   title: string
 ) {
-  return request.post(
+  return request.patch(
     `/ai/chat/conversation/${conversationId}/updateTitle`,
     { data: title }
   ) as unknown as Promise<ApiResponse<void>>
@@ -99,10 +99,10 @@ export function updateConversationTitle(
 
 /**
  * AI 会话删除
- * POST /ai/chat/conversation/{conversationId}/remove
+ * DELETE /ai/chat/conversation/{conversationId}/remove
  */
 export function removeConversation(conversationId: string | number) {
-  return request.post(
+  return request.delete(
     `/ai/chat/conversation/${conversationId}/remove`
   ) as unknown as Promise<ApiResponse<void>>
 }
@@ -129,10 +129,10 @@ export function stopChat(conversationId: string | number) {
 
 /**
  * AI 对话消息删除
- * POST /ai/chat/conversation/{conversationId}/message/{messageId}/remove
+ * DELETE /ai/chat/conversation/{conversationId}/message/{messageId}/remove
  */
 export function removeChatMessage(conversationId: string | number, messageId: string) {
-  return request.post(
+  return request.delete(
     `/ai/chat/conversation/${conversationId}/message/${messageId}/remove`
   ) as unknown as Promise<ApiResponse<void>>
 }

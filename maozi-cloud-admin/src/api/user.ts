@@ -21,10 +21,10 @@ export function getUserInfo() {
 
 /**
  * 更新当前登录用户个人信息（名称/头像，密码可通过旧密码+新密码修改）
- * POST /system/user/individual/update
+ * PATCH /system/user/individual/update
  */
 export function updateUserInfo(data: UserIndividualUpdateParam) {
-  return request.post(
+  return request.patch(
     '/system/user/individual/update',
     data
   ) as unknown as Promise<ApiResponse<void>>
@@ -76,30 +76,30 @@ export function saveUser(data: UserSaveParam) {
 
 /**
  * 更新用户
- * POST /system/user/{id}/update
+ * PATCH /system/user/{id}/update
  */
 export function updateUser(id: string | number, data: UserSaveParam) {
-  return request.post(`/system/user/${id}/update`, data) as unknown as Promise<
+  return request.patch(`/system/user/${id}/update`, data) as unknown as Promise<
     ApiResponse<string>
   >
 }
 
 /**
  * 更新用户状态（0=禁用 1=启用）
- * POST /system/user/{id}/updateStatus
+ * PATCH /system/user/{id}/updateStatus
  */
 export function updateUserStatus(id: string | number, status: number) {
-  return request.post(`/system/user/${id}/updateStatus`, {
+  return request.patch(`/system/user/${id}/updateStatus`, {
     data: status
   }) as unknown as Promise<ApiResponse<string>>
 }
 
 /**
  * 删除用户
- * POST /system/user/{id}/remove
+ * DELETE /system/user/{id}/remove
  */
 export function removeUser(id: string | number) {
-  return request.post(`/system/user/${id}/remove`) as unknown as Promise<
+  return request.delete(`/system/user/${id}/remove`) as unknown as Promise<
     ApiResponse<string>
   >
 }

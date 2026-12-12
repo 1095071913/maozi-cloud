@@ -10,7 +10,9 @@ import com.maozi.oauth.client.param.ClientListParam;
 import com.maozi.oauth.client.param.ClientSaveUpdateParam;
 import com.maozi.oauth.client.result.ClientInfoResult;
 import com.maozi.oauth.client.result.ClientListResult;
+import com.maozi.service.annotation.Delete;
 import com.maozi.service.annotation.Get;
+import com.maozi.service.annotation.Patch;
 import com.maozi.service.annotation.Post;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -86,7 +88,7 @@ public interface RestClientService {
      * @param param 客户端保存/更新的请求参数
      * @return 返回空结果，表示操作成功
      */
-    @Post(value = CURRENT_PATH + "/update", description = "更新")
+    @Patch(value = CURRENT_PATH + "/update", description = "更新")
     @PreAuthorize("hasAuthority('system:client:update')")
     AbstractBaseResult<Void> updateResult(@PathVariable Long id, @RequestBody ClientSaveUpdateParam param);
 
@@ -97,7 +99,7 @@ public interface RestClientService {
      * @param param 状态更新参数，包含目标状态值
      * @return 返回空结果，表示操作成功
      */
-    @Post(value = CURRENT_PATH + "/updateStatus", description = "更新状态")
+    @Patch(value = CURRENT_PATH + "/updateStatus", description = "更新状态")
     @PreAuthorize("hasAuthority('system:client:update')")
     AbstractBaseResult<Void> updateStatusResult(@PathVariable Long id, @RequestBody RequestParam<StatusEnum> param);
 
@@ -107,7 +109,7 @@ public interface RestClientService {
      * @param id 客户端唯一标识 ID
      * @return 返回空结果，表示操作成功
      */
-    @Post(value = CURRENT_PATH + "/delete", description = "删除")
+    @Delete(value = CURRENT_PATH + "/delete", description = "删除")
     @PreAuthorize("hasAuthority('system:client:remove')")
     AbstractBaseResult<Void> removeByIdResult(@PathVariable Long id);
 

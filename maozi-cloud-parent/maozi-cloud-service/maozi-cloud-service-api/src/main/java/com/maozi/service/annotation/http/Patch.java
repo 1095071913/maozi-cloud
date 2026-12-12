@@ -1,4 +1,4 @@
-package com.maozi.service.annotation;
+package com.maozi.service.annotation.http;
 
 import com.maozi.common.constant.SymbolConstant;
 import io.swagger.v3.oas.annotations.Operation;

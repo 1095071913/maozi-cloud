@@ -4,16 +4,16 @@ import com.maozi.base.enums.StatusEnum;
 import com.maozi.base.param.RequestParam;
 import com.maozi.base.result.DropDownResult;
 import com.maozi.common.result.AbstractBaseResult;
-import com.maozi.service.annotation.Delete;
-import com.maozi.service.annotation.Get;
-import com.maozi.service.annotation.Patch;
-import com.maozi.service.annotation.Post;
+import com.maozi.service.annotation.http.Delete;
+import com.maozi.service.annotation.http.Get;
+import com.maozi.service.annotation.http.Patch;
+import com.maozi.service.annotation.http.Post;
+import com.maozi.service.annotation.permission.RequiresPermission;
 import com.maozi.system.role.param.RoleSaveUpdateParam;
 import com.maozi.system.role.result.RoleInfoResult;
 import com.maozi.system.role.result.RoleListResult;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 
@@ -37,7 +37,7 @@ public interface RestRoleService {
      * @return 角色列表
      */
     @Get(value = PATH + "/list", description = "列表")
-    @PreAuthorize("hasAuthority('system:role:list')")
+    @RequiresPermission("system:role:list")
     AbstractBaseResult<List<RoleListResult>> listResult();
 
     /**
@@ -50,7 +50,7 @@ public interface RestRoleService {
      * @return 新增角色 ID
      */
     @Post(value = PATH + "/save", description = "保存")
-    @PreAuthorize("hasAuthority('system:role:save')")
+    @RequiresPermission("system:role:save")
     AbstractBaseResult<Long> saveResult(@RequestBody @Valid RoleSaveUpdateParam param);
 
     /**
@@ -62,7 +62,7 @@ public interface RestRoleService {
      * @return 角色下拉列表（含 ID 与名称）
      */
     @Get(value = PATH + "/dropDownList", description = "下拉列表")
-    @PreAuthorize("hasAuthority('system:role:save') or hasAuthority('system:role:update')")
+    @RequiresPermission({"system:role:save", "system:role:update"})
     AbstractBaseResult<List<DropDownResult>> dropDownListResult();
 
     // ===================== 单资源 =======================
@@ -80,7 +80,7 @@ public interface RestRoleService {
      * @return 角色详情（含关联权限 ID 列表）
      */
     @Get(value = CURRENT_PATH + "/get", description = "详情")
-    @PreAuthorize("hasAuthority('system:role:get')")
+    @RequiresPermission("system:role:get")
     AbstractBaseResult<RoleInfoResult> getResult(@PathVariable Long id);
 
     /**
@@ -93,7 +93,7 @@ public interface RestRoleService {
      * @return 操作结果
      */
     @Delete(value = CURRENT_PATH + "/remove", description = "删除")
-    @PreAuthorize("hasAuthority('system:role:remove')")
+    @RequiresPermission("system:role:remove")
     AbstractBaseResult<Void> removeByIdResult(@PathVariable Long id);
 
     /**
@@ -107,7 +107,7 @@ public interface RestRoleService {
      * @return 操作结果
      */
     @Patch(value = CURRENT_PATH + "/update", description = "更新")
-    @PreAuthorize("hasAuthority('system:role:update')")
+    @RequiresPermission("system:role:update")
     AbstractBaseResult<Void> updateResult(@PathVariable Long id, @RequestBody RoleSaveUpdateParam param);
 
     /**
@@ -121,7 +121,7 @@ public interface RestRoleService {
      * @return 操作结果
      */
     @Patch(value = CURRENT_PATH + "/updateStatus", description = "更新状态")
-    @PreAuthorize("hasAuthority('system:role:update')")
+    @RequiresPermission("system:role:update")
     AbstractBaseResult<Void> updateStatusResult(@PathVariable Long id, @RequestBody RequestParam<StatusEnum> param);
 
 }

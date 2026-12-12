@@ -5,6 +5,7 @@ import com.maozi.common.context.CurrentUserInfoContext;
 import com.maozi.common.dto.CurrentUserInfoDTO;
 import com.maozi.common.result.error.code.SystemErrorCode;
 import com.maozi.common.result.error.exception.BusinessResultException;
+import com.maozi.service.annotation.permission.RequiresPermission;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
@@ -12,7 +13,6 @@ import org.aspectj.lang.reflect.MethodSignature;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.core.annotation.AnnotationUtils;
 import org.springframework.core.annotation.Order;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
@@ -30,7 +30,7 @@ import java.util.stream.Collectors;
  * AI 工具调用权限校验切面
  * <p>
  * SSE 流式对话中 {@link Tool} 工具方法运行在 Reactor 线程，原生 {@code SecurityContext} 无法自动跨线程传递。
- * 本切面先于 {@link PreAuthorize} 拦截器执行，从链路上下文补齐当前用户认证信息交由内层原生拦截器鉴权，
+ * 本切面先于 {@link RequiresPermission} 鉴权拦截器执行，从链路上下文补齐当前用户认证信息交由内层拦截器鉴权，
  * 并在执行完毕后恢复原有上下文或清空，防止认证信息残留到线程池线程。
  * </p>
  *
@@ -43,13 +43,13 @@ import java.util.stream.Collectors;
 public class FunctionCallSecurityAop {
 
     /**
-     * 切面顺序：须先于原生 {@code @PreAuthorize} 方法拦截器
-     * （{@code AuthorizationInterceptorsOrder.PRE_AUTHORIZE}，顺序 200）执行
+     * 切面顺序：须先于 {@code @RequiresPermission} 鉴权拦截器
+     * （顺序 200，见 maozi-cloud-config-oauth 的 RequiresPermissionConfig）执行
      */
     public static final int ORDER_BEFORE_PRE_AUTHORIZE = 199;
 
     /**
-     * 环绕通知：为标注 {@code @PreAuthorize} 的 AI 工具方法临时补齐当前用户认证上下文后放行
+     * 环绕通知：为标注 {@code @RequiresPermission} 的 AI 工具方法临时补齐当前用户认证上下文后放行
      *
      * @param joinPoint AOP 连接点
      * @return 目标方法执行结果
@@ -60,9 +60,9 @@ public class FunctionCallSecurityAop {
 
         Method method = ((MethodSignature) joinPoint.getSignature()).getMethod();
 
-        // 未标注 @PreAuthorize（含父类、接口及元注解）时无需鉴权，直接放行
-        PreAuthorize preAuthorize = AnnotationUtils.findAnnotation(method, PreAuthorize.class);
-        if (preAuthorize == null) {
+        // 未标注 @RequiresPermission（含父类、接口及元注解）时无需鉴权，直接放行
+        RequiresPermission requiresPermission = AnnotationUtils.findAnnotation(method, RequiresPermission.class);
+        if (requiresPermission == null) {
             return joinPoint.proceed();
         }
 
@@ -71,7 +71,7 @@ public class FunctionCallSecurityAop {
         boolean hasPreviousAuthentication = Objects.nonNull(previousContext.getAuthentication());
 
         try {
-            // 临时写入基于链路上下文构建的认证信息，供内层原生 @PreAuthorize 拦截器校验
+            // 临时写入基于链路上下文构建的认证信息，供内层 @RequiresPermission 拦截器校验
             SecurityContext securityContext = SecurityContextHolder.createEmptyContext();
             securityContext.setAuthentication(buildAuthentication());
             SecurityContextHolder.setContext(securityContext);

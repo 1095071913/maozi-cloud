@@ -116,7 +116,8 @@ public final class WebUtil {
      * @throws NullPointerException 不在 Web 请求上下文中调用时抛出
      */
     public static String getRequestHost() {
-        return JakartaServletUtil.getClientIP(Objects.requireNonNull(getRequest()));
+        String requestHost = JakartaServletUtil.getClientIP(Objects.requireNonNull(getRequest()));
+        return LOCAL_LOOPBACK_IP.equals(requestHost) ? LOCAL_IP : requestHost;
     }
 
 }

@@ -1,4 +1,4 @@
-package com.maozi.service.annotation;
+package com.maozi.service.annotation.http;
 
 import com.maozi.common.constant.SymbolConstant;
 import io.swagger.v3.oas.annotations.Operation;
@@ -13,10 +13,10 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * POST 请求映射注解
+ * GET 请求映射注解
  * <p>
- * 组合了 {@link RequestMapping}（POST 方法）和 {@link Operation}（Swagger 文档）注解，
- * 简化 POST 接口的定义。通过 {@code description} 属性同时配置接口描述和 Swagger 摘要。
+ * 组合了 {@link RequestMapping}（GET 方法）和 {@link Operation}（Swagger 文档）注解，
+ * 简化 GET 接口的定义。通过 {@code description} 属性同时配置接口描述和 Swagger 摘要。
  * </p>
  *
  * @author maozi
@@ -26,8 +26,8 @@ import java.lang.annotation.Target;
 @Documented
 @Target({ElementType.METHOD})
 @Retention(RetentionPolicy.RUNTIME)
-@RequestMapping(method = {RequestMethod.POST})
-public @interface Post {
+@RequestMapping(method = {RequestMethod.GET})
+public @interface Get {
 
     /** 请求路径 */
     @AliasFor(annotation = RequestMapping.class)
@@ -36,13 +36,5 @@ public @interface Post {
     /** 接口描述，同时作为 Swagger 文档的 summary */
     @AliasFor(value = "summary", annotation = Operation.class)
     String description() default SymbolConstant.EMPTY;
-
-    /** 响应内容类型（Produces），透传给 {@link RequestMapping#produces} */
-    @AliasFor(value = "produces", annotation = RequestMapping.class)
-    String[] produces() default {};
-
-    /** 请求内容类型（Consumes），透传给 {@link RequestMapping#consumes} */
-    @AliasFor(value = "consumes", annotation = RequestMapping.class)
-    String[] consumes() default {};
 
 }

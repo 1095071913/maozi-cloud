@@ -2,7 +2,7 @@ package com.maozi.service.api.impl.rest;
 
 import com.maozi.common.result.AbstractBaseResult;
 import com.maozi.common.result.success.SuccessResult;
-import com.maozi.service.annotation.Get;
+import com.maozi.service.annotation.http.Get;
 import com.maozi.service.api.annotation.RestService;
 import com.maozi.service.api.result.TemplateResult;
 import io.swagger.v3.oas.annotations.tags.Tag;

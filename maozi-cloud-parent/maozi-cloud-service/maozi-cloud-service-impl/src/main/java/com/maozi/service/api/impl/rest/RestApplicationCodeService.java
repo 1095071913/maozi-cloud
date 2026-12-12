@@ -5,7 +5,7 @@ import com.maozi.common.ResultUtil;
 import com.maozi.common.enums.BaseEnum;
 import com.maozi.common.result.AbstractBaseResult;
 import com.maozi.mvc.config.enums.EnumConfig;
-import com.maozi.service.annotation.Get;
+import com.maozi.service.annotation.http.Get;
 import com.maozi.service.api.annotation.RestService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;

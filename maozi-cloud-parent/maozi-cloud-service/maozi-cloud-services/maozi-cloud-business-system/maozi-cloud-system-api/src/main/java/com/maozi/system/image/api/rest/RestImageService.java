@@ -1,7 +1,7 @@
 package com.maozi.system.image.api.rest;
 
 import com.maozi.common.result.AbstractBaseResult;
-import com.maozi.service.annotation.Post;
+import com.maozi.service.annotation.http.Post;
 import com.maozi.system.image.param.ImageUploadParam;
 import com.maozi.system.image.result.ImageUploadResult;
 import io.swagger.v3.oas.annotations.tags.Tag;

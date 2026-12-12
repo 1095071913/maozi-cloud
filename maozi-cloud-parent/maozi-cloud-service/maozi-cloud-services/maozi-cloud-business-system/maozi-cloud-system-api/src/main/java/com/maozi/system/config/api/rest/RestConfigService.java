@@ -5,10 +5,11 @@ import com.maozi.base.param.PageParam;
 import com.maozi.base.param.RequestParam;
 import com.maozi.base.result.PageResult;
 import com.maozi.common.result.AbstractBaseResult;
-import com.maozi.service.annotation.Delete;
-import com.maozi.service.annotation.Get;
-import com.maozi.service.annotation.Patch;
-import com.maozi.service.annotation.Post;
+import com.maozi.service.annotation.http.Delete;
+import com.maozi.service.annotation.http.Get;
+import com.maozi.service.annotation.http.Patch;
+import com.maozi.service.annotation.http.Post;
+import com.maozi.service.annotation.permission.RequiresPermission;
 import com.maozi.system.config.param.ConfigListParam;
 import com.maozi.system.config.param.ConfigSaveUpdateParam;
 import com.maozi.system.config.result.ConfigDropDownResult;
@@ -16,7 +17,6 @@ import com.maozi.system.config.result.ConfigInfoResult;
 import com.maozi.system.config.result.ConfigListResult;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 
@@ -44,7 +44,7 @@ public interface RestConfigService {
      * @return 配置分页列表
      */
     @Post(value = PATH + "/list", description = "配置列表")
-    @PreAuthorize("hasAuthority('system:config:list')")
+    @RequiresPermission("system:config:list")
     AbstractBaseResult<PageResult<ConfigListResult>> listResult(
             @RequestBody @Valid PageParam<ConfigListParam> pageParam);
 
@@ -58,7 +58,7 @@ public interface RestConfigService {
      * @return 新增配置 ID
      */
     @Post(value = PATH + "/save", description = "配置保存")
-    @PreAuthorize("hasAuthority('system:config:save')")
+    @RequiresPermission("system:config:save")
     AbstractBaseResult<Long> saveResult(@RequestBody @Valid ConfigSaveUpdateParam param);
 
     /**
@@ -100,7 +100,7 @@ public interface RestConfigService {
      * @return 配置详情
      */
     @Get(value = CURRENT_PATH + "/get", description = "配置详情")
-    @PreAuthorize("hasAuthority('system:config:get')")
+    @RequiresPermission("system:config:get")
     AbstractBaseResult<ConfigInfoResult> getResult(@PathVariable Long id);
 
     /**
@@ -110,7 +110,7 @@ public interface RestConfigService {
      * @return 操作结果
      */
     @Delete(value = CURRENT_PATH + "/remove", description = "配置删除")
-    @PreAuthorize("hasAuthority('system:config:remove')")
+    @RequiresPermission("system:config:remove")
     AbstractBaseResult<Void> removeByIdResult(@PathVariable Long id);
 
     /**
@@ -124,7 +124,7 @@ public interface RestConfigService {
      * @return 操作结果
      */
     @Patch(value = CURRENT_PATH + "/update", description = "配置更新")
-    @PreAuthorize("hasAuthority('system:config:update')")
+    @RequiresPermission("system:config:update")
     AbstractBaseResult<Void> updateResult(@PathVariable Long id, @RequestBody ConfigSaveUpdateParam param);
 
     /**
@@ -135,7 +135,7 @@ public interface RestConfigService {
      * @return 操作结果
      */
     @Patch(value = CURRENT_PATH + "/updateStatus", description = "配置更新状态")
-    @PreAuthorize("hasAuthority('system:config:update')")
+    @RequiresPermission("system:config:update")
     AbstractBaseResult<Void> updateStatusResult(@PathVariable Long id, @RequestBody RequestParam<StatusEnum> param);
 
 }

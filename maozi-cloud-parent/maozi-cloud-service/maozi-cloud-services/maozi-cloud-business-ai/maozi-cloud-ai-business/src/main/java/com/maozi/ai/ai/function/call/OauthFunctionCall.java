@@ -10,18 +10,18 @@ import com.maozi.oauth.client.api.rpc.RpcClientService;
 import com.maozi.oauth.client.dto.ClientDTO;
 import com.maozi.oauth.client.enums.AuthTypeEnum;
 import com.maozi.oauth.client.param.ClientSaveUpdateParam;
+import com.maozi.service.annotation.permission.RequiresPermission;
 import com.maozi.service.api.annotation.RemoteResource;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Component;
 
 /**
  * OAuth 客户端 AI 工具调用
  * <p>
  * 供 AI 对话通过 Spring AI 工具调用（Function Call）方式操作 OAuth 客户端，
- * 工具方法标注 {@code @PreAuthorize}，执行前会进行权限校验。
+ * 工具方法标注 {@code @RequiresPermission}，执行前会进行权限校验。
  * </p>
  *
  * @author maozi
@@ -50,7 +50,7 @@ public class OauthFunctionCall {
      * @throws BusinessResultException 客户端名称为空、令牌有效期非正数，
      * 或 RPC 调用无返回时抛出
      */
-    @PreAuthorize("hasAuthority('system:client:save')")
+    @RequiresPermission("system:client:save")
     @Tool(description = "新增客户端")
     public AbstractBaseResult<ClientDTO> saveClient(
             @ToolParam(description = "客户端名称") String name,

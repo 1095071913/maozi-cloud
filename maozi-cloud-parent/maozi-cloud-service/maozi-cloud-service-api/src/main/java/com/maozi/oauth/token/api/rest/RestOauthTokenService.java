@@ -4,7 +4,7 @@ import com.maozi.common.constant.ApplicationNameConstant;
 import com.maozi.common.constant.RemoteConstant;
 import com.maozi.common.result.AbstractBaseResult;
 import com.maozi.oauth.token.api.rest.fallback.RestOauthTokenServiceFallBackFactory;
-import com.maozi.service.annotation.Get;
+import com.maozi.service.annotation.http.Get;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.PathVariable;

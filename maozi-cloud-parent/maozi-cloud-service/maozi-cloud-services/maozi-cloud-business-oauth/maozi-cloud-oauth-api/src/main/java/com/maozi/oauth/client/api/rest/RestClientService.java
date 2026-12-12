@@ -10,12 +10,12 @@ import com.maozi.oauth.client.param.ClientListParam;
 import com.maozi.oauth.client.param.ClientSaveUpdateParam;
 import com.maozi.oauth.client.result.ClientInfoResult;
 import com.maozi.oauth.client.result.ClientListResult;
-import com.maozi.service.annotation.Delete;
-import com.maozi.service.annotation.Get;
-import com.maozi.service.annotation.Patch;
-import com.maozi.service.annotation.Post;
+import com.maozi.service.annotation.http.Delete;
+import com.maozi.service.annotation.http.Get;
+import com.maozi.service.annotation.http.Patch;
+import com.maozi.service.annotation.http.Post;
+import com.maozi.service.annotation.permission.RequiresPermission;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 
@@ -44,7 +44,7 @@ public interface RestClientService {
      * @return 返回客户端分页列表结果
      */
     @Post(value = PATH + "/list", description = "列表")
-    @PreAuthorize("hasAuthority('system:client:list')")
+    @RequiresPermission("system:client:list")
     AbstractBaseResult<PageResult<ClientListResult>> listResult(@RequestBody PageParam<ClientListParam> pageParam);
 
     /**
@@ -54,7 +54,7 @@ public interface RestClientService {
      * @return 返回新增客户端的主键 ID
      */
     @Post(value = PATH + "/save", description = "保存")
-    @PreAuthorize("hasAuthority('system:client:save')")
+    @RequiresPermission("system:client:save")
     AbstractBaseResult<Long> saveResult(@RequestBody ClientSaveUpdateParam param);
 
     /**
@@ -63,7 +63,7 @@ public interface RestClientService {
      * @return 返回客户端下拉选项列表
      */
     @Get(value = PATH + "/dropDownList", description = "下拉列表")
-    @PreAuthorize("hasAuthority('system:client:list')")
+    @RequiresPermission("system:client:list")
     AbstractBaseResult<List<DropDownResult>> dropDownListResult();
 
     // ==================== 单资源 ====================
@@ -78,7 +78,7 @@ public interface RestClientService {
      * @return 返回客户端详细信息
      */
     @Get(value = CURRENT_PATH + "/get", description = "详情")
-    @PreAuthorize("hasAuthority('system:client:get')")
+    @RequiresPermission("system:client:get")
     AbstractBaseResult<ClientInfoResult> getResult(@PathVariable Long id);
 
     /**
@@ -89,7 +89,7 @@ public interface RestClientService {
      * @return 返回空结果，表示操作成功
      */
     @Patch(value = CURRENT_PATH + "/update", description = "更新")
-    @PreAuthorize("hasAuthority('system:client:update')")
+    @RequiresPermission("system:client:update")
     AbstractBaseResult<Void> updateResult(@PathVariable Long id, @RequestBody ClientSaveUpdateParam param);
 
     /**
@@ -100,7 +100,7 @@ public interface RestClientService {
      * @return 返回空结果，表示操作成功
      */
     @Patch(value = CURRENT_PATH + "/updateStatus", description = "更新状态")
-    @PreAuthorize("hasAuthority('system:client:update')")
+    @RequiresPermission("system:client:update")
     AbstractBaseResult<Void> updateStatusResult(@PathVariable Long id, @RequestBody RequestParam<StatusEnum> param);
 
     /**
@@ -110,7 +110,7 @@ public interface RestClientService {
      * @return 返回空结果，表示操作成功
      */
     @Delete(value = CURRENT_PATH + "/delete", description = "删除")
-    @PreAuthorize("hasAuthority('system:client:remove')")
+    @RequiresPermission("system:client:remove")
     AbstractBaseResult<Void> removeByIdResult(@PathVariable Long id);
 
 }

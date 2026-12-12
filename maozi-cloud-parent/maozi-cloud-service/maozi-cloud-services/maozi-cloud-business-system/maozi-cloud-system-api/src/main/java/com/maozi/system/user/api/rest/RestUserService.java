@@ -5,10 +5,11 @@ import com.maozi.base.param.PageParam;
 import com.maozi.base.param.RequestParam;
 import com.maozi.base.result.PageResult;
 import com.maozi.common.result.AbstractBaseResult;
-import com.maozi.service.annotation.Delete;
-import com.maozi.service.annotation.Get;
-import com.maozi.service.annotation.Patch;
-import com.maozi.service.annotation.Post;
+import com.maozi.service.annotation.http.Delete;
+import com.maozi.service.annotation.http.Get;
+import com.maozi.service.annotation.http.Patch;
+import com.maozi.service.annotation.http.Post;
+import com.maozi.service.annotation.permission.RequiresPermission;
 import com.maozi.system.user.param.UserIndividualUpdateParam;
 import com.maozi.system.user.param.UserListParam;
 import com.maozi.system.user.param.UserSaveUpdateParam;
@@ -17,7 +18,6 @@ import com.maozi.system.user.result.UserInfoResult;
 import com.maozi.system.user.result.UserListResult;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 
@@ -43,7 +43,7 @@ public interface RestUserService {
      * @return 用户分页列表
      */
     @Post(value = PATH + "/list", description = "列表")
-    @PreAuthorize("hasAuthority('system:user:list')")
+    @RequiresPermission("system:user:list")
     AbstractBaseResult<PageResult<UserListResult>> listResult(@RequestBody PageParam<UserListParam> pageParam);
 
     /**
@@ -56,7 +56,7 @@ public interface RestUserService {
      * @return 新增用户 ID
      */
     @Post(value = PATH + "/save", description = "保存")
-    @PreAuthorize("hasAuthority('system:user:save')")
+    @RequiresPermission("system:user:save")
     AbstractBaseResult<Long> saveResult(@RequestBody @Valid UserSaveUpdateParam param);
 
     // ================== 指定资源 ===================
@@ -74,7 +74,7 @@ public interface RestUserService {
      * @return 用户详情（含所属客户端与关联角色 ID 列表）
      */
     @Get(value = CURRENT_PATH + "/get", description = "详情")
-    @PreAuthorize("hasAuthority('system:user:get')")
+    @RequiresPermission("system:user:get")
     AbstractBaseResult<UserInfoResult> getResult(@PathVariable Long id);
 
     /**
@@ -87,7 +87,7 @@ public interface RestUserService {
      * @return 操作结果
      */
     @Delete(value = CURRENT_PATH + "/remove", description = "删除")
-    @PreAuthorize("hasAuthority('system:user:remove')")
+    @RequiresPermission("system:user:remove")
     AbstractBaseResult<Void> removeByIdResult(@PathVariable Long id);
 
     /**
@@ -101,7 +101,7 @@ public interface RestUserService {
      * @return 操作结果
      */
     @Patch(value = CURRENT_PATH + "/updateStatus", description = "更新状态")
-    @PreAuthorize("hasAuthority('system:user:update')")
+    @RequiresPermission("system:user:update")
     AbstractBaseResult<Void> updateStatusResult(@PathVariable Long id, @RequestBody RequestParam<StatusEnum> param);
 
     /**
@@ -115,7 +115,7 @@ public interface RestUserService {
      * @return 操作结果
      */
     @Patch(value = CURRENT_PATH + "/update", description = "更新")
-    @PreAuthorize("hasAuthority('system:user:update')")
+    @RequiresPermission("system:user:update")
     AbstractBaseResult<Void> updateResult(@PathVariable Long id, @RequestBody UserSaveUpdateParam param);
 
     // ====================== 个人 =========================

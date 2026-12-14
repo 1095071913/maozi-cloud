@@ -53,14 +53,14 @@ target
 **/maozi-cloud-basic-xxljob/data
 
 # 自动部署临时文件
-**/maozi-cloud-deploy-services-distributed-record
-**/maozi-cloud-utils/maozi-cloud-deploy-services-distributed-record.json
-maozi-cloud-services-monomer-docker-backup.yml
-maozi-cloud-services-distributeds-docker-backup.yml
 maozi-cloud-ai-service-build-docker.sh
-maozi-cloud-gateway-service-build-docker.sh
 maozi-cloud-oauth-service-build-docker.sh
 maozi-cloud-system-service-build-docker.sh
+maozi-cloud-gateway-service-build-docker.sh
+maozi-cloud-services-monomer-docker-backup.yml
+**/maozi-cloud-deploy-services-distributed-record
+maozi-cloud-services-distributeds-docker-backup.yml
+maozi-cloud-deploy-services-distributed-record.json
 
 # JAVA基础镜像额外依赖
 !opentelemetry-javaagent.jar

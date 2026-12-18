@@ -331,11 +331,7 @@ public class ChatServiceImpl implements ChatService {
         // 配置了提示词 key 时，从系统配置服务获取提示词内容作为系统消息
         String promptConfig = param.getPromptConfig();
         if (StringUtils.isNotBlank(promptConfig)) {
-            AbstractBaseResult<String> configResult = rpcConfigService.getResult(promptConfig);
-            if (ObjectUtil.isNull(configResult)) {
-                throw new BusinessResultException(SystemErrorCode.SERVICE_RPC_ERROR);
-            }
-            String promptContent = configResult.getResultDataThrowError();
+            String promptContent = rpcConfigService.getResult(promptConfig).getResultDataThrowError();
             if (StringUtils.isNotBlank(promptContent)) {
                 chatClientRequest.system(promptContent);
             }

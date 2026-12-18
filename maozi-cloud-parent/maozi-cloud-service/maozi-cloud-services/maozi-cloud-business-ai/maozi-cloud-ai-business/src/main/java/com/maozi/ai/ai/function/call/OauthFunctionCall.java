@@ -4,7 +4,6 @@ import cn.hutool.core.util.RandomUtil;
 import com.maozi.common.CollectionUtil;
 import com.maozi.common.ObjectUtil;
 import com.maozi.common.result.AbstractBaseResult;
-import com.maozi.common.result.error.code.SystemErrorCode;
 import com.maozi.common.result.error.exception.BusinessResultException;
 import com.maozi.oauth.client.api.rpc.RpcClientService;
 import com.maozi.oauth.client.dto.ClientDTO;
@@ -79,10 +78,6 @@ public class OauthFunctionCall {
 
         // 远程调用返回对象可能为 null，判空防御
         AbstractBaseResult<ClientDTO> result = rpcClientService.aiSaveResult(param);
-        if (ObjectUtil.isNull(result)) {
-            throw new BusinessResultException(SystemErrorCode.SERVICE_RPC_ERROR);
-        }
-
         ClientDTO clientData = result.getData();
         if (result.isSuccess() && ObjectUtil.isNotNull(clientData)) {
             // 保存成功后回填明文客户端密钥供返回展示

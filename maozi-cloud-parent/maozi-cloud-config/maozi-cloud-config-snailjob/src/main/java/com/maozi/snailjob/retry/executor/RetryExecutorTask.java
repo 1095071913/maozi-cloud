@@ -101,6 +101,11 @@ public class RetryExecutorTask implements ExecutorMethod {
         Map<String, String> logs = new LinkedHashMap<>(LOG_MAP_INITIAL_CAPACITY);
 
         Throwable ex = null;
+        String param = null;
+        if (EnvironmentUtil.notEnvironment(EnvironmentTypeEnum.PROD)) {
+            param = Arrays.toString(retryParam.getData());
+        }
+        
         try {
 
             // 标记远程重试流量并恢复链路上下文（置于 try 内确保异常时由 finally 清理）
@@ -113,6 +118,10 @@ public class RetryExecutorTask implements ExecutorMethod {
             logs.put(LogTag.TYPE, LogCommonTypeEnum.RPC_RETRY.getDesc());
             logs.put(LogTag.FUNCTION, retryParam.getBeanName() + SymbolConstant.COLON + retryParam.getMethodName());
 
+            if (EnvironmentUtil.notEnvironment(EnvironmentTypeEnum.PROD)) {
+                logs.put(LogTag.PARAM, Arrays.toString(retryParam.getData()));
+            }
+            
             boolean result = executeTask(retryParam);
             if (!result) {
                 throw new BusinessResultException(
@@ -121,8 +130,8 @@ public class RetryExecutorTask implements ExecutorMethod {
             }
 
             // 非生产环境记录请求参数
-            if (EnvironmentUtil.notEnvironment(EnvironmentTypeEnum.PROD)) {
-                logs.put(LogTag.PARAM, Arrays.toString(retryParam.getData()));
+            if (ObjectUtil.isNotNull(param)) {
+                logs.put(LogTag.PARAM, param);
             }
 
         } catch (Throwable e) {
@@ -139,7 +148,11 @@ public class RetryExecutorTask implements ExecutorMethod {
 
             // 异常时无论环境均记录请求参数
             ex = cause;
-            logs.put(LogTag.PARAM, Arrays.toString(retryParam.getData()));
+            
+            if(ObjectUtil.isNull(param)) {
+                param = Arrays.toString(retryParam.getData());
+            }
+            logs.put(LogTag.PARAM, param);
 
             // Error 与运行时异常原样上抛；受检异常显式包装为运行时异常抛出，避免使用 @SneakyThrows 破坏异常契约
             if (cause instanceof Error error) {

@@ -52,6 +52,8 @@ public class DubboInvokeErrorAop {
 
     /** 结构化错误日志 Map 的初始容量 */
     private static final int LOG_MAP_INITIAL_CAPACITY = 16;
+    
+    private static final String EXCEPTION_MESSAGE = "服务调用失败";
 
     /**
      * 环绕通知，捕获远程调用异常
@@ -92,8 +94,9 @@ public class DubboInvokeErrorAop {
             LogUtil.error(log, logs, e);
 
             // 封装统一 RPC 调用错误响应并设置系统错误 HTTP 状态码
-            ErrorCode errorCode = SystemErrorCode.SERVICE_RPC_ERROR;
+            ErrorCode errorCode = SystemErrorCode.SYSTEM_ERROR;
             return ResultUtil.error(errorCode)
+                    .setExceptionMessage(EXCEPTION_MESSAGE)
                     .setHttpCode(SystemErrorCode.SYSTEM_ERROR_DEFAULT_CODE);
 
         }

@@ -125,7 +125,6 @@ public abstract class AbstractBaseResult<D> implements Serializable {
         }
 
         D data = getData();
-
         if (Objects.isNull(data)) {
             throw new BusinessResultException(SystemErrorCode.DATA_NOT_EXIST_ERROR).setResource(resourceName);
         }

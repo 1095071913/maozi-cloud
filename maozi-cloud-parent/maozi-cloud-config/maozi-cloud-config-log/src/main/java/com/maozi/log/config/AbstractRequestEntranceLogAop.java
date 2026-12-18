@@ -68,12 +68,18 @@ public abstract class AbstractRequestEntranceLogAop {
         // 透传异常与 Error 是否已在 catch 分支输出日志，为 true 时 finally 不再输出，避免误记为成功
         boolean loggedInCatch = false;
 
+        String param = null;
+        if (EnvironmentUtil.notEnvironment(EnvironmentTypeEnum.PROD)) {
+            param = Arrays.toString(proceedingJoinPoint.getArgs());
+        }
+        
         try {
+            
             resultData = proceedingJoinPoint.proceed();
 
             // 非生产环境记录入参，便于排查问题
-            if (EnvironmentUtil.notEnvironment(EnvironmentTypeEnum.PROD)) {
-                logs.put(LogTag.PARAM, Arrays.toString(proceedingJoinPoint.getArgs()));
+            if (ObjectUtil.isNotNull(param)) {
+                logs.put(LogTag.PARAM, param);
             }
 
         } catch (BusinessResultException businessResultException) {
@@ -84,7 +90,10 @@ public abstract class AbstractRequestEntranceLogAop {
 
             // 虚拟机级 Error：记录请求参数与异常后原样上抛，不转换为错误结果
             if (e instanceof Error) {
-                logs.put(LogTag.PARAM, Arrays.toString(proceedingJoinPoint.getArgs()));
+                if(ObjectUtil.isNull(param)) {
+                    param = Arrays.toString(proceedingJoinPoint.getArgs());
+                }
+                logs.put(LogTag.PARAM, param);
                 LogUtil.error(log, logs, e);
                 loggedInCatch = true;
                 throw e;

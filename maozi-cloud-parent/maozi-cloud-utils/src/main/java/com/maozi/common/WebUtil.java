@@ -120,6 +120,12 @@ public final class WebUtil {
         return LOCAL_LOOPBACK_IP.equals(requestHost) ? LOCAL_IP : requestHost;
     }
 
+    /**
+     * 获取指定请求的客户端真实 IP 地址
+     *
+     * @param request HTTP 请求对象
+     * @return 客户端 IP 地址
+     */
     public static String getRequestHost(HttpServletRequest request) {
         String requestHost = JakartaServletUtil.getClientIP(request);
         return LOCAL_LOOPBACK_IP.equals(requestHost) ? LOCAL_IP : requestHost;

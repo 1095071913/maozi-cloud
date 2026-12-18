@@ -23,8 +23,8 @@ public final class ObjectUtil {
     /**
      * 判断两个对象是否相等
      *
-     * @param aParam 对象 aParam
-     * @param bParam 对象 bParam
+     * @param aParam 待比较对象一
+     * @param bParam 待比较对象二
      * @return 相等返回 true
      */
     public static boolean equals(Object aParam, Object bParam) {

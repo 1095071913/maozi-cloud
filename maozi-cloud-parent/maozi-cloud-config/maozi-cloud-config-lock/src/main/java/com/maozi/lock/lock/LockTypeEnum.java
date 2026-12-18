@@ -59,7 +59,7 @@ public enum LockTypeEnum implements BaseEnum {
     private final Class<? extends Lock> lockClass;
 
     /**
-     * 构造方法
+     * 以指定的枚举值、描述与锁实现类初始化锁类型
      *
      * @param value 枚举值
      * @param desc 枚举描述

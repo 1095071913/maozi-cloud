@@ -88,10 +88,16 @@ public class NativeMemoryMetricsConfig {
             Map.entry("Shared class space", "shared_class"),
             Map.entry("Arena Chunk", "arena_chunk"));
 
-    /** cgroup v2 / v1 内存文件候选路径 */
+    /** cgroup v2 当前内存用量文件路径 */
     private static final Path CGROUP_MEMORY_CURRENT_V2 = Path.of("/sys/fs/cgroup/memory.current");
+
+    /** cgroup v1 当前内存用量文件路径 */
     private static final Path CGROUP_MEMORY_CURRENT_V1 = Path.of("/sys/fs/cgroup/memory/memory.usage_in_bytes");
+
+    /** cgroup v2 内存统计文件路径 */
     private static final Path CGROUP_MEMORY_STAT_V2 = Path.of("/sys/fs/cgroup/memory.stat");
+
+    /** cgroup v1 内存统计文件路径 */
     private static final Path CGROUP_MEMORY_STAT_V1 = Path.of("/sys/fs/cgroup/memory/memory.stat");
 
     /** 指标刷新间隔（秒）：NMT 采集有解析成本，30 秒足够监控粒度 */
@@ -196,6 +202,11 @@ public class NativeMemoryMetricsConfig {
         }
     }
 
+    /**
+     * 构造指标配置
+     *
+     * @param meterRegistryProvider 指标注册中心提供器（可能缺失，由 Actuator 提供）
+     */
     public NativeMemoryMetricsConfig(ObjectProvider<MeterRegistry> meterRegistryProvider) {
         this.meterRegistryProvider = meterRegistryProvider;
     }

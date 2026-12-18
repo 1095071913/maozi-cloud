@@ -26,7 +26,7 @@ public enum ChatTypeEnum {
     ;
 
     /**
-     * 构造方法
+     * 以数值编码与中文描述构造枚举实例
      *
      * @param value AI对话类型的数值编码
      * @param desc  AI对话类型的中文描述

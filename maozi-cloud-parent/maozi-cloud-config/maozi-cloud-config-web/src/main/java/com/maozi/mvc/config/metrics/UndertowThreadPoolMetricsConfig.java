@@ -26,10 +26,10 @@ import org.xnio.management.XnioWorkerMXBean;
  *     <li>undertow.worker.io.threads —— IO 线程数（负责网络事件轮询，不执行业务任务）</li>
  *     <li>undertow.worker.queue.size —— 线程池队列中等待执行的任务数</li>
  * </ul>
+ * </p>
  * <p>
  * 注：XNIO 3.8 起 {@code getBusyWorkerThreadCount()} 不再统计、恒返回 -1，故不暴露繁忙线程数；
  * 线程繁忙程度可通过 {@code pool.size} 的增长趋势与 {@code queue.size} 的积压情况观察。
- * </p>
  * </p>
  *
  * @author maozi

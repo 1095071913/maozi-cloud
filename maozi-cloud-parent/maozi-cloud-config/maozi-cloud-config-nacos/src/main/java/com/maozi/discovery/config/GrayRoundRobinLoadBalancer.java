@@ -50,7 +50,7 @@ public class GrayRoundRobinLoadBalancer implements ReactorServiceInstanceLoadBal
             new AtomicInteger(ThreadLocalRandom.current().nextInt(INITIAL_POSITION_BOUND));
 
     /**
-     * 构造方法
+     * 以指定的服务实例列表提供者构造灰度轮询负载均衡器
      *
      * @param serviceInstanceListSupplierProvider 服务实例列表提供者
      */

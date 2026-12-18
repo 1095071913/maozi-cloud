@@ -46,7 +46,7 @@ public class AppInfo {
     /** 注册到该应用的机器映射表，使用并发 Map 原子更新 value，避免先删后加的空集合窗口。 */
     private final ConcurrentMap<MachineInfo, MachineInfo> machines = new ConcurrentHashMap<>(INITIAL_CAPACITY);
 
-    /** 默认构造方法。 */
+    /** 构造应用名与应用类型均为空的应用信息。 */
     public AppInfo() {}
 
     /**

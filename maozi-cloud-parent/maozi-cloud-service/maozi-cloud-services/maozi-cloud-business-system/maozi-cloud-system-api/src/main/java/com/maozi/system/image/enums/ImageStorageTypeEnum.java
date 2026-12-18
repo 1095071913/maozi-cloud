@@ -35,7 +35,7 @@ public enum ImageStorageTypeEnum implements BaseEnum {
     private final String desc;
 
     /**
-     * 构造方法
+     * 以数值编码、字符串编码与中文描述构造存储类型枚举
      *
      * @param value 存储类型的数值编码
      * @param code  存储类型的字符串编码，与配置文件中的 store-type 值对应

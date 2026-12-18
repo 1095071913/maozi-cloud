@@ -38,7 +38,7 @@ public enum JoinTypeEnum {
     private final BaseJoinPlugin joinPlugin;
 
     /**
-     * 构造方法
+     * 按关联基础类型和关联插件实例构造枚举实例
      *
      * @param type 关联基础类型
      * @param joinPlugin 关联插件实例

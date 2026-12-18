@@ -170,7 +170,7 @@ public class StripFirstPathFilter extends OncePerRequestFilter {
         private final StringBuffer originalRequestUrl;
 
         /**
-         * 构造方法
+         * 构造包装器并预计算裁剪后的请求 URI 与 servlet 路径
          *
          * @param request            原始请求
          * @param contextPath        应用上下文路径

@@ -51,7 +51,7 @@ public enum QueryTypeEnum {
     private final BaseQueryPlugin queryPlugin;
 
     /**
-     * 构造方法
+     * 按查询基础类型和查询插件实例构造枚举实例
      *
      * @param type 查询基础类型
      * @param queryPlugin 查询插件实例

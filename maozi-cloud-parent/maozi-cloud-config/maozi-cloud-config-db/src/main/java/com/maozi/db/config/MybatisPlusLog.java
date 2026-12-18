@@ -33,9 +33,9 @@ public class MybatisPlusLog implements Log {
     private static final Pattern PARAM_SPLIT_PATTERN = Pattern.compile("\\),");
 
     /**
-     * 构造方法
+     * 空实现构造方法，仅为满足 MyBatis 反射实例化日志类所需的单 String 参数构造契约
      *
-     * @param clazz 类名（MyBatis 内部传入）
+     * @param clazz 类名（MyBatis 内部传入，当前实现不使用）
      */
     public MybatisPlusLog(String clazz) {
         // MyBatis 按反射契约要求提供单 String 参数构造方法，当前实现无需记录日志器类名

@@ -50,9 +50,9 @@ public class JdbcRegisteredClientRepository
     private static final String FIND_BY_CLIENT_ID_SQL = LOAD_SQL + "client_id = ? AND status = ?";
 
     /**
-     * 构造函数
+     * 基于 JDBC 操作对象构建已注册客户端仓库
      *
-     * @param jdbcOperations JDBC操作对象，用于执行数据库查询
+     * @param jdbcOperations JDBC 操作对象，用于执行数据库查询
      */
     public JdbcRegisteredClientRepository(JdbcOperations jdbcOperations) {
         super(jdbcOperations);

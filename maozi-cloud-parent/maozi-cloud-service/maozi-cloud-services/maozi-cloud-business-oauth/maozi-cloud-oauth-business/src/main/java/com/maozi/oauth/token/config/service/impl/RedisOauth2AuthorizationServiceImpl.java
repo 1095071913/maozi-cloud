@@ -105,9 +105,9 @@ public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationS
     private final RegisteredClientRepository registeredClientRepository;
 
     /**
-     * 构造函数
+     * 构造 Redis 授权存储服务并初始化专用的 JSON 序列化器
      *
-     * @param redisTemplate             Redis字符串操作模板
+     * @param redisTemplate              Redis 字符串操作模板
      * @param registeredClientRepository 已注册客户端仓库
      */
     public RedisOauth2AuthorizationServiceImpl(StringRedisTemplate redisTemplate,

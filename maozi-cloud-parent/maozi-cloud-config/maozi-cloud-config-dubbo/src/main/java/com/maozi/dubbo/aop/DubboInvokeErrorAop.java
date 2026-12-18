@@ -52,7 +52,8 @@ public class DubboInvokeErrorAop {
 
     /** 结构化错误日志 Map 的初始容量 */
     private static final int LOG_MAP_INITIAL_CAPACITY = 16;
-    
+
+    /** 错误响应的异常提示文案 */
     private static final String EXCEPTION_MESSAGE = "服务调用失败";
 
     /**

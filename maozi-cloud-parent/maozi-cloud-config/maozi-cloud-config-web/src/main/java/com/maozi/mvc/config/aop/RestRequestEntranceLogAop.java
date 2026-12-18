@@ -86,7 +86,7 @@ public class RestRequestEntranceLogAop extends AbstractRequestEntranceLogAop {
     /**
      * 追加 REST 请求专属日志信息
      *
-     * @param logs 日志容器，写入当前请求的 URL（含协议、主机与路径，不含查询参数）
+     * @param logs 日志容器，写入当前请求的 URL（含协议、主机与路径，不含查询参数）与请求方法
      */
     @Override
     protected void requestLog(Map<String, String> logs) {

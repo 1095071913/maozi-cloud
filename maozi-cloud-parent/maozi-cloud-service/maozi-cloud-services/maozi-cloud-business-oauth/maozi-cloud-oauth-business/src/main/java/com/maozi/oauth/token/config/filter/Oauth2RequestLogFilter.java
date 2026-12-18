@@ -71,7 +71,7 @@ public class Oauth2RequestLogFilter extends OncePerRequestFilter {
         // 放行请求，继续执行后续过滤器链
         filterChain.doFilter(request, response);
 
-        // 请求执行完成后记录日志：响应 200 记录 info，其余状态（认证失败、服务异常等）记录 warn
+        // 请求执行完成后记录日志：响应 200 记录 info，其余非 500 状态记录 warn
         logRequest(request, response.getStatus());
 
     }
@@ -80,7 +80,7 @@ public class Oauth2RequestLogFilter extends OncePerRequestFilter {
      * 记录 OAuth2 端点请求信息
      * <p>
      * 合并 Authorization Basic 头解析出的客户端凭证与请求参数后统一输出：
-     * 响应状态码为 200 时输出 info，不为 200 时输出 warn，便于快速定位认证失败的请求。
+     * 响应状态码为 200 时输出 info，非 200 且非 500 时输出 warn，便于快速定位认证失败的请求。
      * 日志记录失败不影响请求的正常处理。
      * </p>
      *
@@ -110,7 +110,7 @@ public class Oauth2RequestLogFilter extends OncePerRequestFilter {
         logs.put(LogTag.CODE, String.valueOf(responseStatus));
         logs.put(LogTag.PARAM, param.toString());
 
-        // 响应 200 输出 info，其余状态输出 warn
+        // 响应 200 输出 info，非 200 且非 500 时输出 warn
         if (HttpServletResponse.SC_OK == responseStatus) {
             LogUtil.info(log, logs);
         } else if (responseStatus != HttpServletResponse.SC_INTERNAL_SERVER_ERROR) {

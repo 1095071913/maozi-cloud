@@ -37,7 +37,7 @@ public enum PermissionTypeEnum implements BaseEnum {
     private final String desc;
 
     /**
-     * 构造方法
+     * 以数值编码与中文描述构造权限类型枚举
      *
      * @param value 权限类型的数值编码
      * @param desc  权限类型的中文描述

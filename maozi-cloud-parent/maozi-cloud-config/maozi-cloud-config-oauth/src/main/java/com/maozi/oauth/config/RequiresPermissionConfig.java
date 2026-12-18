@@ -46,6 +46,13 @@ public class RequiresPermissionConfig {
 
         StaticMethodMatcherPointcut pointcut = new StaticMethodMatcherPointcut() {
 
+            /**
+             * 判断方法是否声明了 {@link RequiresPermission} 注解（含接口与父类查找）
+             *
+             * @param method 候选方法
+             * @param targetClass 目标类
+             * @return {@code true} 声明了注解，纳入拦截
+             */
             @Override
             public boolean matches(Method method, Class<?> targetClass) {
                 return AnnotationUtils.findAnnotation(method, RequiresPermission.class) != null;
@@ -73,6 +80,13 @@ public class RequiresPermissionConfig {
      */
     private static final class RequiresPermissionAuthorizationManager implements AuthorizationManager<MethodInvocation> {
 
+        /**
+         * 校验当前认证信息是否拥有注解声明的任一权限
+         *
+         * @param authentication 认证信息提供器
+         * @param methodInvocation 被拦截的方法调用
+         * @return 授权决策；方法未声明注解时返回 {@code null} 表示跳过
+         */
         @Override
         public AuthorizationDecision check(Supplier<Authentication> authentication, MethodInvocation methodInvocation) {
 

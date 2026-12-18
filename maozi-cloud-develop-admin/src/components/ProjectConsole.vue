@@ -726,6 +726,32 @@
               <span class="hotswap-dot"></span>
               接口不停机更新
             </button>
+            <!-- 代码检测开关（单体/微服务共用）：编译启动完成后自动执行 SonarQube 质量门禁扫描 -->
+            <button
+              class="hotswap-toggle checkcode-toggle"
+              :class="{ on: checkCodeState }"
+              type="button"
+              :title="(checkCodeState
+                ? '已开启：微服务按需/全量编译启动、单体服务编译启动 完成后自动执行代码检测（SonarQube 质量门禁）；与接口不停机更新同时开启时在热备回收之后最后执行；点击关闭（移除 .env 的 CHECK_CODE）'
+                : '开启后：业务 .env 写入 CHECK_CODE=true，微服务按需/全量编译启动、单体服务编译启动 完成后自动执行代码检测脚本（成功返回 0 / 失败返回 1）')"
+              @click="toggleCheckCode"
+            >
+              <span class="hotswap-dot"></span>
+              代码检测
+            </button>
+            <!-- 接口全流程回归测试开关（单体/微服务共用）：编译启动完成后最后执行 Apifox 全流程回归测试 -->
+            <button
+              class="hotswap-toggle regression-toggle"
+              :class="{ on: regressionTestState }"
+              type="button"
+              :title="(regressionTestState
+                ? '已开启：微服务按需/全量编译启动、单体服务编译启动 完成后自动执行接口全流程回归测试（Apifox）；与接口不停机更新、代码检测同时开启时最后执行；点击关闭（移除 .env 的 REGRESSION_TEST）'
+                : '开启后：业务 .env 写入 REGRESSION_TEST=true，微服务按需/全量编译启动、单体服务编译启动 完成后自动执行回归测试脚本（成功返回 0 / 失败返回 1）')"
+              @click="toggleRegressionTest"
+            >
+              <span class="hotswap-dot"></span>
+              接口全流程回归测试
+            </button>
           </div>
 
           <!-- 汇总仪表卡：当前 Tab 变体的 总CPU / 总内存 / 服务状态（与基础服务同款分段占比环） -->
@@ -1604,8 +1630,34 @@
               </span>
             </div>
             <div class="pcd-log pcd-log-tall" ref="scriptLogBox">
-              <div v-for="(l, i) in scriptLogs" :key="i" class="pcd-log-line">{{ l }}</div>
-              <div v-if="scriptLogs.length === 0" class="pcd-log-empty">等待脚本输出…</div>
+              <!-- 无分段（未开启接口不停机更新）：平铺渲染 -->
+              <template v-if="scriptPhases.length === 0">
+                <div v-for="(l, i) in scriptLogs" :key="i" class="pcd-log-line">{{ l }}</div>
+                <div v-if="scriptLogs.length === 0" class="pcd-log-empty">等待脚本输出…</div>
+              </template>
+              <!-- 三段式（接口不停机更新）：准备日志 → 启动备份服务 / 主操作 / 关闭备份服务（可折叠）→ 收尾汇总 -->
+              <template v-else>
+                <div v-for="(l, i) in scriptPhaseHeadLines" :key="`h${i}`" class="pcd-log-line">{{ l }}</div>
+                <div v-for="(ph, pi) in scriptPhases" :key="`p${pi}`" class="pcd-phase">
+                  <button class="pcd-phase-head" type="button" @click="ph.collapsed = !ph.collapsed">
+                    <span class="pcd-phase-arrow" :class="{ folded: ph.collapsed }">▶</span>
+                    <span class="pcd-phase-title">{{ ph.title }}</span>
+                    <span class="pcd-phase-meta">
+                      <span class="pcd-phase-status">
+                        <span v-if="isPhaseLive(pi)" class="pcd-phase-st live"><i class="pcd-phase-dot"></i>运行中</span>
+                        <span v-else-if="ph.status === 'ok'" class="pcd-phase-st ok">✓ 完成</span>
+                        <span v-else-if="ph.status === 'fail'" class="pcd-phase-st fail">⚠ 失败</span>
+                      </span>
+                      <span class="pcd-phase-dur">{{ phaseDuration(ph, isPhaseLive(pi)) }}</span>
+                      <span class="pcd-phase-count">{{ ph.logs.length }} 行</span>
+                    </span>
+                  </button>
+                  <div v-if="!ph.collapsed" class="pcd-phase-body">
+                    <div v-for="(l, i) in ph.logs" :key="i" class="pcd-log-line">{{ l }}</div>
+                  </div>
+                </div>
+                <div v-for="(l, i) in scriptPhaseTailLines" :key="`t${i}`" class="pcd-log-line">{{ l }}</div>
+              </template>
             </div>
           </div>
         </div>
@@ -3747,6 +3799,8 @@ type LastAction =
   | { type: 'appSvc'; variant: 'monomer' | 'distributeds'; file: 'admin' | 'services' | 'nginx'; service: string; action: 'start' | 'stop' | 'restart' }
   | { type: 'appSvcAll'; variant: 'monomer' | 'distributeds'; action: 'start' | 'stop' | 'restart' }
   | { type: 'hotSwap'; variant: 'monomer' | 'distributeds' }
+  | { type: 'checkCode' }
+  | { type: 'regressionTest' }
   | { type: 'initImage'; image: string }
   | { type: 'agentUpdate' }
   | { type: 'dockerClear' }
@@ -3763,10 +3817,30 @@ interface LogSession {
   title: string
   sub: string
   logs: string[]
+  /**
+   * 分段日志（「接口不停机更新」三段式输出）：主进程 __LOG_PHASE__ 标记驱动的可折叠分段，
+   * 之后的普通日志行写入当前分段而非 logs；无分段时会话与旧版平铺行为完全一致
+   */
+  phases: LogPhase[]
+  /** 首个分段标记到达时 logs 已有的行数：之前的行渲染在分段上方（准备日志），之后的行渲染在分段下方（收尾汇总） */
+  phaseHeadLines?: number
   /** 结果：'' 未结束 / ok 成功 / fail 失败 */
   status: '' | 'ok' | 'fail'
   running: boolean
   startedAt: number
+  endedAt?: number
+}
+
+/** 一个可折叠日志分段（启动备份服务 / 主操作 / 关闭备份服务） */
+interface LogPhase {
+  title: string
+  logs: string[]
+  collapsed: boolean
+  /** 分段结果：'' 运行中或未上报 / ok 成功 / fail 失败 */
+  status: '' | 'ok' | 'fail'
+  /** 分段开始时间（标记到达时刻） */
+  startedAt: number
+  /** 分段结束时间：__LOG_PHASE_END__ 定格；未收到结束标记时由下一段开始 / 会话收尾兜底 */
   endedAt?: number
 }
 
@@ -3784,6 +3858,9 @@ function finishSession(s: LogSession, okFlag: boolean): void {
   s.running = false
   s.status = okFlag ? 'ok' : 'fail'
   s.endedAt = Date.now()
+  // 当前分段未收到结束标记（如被中断）时以会话结束时刻定格其耗时
+  const last = s.phases[s.phases.length - 1]
+  if (last && last.endedAt === undefined) last.endedAt = s.endedAt
   s.logs.push(`── ${okFlag ? '✓ 执行成功' : '✗ 执行失败'} · 耗时 ${fmtDuration(s.endedAt - s.startedAt)} ──`)
 }
 
@@ -3905,6 +3982,41 @@ const scriptIcon = computed(() => activeSession.value?.icon ?? '🧱')
 const scriptTitle = computed(() => activeSession.value?.title ?? '')
 const scriptSub = computed(() => activeSession.value?.sub ?? '')
 
+/** 无分段时共用的空分段数组（保持引用稳定，同 EMPTY_SESSIONS） */
+const EMPTY_PHASES: LogPhase[] = []
+
+/** 当前会话的日志分段（无分段为空数组 → 模板走平铺渲染） */
+const scriptPhases = computed<LogPhase[]>(() => activeSession.value?.phases ?? EMPTY_PHASES)
+
+/** 分段上方的普通行（首段开始前的准备日志：互斥关对侧 / 代理提示等） */
+const scriptPhaseHeadLines = computed(() => {
+  const s = activeSession.value
+  return s && s.phases.length > 0 ? s.logs.slice(0, s.phaseHeadLines ?? 0) : []
+})
+
+/** 分段下方的普通行（首段开始后追加到会话层的收尾汇总：✓ 执行成功 · 耗时 等） */
+const scriptPhaseTailLines = computed(() => {
+  const s = activeSession.value
+  return s && s.phases.length > 0 ? s.logs.slice(s.phaseHeadLines ?? 0) : []
+})
+
+/** 日志总行数（普通 + 各分段合计）：滚动跟随与空态判断依据 */
+const scriptTotalLines = computed(
+  () => scriptLogs.value.length + scriptPhases.value.reduce((n, ph) => n + ph.logs.length, 0)
+)
+
+/** 该分段是否为运行中的当前段（会话运行中且是最后一段） */
+function isPhaseLive(i: number): boolean {
+  const s = activeSession.value
+  return !!s && s.running && i === s.phases.length - 1
+}
+
+/** 分段耗时：运行中依赖 nowTick 心跳每秒刷新，结束后用 endedAt 定格（同 sessionDuration） */
+function phaseDuration(ph: LogPhase, live: boolean): string {
+  const end = live ? nowTick.value : (ph.endedAt ?? ph.startedAt)
+  return fmtDuration(Math.max(0, end - ph.startedAt))
+}
+
 /** 是否存在与谓词匹配且正在运行的会话（用于按钮「查看运行日志」态） */
 function runningOf(match: (a: LastAction) => boolean): boolean {
   return sessions.value.some((s) => s.running && match(s.action))
@@ -3960,7 +4072,7 @@ function startSession(
   meta: { label: string; icon: string; title: string; sub: string }
 ): LogSession {
   const id = `s${Date.now().toString(36)}_${++sidSeq}`
-  const session: LogSession = { id, action, ...meta, logs: [], status: '', running: true, startedAt: Date.now() }
+  const session: LogSession = { id, action, ...meta, logs: [], phases: [], status: '', running: true, startedAt: Date.now() }
   const arr = projectSessions()
   arr.push(session)
   activeSid.value = id
@@ -4006,6 +4118,8 @@ function onRerunLast(): Promise<void> {
   if (a.type === 'appSvc') return onAppService({ name: a.service, file: a.file }, a.action, true)
   if (a.type === 'appSvcAll') return onAppServiceAll(a.action, true)
   if (a.type === 'hotSwap') return toggleHotSwap(a.variant) // 开关重放=再切一次，回到目标状态
+  if (a.type === 'checkCode') return toggleCheckCode()
+  if (a.type === 'regressionTest') return toggleRegressionTest()
   if (a.type === 'initImage') return onInitImageBuild(a.image)
   if (a.type === 'agentUpdate') return onAgentUpdate()
   if (a.type === 'dockerClear') return onDockerClear(true)
@@ -4045,7 +4159,11 @@ function onBeforeScriptClose(done: () => void): void {
   void interruptActive().then(() => done())
 }
 
-/** 脚本日志推送：按 sid 路由到会话（line 追加，update 覆盖末行） */
+/** 分段日志标记（与主进程 sendLogPhase / sendLogPhaseEnd 的哨兵行约定一致） */
+const LOG_PHASE_MARK = '__LOG_PHASE__:'
+const LOG_PHASE_END_MARK = '__LOG_PHASE_END__:'
+
+/** 脚本日志推送：按 sid 路由到会话（line 追加，update 覆盖末行；有分段时写入当前分段） */
 const offScriptLog = api.projects.onScriptLog((p) => {
   // 跨项目路由：后台运行的其他项目会话同样接收日志与完成标记（视图层只展示当前项目）
   const s = findSession(p.sid)
@@ -4059,21 +4177,41 @@ const offScriptLog = api.projects.onScriptLog((p) => {
     void loadAppSvcStats()
     return
   }
-  if (p.kind === 'update' && s.logs.length > 0) {
-    s.logs.splice(s.logs.length - 1, 1, p.text)
+  // 分段开始：自动收起上一段（自动跟随运行段），并记录分段前已有的普通行数
+  if (p.text.startsWith(LOG_PHASE_MARK)) {
+    const last = s.phases[s.phases.length - 1]
+    if (last) {
+      last.collapsed = true
+      // 上一段未收到结束标记（如被中断）：以本段开始时刻兜底定格其耗时
+      if (last.endedAt === undefined) last.endedAt = Date.now()
+    }
+    if (s.phaseHeadLines === undefined) s.phaseHeadLines = s.logs.length
+    s.phases.push({ title: p.text.slice(LOG_PHASE_MARK.length), logs: [], collapsed: false, status: '', startedAt: Date.now() })
+    return
+  }
+  // 分段结束：记录当前段结果（ok / fail）并定格耗时
+  if (p.text.startsWith(LOG_PHASE_END_MARK)) {
+    const last = s.phases[s.phases.length - 1]
+    if (last) {
+      last.status = p.text.slice(LOG_PHASE_END_MARK.length) === 'ok' ? 'ok' : 'fail'
+      if (last.endedAt === undefined) last.endedAt = Date.now()
+    }
+    return
+  }
+  // 普通行：有分段时落入当前分段（update 同样覆盖分段末行），否则落会话平铺日志
+  const target = s.phases.length > 0 ? s.phases[s.phases.length - 1].logs : s.logs
+  if (p.kind === 'update' && target.length > 0) {
+    target.splice(target.length - 1, 1, p.text)
   } else if (p.kind === 'line') {
-    s.logs.push(p.text)
+    target.push(p.text)
   }
 })
 
-// 日志增长或切换会话时滚动到底部
-watch(
-  () => scriptLogs.value.length,
-  async () => {
-    await nextTick()
-    scriptLogBox.value?.scrollTo({ top: 10_000_000 })
-  }
-)
+// 日志增长或切换会话时滚动到底部（普通行 + 分段行合计，折叠状态不参与）
+watch(scriptTotalLines, async () => {
+  await nextTick()
+  scriptLogBox.value?.scrollTo({ top: 10_000_000 })
+})
 
 watch(activeSid, () => {
   void nextTick(() => scriptLogBox.value?.scrollTo({ top: 10_000_000 }))
@@ -6096,6 +6234,8 @@ async function loadUiState(): Promise<void> {
       monomer: r.data.monomerHotSwap === true,
       distributeds: r.data.distributedsHotSwap === true
     }
+    if (typeof r.data.checkCode === 'boolean') checkCodeState.value = r.data.checkCode
+    if (typeof r.data.regressionTest === 'boolean') regressionTestState.value = r.data.regressionTest
   }
 }
 
@@ -6129,6 +6269,78 @@ async function toggleHotSwap(variant: AppSvcVariant): Promise<void> {
       target
         ? `已开启：${APP_SVC_LABELS[variant]}的 全部重启 / 编译启动 / 单服务重启 会先启动 -backup 热备容器（健康后）承接流量，完成后再回收`
         : `已关闭：${APP_SVC_LABELS[variant]}热备文件已删除`
+    )
+  } finally {
+    s.running = false
+  }
+}
+
+/** ===== 应用服务「代码检测」开关（单体/微服务共用一个）：开启后编译启动完成（开了接口不停机更新则在热备回收之后）自动执行 SonarQube 质量门禁扫描 ===== */
+const checkCodeState = ref(false)
+
+/** 切换代码检测开关（过程日志走执行会话） */
+async function toggleCheckCode(): Promise<void> {
+  if (focusRunning((a) => a.type === 'checkCode')) return
+  const target = !checkCodeState.value
+  const s = startSession(
+    { type: 'checkCode' },
+    {
+      label: `${target ? '开启' : '关闭'}代码检测`,
+      icon: '🔍',
+      title: '代码检测',
+      sub: target
+        ? '业务 .env 写入 CHECK_CODE=true · 编译启动完成后自动执行 SonarQube 质量门禁'
+        : '业务 .env 移除 CHECK_CODE'
+    }
+  )
+  try {
+    const r = await api.projects.checkCode(target, s.id)
+    finishSession(s, r.ok)
+    if (!r.ok) {
+      ElMessage.error(r.error ?? '操作失败')
+      return
+    }
+    checkCodeState.value = r.data === true
+    ElMessage.success(
+      target
+        ? '已开启：编译启动完成后自动执行代码检测（SonarQube 质量门禁），与接口不停机更新同时开启时最后执行'
+        : '已关闭：编译启动后不再执行代码检测'
+    )
+  } finally {
+    s.running = false
+  }
+}
+
+/** ===== 应用服务「接口全流程回归测试」开关（单体/微服务共用一个）：开启后编译启动完成（热备回收、代码检测之后）最后执行 Apifox 全流程回归测试 ===== */
+const regressionTestState = ref(false)
+
+/** 切换接口全流程回归测试开关（过程日志走执行会话） */
+async function toggleRegressionTest(): Promise<void> {
+  if (focusRunning((a) => a.type === 'regressionTest')) return
+  const target = !regressionTestState.value
+  const s = startSession(
+    { type: 'regressionTest' },
+    {
+      label: `${target ? '开启' : '关闭'}接口全流程回归测试`,
+      icon: '🧪',
+      title: '接口全流程回归测试',
+      sub: target
+        ? '业务 .env 写入 REGRESSION_TEST=true · 编译启动完成后最后执行 Apifox 回归测试'
+        : '业务 .env 移除 REGRESSION_TEST'
+    }
+  )
+  try {
+    const r = await api.projects.regressionTest(target, s.id)
+    finishSession(s, r.ok)
+    if (!r.ok) {
+      ElMessage.error(r.error ?? '操作失败')
+      return
+    }
+    regressionTestState.value = r.data === true
+    ElMessage.success(
+      target
+        ? '已开启：编译启动完成后自动执行接口全流程回归测试（Apifox），与接口不停机更新、代码检测同时开启时最后执行'
+        : '已关闭：编译启动后不再执行接口全流程回归测试'
     )
   } finally {
     s.running = false
@@ -12362,6 +12574,134 @@ onMounted(loadState)
 
 .pcd-log-empty {
   color: #475569;
+}
+
+/* ===== 分段日志（「接口不停机更新」三段式）：可折叠段（启动备份服务 / 主操作 / 关闭备份服务） ===== */
+/* 不设 overflow:hidden —— 否则段头 sticky 吸附在不可滚动的段内滚动口上，吸顶失效 */
+.pcd-phase {
+  margin: 6px 0;
+  border: 1px solid rgba(34, 211, 238, 0.18);
+  border-radius: 8px;
+  background: rgba(34, 211, 238, 0.04);
+}
+
+.pcd-phase-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 10px;
+  border: none;
+  border-bottom: 1px solid rgba(34, 211, 238, 0.15);
+  border-radius: 8px 8px 0 0;
+  /* 吸顶：展开段内滚动查看日志时段头始终钉在日志区顶部（不透明底 = 面板 #0b1220 叠分段 4% 青）。
+   * top 负偏移抵消 .pcd-log 的 padding-top(10px)：sticky 以内容区顶为基准，top:0 会在段头上方
+   * 留出 10px 缝隙漏出滚过的日志行——改动 .pcd-log 内边距时需同步此处 */
+  position: sticky;
+  top: -10px;
+  z-index: 2;
+  background: #0c1a28;
+  cursor: pointer;
+  font-family: 'SF Mono', Menlo, Monaco, Consolas, monospace;
+  font-size: 11.5px;
+  color: #67e8f9;
+  text-align: left;
+}
+
+/* hover 同样用不透明色：吸顶状态下悬停也不能透出滚过的日志行 */
+.pcd-phase-head:hover {
+  background: #0e2938;
+}
+
+/* 收起态箭头旋转为朝右（交互语言同 pc-collapse-ico） */
+.pcd-phase-arrow {
+  font-size: 9px;
+  color: #22d3ee;
+  transition: transform 0.25s ease;
+}
+
+.pcd-phase-arrow.folded {
+  transform: rotate(-90deg);
+}
+
+.pcd-phase-title {
+  font-weight: 600;
+  letter-spacing: 0.5px;
+}
+
+.pcd-phase-meta {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* 状态 / 耗时 / 行数 三列固定槽位：各段头纵向对齐（无徽标时段也占位，不挤压后两列） */
+.pcd-phase-status {
+  min-width: 58px;
+  display: inline-flex;
+  justify-content: flex-end;
+  flex-shrink: 0;
+}
+
+.pcd-phase-count {
+  color: #64748b;
+  font-size: 10px;
+  min-width: 44px;
+  text-align: right;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* 分段耗时：运行中随心跳跳动，结束后定格（配色同日志面板状态文字） */
+.pcd-phase-dur {
+  color: #94a3b8;
+  font-size: 10px;
+  letter-spacing: 0.3px;
+  min-width: 64px;
+  text-align: right;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* 段状态徽标：配色与会话历史徽标（pcd-sess-st）一致 */
+.pcd-phase-st {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 999px;
+}
+
+.pcd-phase-st.live {
+  background: rgba(37, 99, 235, 0.22);
+  color: #93c5fd;
+}
+
+.pcd-phase-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: pcd-pulse 1.2s infinite;
+}
+
+.pcd-phase-st.ok {
+  background: rgba(16, 185, 129, 0.16);
+  color: #6ee7b7;
+}
+
+.pcd-phase-st.fail {
+  background: rgba(239, 68, 68, 0.16);
+  color: #fca5a5;
+}
+
+.pcd-phase-body {
+  padding: 4px 10px 8px 24px;
+  animation: pc-collapse-in 0.25s ease;
 }
 
 .pcd-log-status {

@@ -1,6 +1,11 @@
 {
     "全局": {
-        "Grafana（默认:http://localhost/grafana）": "APPLICATION_GRAFANA_SERVER",
+        "Grafana地址（默认:http://localhost/grafana）": "APPLICATION_GRAFANA_SERVER",
+        "ApiFox令牌": "APPLICATION_APIFOX_TOKEN",
+        "SonarQube": {
+          "地址（默认:http://localhost:9000）": "APPLICATION_SONAR_SERVER",
+          "执行完后关闭（默认:true）": "APPLICATION_SONAR_FINISH_STOP"
+        },
         "服务": {
             "JVM": "APPLICATION_JVM_PARAMS",
             "环境（默认:dev）": "APPLICATION_ENVIRONMENT",
@@ -17,6 +22,13 @@
         }
     },
     "应用": {
+        "ApiFox": {
+          "环境": "APIFOX_ENVIRONMENT_ID",
+          "回归测试用例": "APIFOX_TEST_ID"
+        },
+        "SonarQube": {
+          "令牌": "SONAR_TOKEN"
+        },
         "网关": {
             "端口（默认:80）": "GATEWAY_PORT"
         },

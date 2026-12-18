@@ -163,6 +163,10 @@ contextBridge.exposeInMainWorld('api', {
     /** 重启 Docker（Docker Desktop 安装用 docker desktop restart，直装用 systemctl），各阶段进度推送执行日志会话 */
     dockerRestart: (sid?: string) => ipcRenderer.invoke('projects:dockerRestart', sid),
     hotSwap: (variant: string, enable: boolean, sid?: string) => ipcRenderer.invoke('projects:hotSwap', variant, enable, sid),
+    /** 「代码检测」开关（单体/微服务共用）：开启写业务 .env CHECK_CODE=true，关闭移除 */
+    checkCode: (enable: boolean, sid?: string) => ipcRenderer.invoke('projects:checkCode', enable, sid),
+    /** 「接口全流程回归测试」开关（单体/微服务共用）：开启写业务 .env REGRESSION_TEST=true，关闭移除 */
+    regressionTest: (enable: boolean, sid?: string) => ipcRenderer.invoke('projects:regressionTest', enable, sid),
     initImages: () => ipcRenderer.invoke('projects:initImages'),
     initImageBuild: (name: string, sid?: string) => ipcRenderer.invoke('projects:initImageBuild', name, sid),
     /** 探针更新：mvn 编译 maozi-cloud-agent-opentelemetry 并将 jar 覆盖到 business-jdk 镜像目录（日志走会话） */

@@ -266,6 +266,10 @@ export interface ElectronApi {
       enable: boolean,
       sid?: string
     ) => Promise<{ ok: boolean; error?: string; data?: boolean }>
+    /** 应用服务「代码检测」开关（单体/微服务共用）：开启写业务 .env CHECK_CODE=true，关闭移除；编译启动完成（热备回收后）自动执行 SonarQube 质量门禁扫描；状态持久化 */
+    checkCode: (enable: boolean, sid?: string) => Promise<{ ok: boolean; error?: string; data?: boolean }>
+    /** 应用服务「接口全流程回归测试」开关（单体/微服务共用）：开启写业务 .env REGRESSION_TEST=true，关闭移除；编译启动完成（热备回收、代码检测之后）最后执行 Apifox 回归测试；状态持久化 */
+    regressionTest: (enable: boolean, sid?: string) => Promise<{ ok: boolean; error?: string; data?: boolean }>
     /** 初始化镜像列表：解析 init_base_image.json 并对照 docker images 返回存在状态 */
     initImages: () => Promise<IpcResult<{ images: Array<{ name: string; dir: string; exists: boolean }> }>>
     /** 构建初始化镜像：进入定义目录 docker buildx build -f Dockerfile -t <name> .（日志走会话） */

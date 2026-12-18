@@ -916,6 +916,46 @@ function setHotSwap(variant: AppSvcVariant, on: boolean): void {
   fs.writeFileSync(uiStateFile(), JSON.stringify({ ...cur, [key]: on }, null, 2), 'utf8')
 }
 
+/** ===== 应用服务「代码检测」开关（单体/微服务共用一个）：开启后编译启动完成（开了接口不停机更新则在热备回收之后）自动执行 SonarQube 质量门禁扫描 ===== */
+function checkCodeOn(): boolean {
+  try {
+    return JSON.parse(fs.readFileSync(uiStateFile(), 'utf8')).checkCode === true
+  } catch {
+    return false
+  }
+}
+
+/** 写入代码检测开关（合并进 .ui-state.json） */
+function setCheckCode(on: boolean): void {
+  let cur: Record<string, unknown> = {}
+  try {
+    cur = JSON.parse(fs.readFileSync(uiStateFile(), 'utf8'))
+  } catch {
+    /* 首次创建 */
+  }
+  fs.writeFileSync(uiStateFile(), JSON.stringify({ ...cur, checkCode: on }, null, 2), 'utf8')
+}
+
+/** ===== 应用服务「接口全流程回归测试」开关（单体/微服务共用一个）：开启后编译启动完成（热备回收、代码检测之后）最后执行 Apifox 全流程回归测试 ===== */
+function regressionTestOn(): boolean {
+  try {
+    return JSON.parse(fs.readFileSync(uiStateFile(), 'utf8')).regressionTest === true
+  } catch {
+    return false
+  }
+}
+
+/** 写入接口全流程回归测试开关（合并进 .ui-state.json） */
+function setRegressionTest(on: boolean): void {
+  let cur: Record<string, unknown> = {}
+  try {
+    cur = JSON.parse(fs.readFileSync(uiStateFile(), 'utf8'))
+  } catch {
+    /* 首次创建 */
+  }
+  fs.writeFileSync(uiStateFile(), JSON.stringify({ ...cur, regressionTest: on }, null, 2), 'utf8')
+}
+
 /** 写项目内文件（本地 fs 或 SSH base64 回传） */
 async function writeProjFile(relPath: string, content: string): Promise<void> {
   const ctx = getProjectCtx()
@@ -956,6 +996,20 @@ async function writeHotSwapBackupYml(variant: AppSvcVariant, sender: Electron.We
   }
 }
 
+/** ===== 分段日志标记（「接口不停机更新」三段式输出）：哨兵行约定同 __APP_SVC_DONE__，前端 onScriptLog 据此把会话日志拆成可折叠分段 ===== */
+const LOG_PHASE_MARK = '__LOG_PHASE__:'
+const LOG_PHASE_END_MARK = '__LOG_PHASE_END__:'
+
+/** 开始一个日志分段（如「启动备份服务」/ 主操作名 /「关闭备份服务」） */
+function sendLogPhase(sender: Electron.WebContents, sid: string, title: string): void {
+  if (!sender.isDestroyed()) sender.send('projects:scriptLog', { kind: 'line', text: `${LOG_PHASE_MARK}${title}`, sid })
+}
+
+/** 结束当前日志分段（status：ok 成功 / fail 失败；被中断不发，段随会话一起结束） */
+function sendLogPhaseEnd(sender: Electron.WebContents, sid: string, status: 'ok' | 'fail'): void {
+  if (!sender.isDestroyed()) sender.send('projects:scriptLog', { kind: 'line', text: `${LOG_PHASE_END_MARK}${status}`, sid })
+}
+
 /** ===== 应用服务「接口不停机更新」优雅更新钩子（单体 / 微服务各一对前置/后置脚本） ===== */
 const GRACEFUL_UPDATE_HOOKS: Record<AppSvcVariant, { before: string; after: string }> = {
   monomer: {
@@ -993,6 +1047,7 @@ async function gracefulUpdateHook(
   }
   if (!(await projFileExists(script))) {
     send(`⚠ [优雅更新] 未找到${kind === 'before' ? '前置' : '后置'}脚本 ${script}，跳过热备${kind === 'before' ? '拉起' : '回收'}`)
+    sendLogPhaseEnd(sender, sid, 'fail')
     return
   }
   send(
@@ -1009,6 +1064,7 @@ async function gracefulUpdateHook(
       sid
     })
     send(okLine)
+    sendLogPhaseEnd(sender, sid, 'ok')
   } catch (err) {
     const msg = (err as Error).message
     if (msg === '已手动中断') {
@@ -1016,8 +1072,10 @@ async function gracefulUpdateHook(
       send(`⏹ [优雅更新] ${kind === 'before' ? '前置' : '后置'}脚本已中断`)
     } else if (msg === 'exit 1') {
       send(okLine)
+      sendLogPhaseEnd(sender, sid, 'ok')
     } else {
       send(`⚠ [优雅更新] ${kind === 'before' ? '前置' : '后置'}脚本失败（${msg}），继续原流程`)
+      sendLogPhaseEnd(sender, sid, 'fail')
     }
   }
 }
@@ -2534,15 +2592,23 @@ export function registerProjectHandlers(): void {
         demand: 'distributeds',
         all: 'distributeds'
       }
+      // 主段标题：DEPLOY_SCRIPTS 的 label（如「微服务全量启动」）与前端按钮文案不一致，单独对齐
+      const HOT_SWAP_PHASE_TITLES: Record<string, string> = {
+        monomerServices: '单体服务编译启动',
+        demand: '微服务按需编译启动',
+        all: '微服务全量编译启动'
+      }
       const swapVariant = HOT_SWAP_SCRIPT_KINDS[key]
       const hotSwap = !!swapVariant && hotSwapOn(swapVariant)
       if (hotSwap && swapVariant) {
+        sendLogPhase(event.sender, sid, '启动备份服务')
         await gracefulUpdateHook(swapVariant, event.sender, sid, 'before')
         // 前置钩子被中断：跳过脚本执行（此路径不走 finally，热备组保持运行，下次操作时回收）
         if (runningProcs.get(sid)?.stopRequested) {
           event.sender.send('projects:scriptLog', { kind: 'line', text: '⏹ 已中断，跳过脚本执行', sid })
           return { ok: true }
         }
+        sendLogPhase(event.sender, sid, HOT_SWAP_PHASE_TITLES[key])
       }
       try {
         await projStream(event.sender, 'projects:scriptLog', 'bash', [script], {
@@ -2551,15 +2617,54 @@ export function registerProjectHandlers(): void {
           sid,
           extraEnv: proxyEnv
         })
+        sendLogPhaseEnd(event.sender, sid, 'ok')
       } catch (err) {
         const msg = (err as Error).message
+        sendLogPhaseEnd(event.sender, sid, 'fail')
         throw new Error(msg.startsWith('exit ') ? `脚本执行失败（${msg}），详见日志` : msg)
       } finally {
-        if (hotSwap && swapVariant) await gracefulUpdateHook(swapVariant, event.sender, sid, 'after')
+        if (hotSwap && swapVariant) {
+          sendLogPhase(event.sender, sid, '关闭备份服务')
+          await gracefulUpdateHook(swapVariant, event.sender, sid, 'after')
+        }
         // 清理无子进程的标记条目（被中断会话保留的 stopRequested 存根）
         const entry = runningProcs.get(sid)
         if (entry && !entry.child) runningProcs.delete(sid)
       }
+      // 后置检查链：代码检测 → 接口全流程回归测试。编译启动（按需/全量/单体）成功后执行；
+      // 与接口不停机更新同时开启时在上方 finally 的热备回收之后、回归测试最后执行。
+      // 两项独立执行——前一项失败不跳过后续（中断除外），最终汇总失败原因；约定 exit 0=通过 / 1=未通过
+      const POST_CHECK_SCRIPTS = {
+        checkCode: 'maozi-cloud-script/maozi-cloud-deploy/maozi-cloud-deploy-docker-run/maozi-cloud-deploy-service-check-code.sh',
+        regression: 'maozi-cloud-script/maozi-cloud-deploy/maozi-cloud-deploy-docker-run/maozi-cloud-deploy-service-regression-test.sh'
+      }
+      const postChecks: Array<{ script: string; phase: string }> = []
+      if (['demand', 'all', 'monomerServices'].includes(key)) {
+        if (checkCodeOn()) postChecks.push({ script: POST_CHECK_SCRIPTS.checkCode, phase: '代码检测' })
+        if (regressionTestOn()) postChecks.push({ script: POST_CHECK_SCRIPTS.regression, phase: '接口全流程回归测试' })
+      }
+      let postFail = ''
+      for (const pc of postChecks) {
+        if (!(await projFileExists(pc.script))) throw new Error(`未找到${pc.phase}脚本：${pc.script}`)
+        sendLogPhase(event.sender, sid, pc.phase)
+        event.sender.send('projects:scriptLog', { kind: 'line', text: `▶ [${pc.phase}] bash ${pc.script}`, sid })
+        try {
+          await projStream(event.sender, 'projects:scriptLog', 'bash', [path.join(b.path, pc.script)], {
+            cwd: b.path,
+            timeoutMs: 30 * 60_000,
+            sid,
+            // 脚本读 APPLICATION_SONAR_TOKEN / APPLICATION_APIFOX_TOKEN 等变量：注入 shell 环境 + 业务 .env
+            extraEnv: await appSvcNameValues()
+          })
+          sendLogPhaseEnd(event.sender, sid, 'ok')
+        } catch (err) {
+          const msg = (err as Error).message
+          sendLogPhaseEnd(event.sender, sid, 'fail')
+          if (msg === '已手动中断') return { ok: false, error: msg }
+          postFail += `${postFail ? '；' : ''}${pc.phase}未通过（${msg}），详见日志`
+        }
+      }
+      if (postFail) return { ok: false, error: postFail }
       return { ok: true }
     } catch (err) {
       return { ok: false, error: (err as Error).message }
@@ -3560,12 +3665,16 @@ ipcMain.handle('projects:appServicesStats', async (_e, preferCacheArg?: boolean)
 
         // 优雅更新：services 文件的单服务重启，前置钩子拉起该服务的热备容器承接流量，重启完事后置回收
         const hotSwap = fileTag === 'services' && action === 'restart' && hotSwapOn(variant)
-        if (hotSwap) await gracefulUpdateHook(variant, event.sender, sid, 'before', service)
+        if (hotSwap) {
+          sendLogPhase(event.sender, sid, '启动备份服务')
+          await gracefulUpdateHook(variant, event.sender, sid, 'before', service)
+        }
         // 前置钩子被中断：跳过该服务重启（此路径不走 finally，热备保持运行，下次操作时回收）
         if (hotSwap && runningProcs.get(sid)?.stopRequested) {
           send(`⏹ 已中断，跳过 ${service} 重启`)
           return { ok: true }
         }
+        if (hotSwap) sendLogPhase(event.sender, sid, `服务重启 · ${service}`)
 
         // compose up -d 创建并启动（docker start 要求容器已存在：首次启动或 stop 回收后会 No such container）
         const pctx = getProjectCtx()
@@ -3596,12 +3705,17 @@ ipcMain.handle('projects:appServicesStats', async (_e, preferCacheArg?: boolean)
             })
           } catch (err) {
             const msg = (err as Error).message
+            sendLogPhaseEnd(event.sender, sid, 'fail')
             throw new Error(msg.startsWith('exit ') ? `docker 操作失败（${msg}），详见日志` : msg)
           }
           }
+          sendLogPhaseEnd(event.sender, sid, 'ok')
         } finally {
           // 优雅更新：单服务重启完成后回收该服务的热备容器
-          if (hotSwap) await gracefulUpdateHook(variant, event.sender, sid, 'after', service)
+          if (hotSwap) {
+            sendLogPhase(event.sender, sid, '关闭备份服务')
+            await gracefulUpdateHook(variant, event.sender, sid, 'after', service)
+          }
           // 清理无子进程的标记条目（被中断会话保留的 stopRequested 存根）
           const entry = runningProcs.get(sid)
           if (entry && !entry.child) runningProcs.delete(sid)
@@ -3642,13 +3756,17 @@ ipcMain.handle('projects:appServicesStats', async (_e, preferCacheArg?: boolean)
 
       // 优雅更新：全部重启前先跑前置钩子拉起热备组承接流量（尽力而为），结束后后置回收
       const hotSwap = action === 'restart' && hotSwapOn(variant)
-      if (hotSwap) await gracefulUpdateHook(variant, event.sender, sid, 'before')
+      if (hotSwap) {
+        sendLogPhase(event.sender, sid, '启动备份服务')
+        await gracefulUpdateHook(variant, event.sender, sid, 'before')
+      }
       try {
           // 前置钩子被中断：跳过本次全部重启，finally 仍会回收热备组
           if (hotSwap && runningProcs.get(sid)?.stopRequested) {
             send('⏹ 已中断，跳过全部重启')
             return
           }
+          if (hotSwap) sendLogPhase(event.sender, sid, '全部重启')
           // 先 down：stop 与 restart 共用（restart 之后紧跟 up，等价"先 docker-compose down 再 up"全新重建）
           if (action === 'stop' || action === 'restart') {
           // 全部关闭：docker compose -p <项目名> -f <file> down（与全部启动的 up -d 对称，compose 文件逐个执行）
@@ -3670,6 +3788,7 @@ ipcMain.handle('projects:appServicesStats', async (_e, preferCacheArg?: boolean)
               send(`✓ ${fileName} 已全部关闭`)
             } catch (err) {
               const msg = (err as Error).message
+              sendLogPhaseEnd(event.sender, sid, 'fail')
               throw new Error(msg.startsWith('exit ') ? `docker compose down 失败（${msg}），详见日志` : msg)
             }
           }
@@ -3745,13 +3864,18 @@ ipcMain.handle('projects:appServicesStats', async (_e, preferCacheArg?: boolean)
             } catch (err) {
               const msg = (err as Error).message
               send(`✗ ${fileName} 启动失败：${msg}`)
+              sendLogPhaseEnd(event.sender, sid, 'fail')
               throw new Error(`docker compose up 失败（${msg}），详见日志`)
             }
           }
           }
+          sendLogPhaseEnd(event.sender, sid, 'ok')
       } finally {
         // 优雅更新：主流程结束后回收热备组
-        if (hotSwap) await gracefulUpdateHook(variant, event.sender, sid, 'after')
+        if (hotSwap) {
+          sendLogPhase(event.sender, sid, '关闭备份服务')
+          await gracefulUpdateHook(variant, event.sender, sid, 'after')
+        }
         // 清理无子进程的标记条目（被中断会话保留的 stopRequested 存根）
         const entry = runningProcs.get(sid)
         if (entry && !entry.child) runningProcs.delete(sid)
@@ -4791,6 +4915,60 @@ ipcMain.handle('projects:appServicesStats', async (_e, preferCacheArg?: boolean)
       }
       setHotSwap(variant, false)
       return { ok: true, data: false }
+    } catch (err) {
+      return { ok: false, error: (err as Error).message }
+    }
+  })
+
+  /**
+   * 应用服务「代码检测」开关（单体/微服务共用一个）：
+   * 开启 = 业务 .env 写入 CHECK_CODE=true；关闭 = 移除。
+   * 开启后 微服务按需/全量编译启动、单体服务编译启动 完成时自动执行
+   * maozi-cloud-deploy-service-check-code.sh（SonarQube 质量门禁，exit 0=通过 / 1=未通过）；
+   * 与接口不停机更新同时开启时在热备回收之后最后执行。状态持久化 .ui-state.json
+   */
+  ipcMain.handle('projects:checkCode', async (event, enable: boolean, sidArg?: string) => {
+    try {
+      const b = getBinding()
+      if (!b) throw new Error('尚未绑定项目')
+      const sid = validSid(sidArg ?? 'app-checkcode')
+      await businessEnvFileSet('CHECK_CODE', enable ? 'true' : null)
+      if (!event.sender.isDestroyed()) {
+        event.sender.send('projects:scriptLog', {
+          kind: 'line',
+          text: enable ? '✓ 已写入 CHECK_CODE=true 到业务 .env' : '✓ 已从业务 .env 移除 CHECK_CODE',
+          sid
+        })
+      }
+      setCheckCode(enable)
+      return { ok: true, data: enable }
+    } catch (err) {
+      return { ok: false, error: (err as Error).message }
+    }
+  })
+
+  /**
+   * 应用服务「接口全流程回归测试」开关（单体/微服务共用一个）：
+   * 开启 = 业务 .env 写入 REGRESSION_TEST=true；关闭 = 移除。
+   * 开启后 微服务按需/全量编译启动、单体服务编译启动 完成时自动执行
+   * maozi-cloud-deploy-service-regression-test.sh（Apifox 全流程回归，exit 0=通过 / 1=未通过）；
+   * 与接口不停机更新、代码检测同时开启时最后执行。状态持久化 .ui-state.json
+   */
+  ipcMain.handle('projects:regressionTest', async (event, enable: boolean, sidArg?: string) => {
+    try {
+      const b = getBinding()
+      if (!b) throw new Error('尚未绑定项目')
+      const sid = validSid(sidArg ?? 'app-regression')
+      await businessEnvFileSet('REGRESSION_TEST', enable ? 'true' : null)
+      if (!event.sender.isDestroyed()) {
+        event.sender.send('projects:scriptLog', {
+          kind: 'line',
+          text: enable ? '✓ 已写入 REGRESSION_TEST=true 到业务 .env' : '✓ 已从业务 .env 移除 REGRESSION_TEST',
+          sid
+        })
+      }
+      setRegressionTest(enable)
+      return { ok: true, data: enable }
     } catch (err) {
       return { ok: false, error: (err as Error).message }
     }

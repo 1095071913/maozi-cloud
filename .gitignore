@@ -51,6 +51,8 @@ target
 **/maozi-cloud-basic-promtail/data
 **/maozi-cloud-basic-prometheus/data
 **/maozi-cloud-basic-xxljob/data
+**/maozi-cloud-basic-sonarqube
+**/maozi-cloud-basic-sonarqube-db
 
 # 自动部署临时文件
 maozi-cloud-ai-service-build-docker.sh

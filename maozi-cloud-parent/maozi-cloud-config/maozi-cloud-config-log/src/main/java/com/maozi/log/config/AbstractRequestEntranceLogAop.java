@@ -160,7 +160,7 @@ public abstract class AbstractRequestEntranceLogAop {
             ErrorResult<?> errorResult = result.getErrorResult();
             // 业务错误使用 warn 级别，系统错误（含缺少错误详情的场景）使用 error 级别
             if (ObjectUtil.isNotNull(errorResult) && errorResult.autoIdentifyHttpCode().isBusinessError()) {
-                log.warn(LogUtil.convertLog(logs));
+                LogUtil.warn(log, logs);
             } else {
                 LogUtil.error(log, logs, ex);
             }

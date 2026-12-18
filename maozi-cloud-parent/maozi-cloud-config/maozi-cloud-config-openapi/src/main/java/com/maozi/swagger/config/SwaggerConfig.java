@@ -8,7 +8,6 @@
 package com.maozi.swagger.config;
 
 import com.maozi.common.CollectionUtil;
-import com.maozi.common.constant.AuthorizationConstant;
 import com.maozi.common.context.ApplicationEnvironmentContext;
 import com.maozi.common.properties.ApiWhitelistProperties;
 import io.swagger.v3.oas.models.Components;
@@ -26,6 +25,7 @@ import org.springdoc.core.customizers.OperationCustomizer;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpHeaders;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.method.HandlerMethod;
 
@@ -121,7 +121,7 @@ public class SwaggerConfig {
 
             // 为非白名单接口注入必填的 Authorization 请求头参数
             Parameter tokenHeader = new HeaderParameter()
-                    .name(AuthorizationConstant.AUTHORIZATION_HEADER)
+                    .name(HttpHeaders.AUTHORIZATION)
                     .example(AUTHORIZATION_VALUE)
                     .description("用户授权令牌")
                     .required(true)

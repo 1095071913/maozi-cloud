@@ -1,17 +1,18 @@
 package com.maozi.mvc.config.aop;
 
+import com.maozi.common.ObjectUtil;
 import com.maozi.common.WebUtil;
 import com.maozi.common.constant.LogTag;
 import com.maozi.common.context.ApplicationEnvironmentContext;
 import com.maozi.common.enums.LogCommonTypeEnum;
 import com.maozi.log.config.AbstractRequestEntranceLogAop;
+import jakarta.servlet.http.HttpServletRequest;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
 import org.springframework.stereotype.Component;
 
 import java.util.Map;
-import java.util.Objects;
 
 /**
  * REST 接口请求入口日志切面
@@ -89,6 +90,10 @@ public class RestRequestEntranceLogAop extends AbstractRequestEntranceLogAop {
      */
     @Override
     protected void requestLog(Map<String, String> logs) {
-        logs.put(LogTag.URL, Objects.requireNonNull(WebUtil.getRequest()).getRequestURL().toString());
+        HttpServletRequest request = WebUtil.getRequest();
+        if(ObjectUtil.isNotNull(request)){
+            logs.put(LogTag.URL, request.getRequestURL().toString());
+            logs.put(LogTag.METHOD, request.getMethod());
+        }
     }
 }

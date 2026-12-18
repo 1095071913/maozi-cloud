@@ -120,4 +120,9 @@ public final class WebUtil {
         return LOCAL_LOOPBACK_IP.equals(requestHost) ? LOCAL_IP : requestHost;
     }
 
+    public static String getRequestHost(HttpServletRequest request) {
+        String requestHost = JakartaServletUtil.getClientIP(request);
+        return LOCAL_LOOPBACK_IP.equals(requestHost) ? LOCAL_IP : requestHost;
+    }
+
 }

@@ -7,7 +7,7 @@ import java.util.Map;
 /**
  * 日志工具类
  * <p>
- * 封装统一的日志输出方法，支持 info/error 级别的字符串和 Map 格式日志，
+ * 封装统一的日志输出方法，支持 info/warn/error 级别的字符串和 Map 格式日志，
  * 以及日志格式化。
  * </p>
  *
@@ -56,6 +56,21 @@ public final class LogUtil {
     public static void info(Logger log, Map<String, String> content) {
         if (log.isInfoEnabled()) {
             log.info(LogUtil.convertLog(content));
+        }
+    }
+
+    /**
+     * 输出 warn 级别日志（Map 格式）
+     * <p>
+     * 输出前先判断 warn 级别是否开启，未开启时不做日志字符串的拼接。
+     * </p>
+     *
+     * @param log Logger 实例
+     * @param content 日志内容键值对
+     */
+    public static void warn(Logger log, Map<String, String> content) {
+        if (log.isWarnEnabled()) {
+            log.warn(LogUtil.convertLog(content));
         }
     }
 

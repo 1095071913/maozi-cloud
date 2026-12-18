@@ -4,11 +4,13 @@ import cn.hutool.extra.spring.SpringUtil;
 import com.maozi.oauth.token.config.authorization.password.PasswordAuthenticationConverter;
 import com.maozi.oauth.token.config.authorization.password.PasswordAuthenticationProvider;
 import com.maozi.oauth.token.config.authorization.refresh.RefreshTokenAuthenticationProvider;
+import com.maozi.oauth.token.config.filter.Oauth2RequestLogFilter;
 import com.maozi.oauth.token.config.handle.ClientAuthenticationEntryPoint;
 import com.maozi.oauth.token.config.handle.ClientAuthenticationFailureHandler;
 import com.maozi.oauth.token.config.handle.TokenRevocationSuccessHandler;
 import com.maozi.oauth.token.config.handle.UserAuthenticationFailureHandler;
 import com.maozi.oauth.token.config.handle.UserAuthenticationSuccessHandler;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -106,6 +108,33 @@ public class AuthorizationServerConfiguration {
         addCustomOauth2GrantAuthenticationProvider(http);
 
         return securityFilterChain;
+
+    }
+
+    /**
+     * 注册 OAuth2 端点请求日志过滤器
+     * <p>
+     * Spring Authorization Server 的 /oauth2/* 端点由 Security 过滤器链内的端点过滤器
+     * 直接处理并写出响应，不会进入 DispatcherServlet，Spring MVC 拦截器对其不生效，
+     * 故以 Servlet Filter 形式拦截并记录请求信息（方法、URL、IP、Basic 凭证、表单参数）。
+     * </p>
+     *
+     * @return FilterRegistrationBean 过滤器注册对象
+     */
+    @Bean
+    public FilterRegistrationBean<Oauth2RequestLogFilter> oauth2RequestLogFilter() {
+
+        FilterRegistrationBean<Oauth2RequestLogFilter> registration =
+                new FilterRegistrationBean<>(new Oauth2RequestLogFilter());
+
+        // 仅拦截授权服务器 /oauth2/* 端点
+        registration.addUrlPatterns("/oauth2/*");
+
+        // 需在 Spring Security 过滤器链（默认 order 为 -100）之前执行：
+        // 令牌端点被端点过滤器直接响应后不再继续过滤器链，靠后注册将无法记录日志
+        registration.setOrder(-200);
+
+        return registration;
 
     }
 

@@ -3,6 +3,7 @@ package com.maozi.mvc.config.metrics;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.undertow.Undertow;
+import jakarta.annotation.Nonnull;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.web.context.WebServerInitializedEvent;
 import org.springframework.boot.web.embedded.undertow.UndertowWebServer;
@@ -37,6 +38,45 @@ import org.xnio.management.XnioWorkerMXBean;
 @Configuration
 public class UndertowThreadPoolMetricsConfig implements ApplicationListener<WebServerInitializedEvent> {
 
+	/** 指标名：当前工作线程数 */
+	private static final String METRIC_POOL_SIZE = "undertow.worker.pool.size";
+
+	/** 指标名：核心工作线程数 */
+	private static final String METRIC_CORE_THREADS = "undertow.worker.core.threads";
+
+	/** 指标名：最大工作线程数 */
+	private static final String METRIC_MAX_THREADS = "undertow.worker.max.threads";
+
+	/** 指标名：IO 线程数 */
+	private static final String METRIC_IO_THREADS = "undertow.worker.io.threads";
+
+	/** 指标名：线程池队列中等待执行的任务数 */
+	private static final String METRIC_QUEUE_SIZE = "undertow.worker.queue.size";
+
+	/** 指标描述：当前工作线程数 */
+	private static final String DESCRIPTION_POOL_SIZE = "Undertow XNIO worker current thread count";
+
+	/** 指标描述：核心工作线程数 */
+	private static final String DESCRIPTION_CORE_THREADS = "Undertow XNIO worker core thread count";
+
+	/** 指标描述：最大工作线程数 */
+	private static final String DESCRIPTION_MAX_THREADS = "Undertow XNIO worker max thread count";
+
+	/** 指标描述：IO 线程数 */
+	private static final String DESCRIPTION_IO_THREADS = "Undertow XNIO IO thread count";
+
+	/** 指标描述：线程池队列中等待执行的任务数 */
+	private static final String DESCRIPTION_QUEUE_SIZE = "Undertow XNIO worker queue size";
+
+	/** 指标标签键：工作线程池名称 */
+	private static final String TAG_WORKER = "worker";
+
+	/** 指标单位：线程数 */
+	private static final String UNIT_THREADS = "threads";
+
+	/** 指标单位：任务数 */
+	private static final String UNIT_TASKS = "tasks";
+
 	/** 监控指标注册中心，由 Spring Boot Actuator 自动装配提供，未引入 Actuator 的服务为空 */
 	private final ObjectProvider<MeterRegistry> meterRegistryProvider;
 
@@ -55,7 +95,7 @@ public class UndertowThreadPoolMetricsConfig implements ApplicationListener<WebS
 	 * @param event Web 服务器初始化事件
 	 */
 	@Override
-	public void onApplicationEvent(WebServerInitializedEvent event) {
+	public void onApplicationEvent(@Nonnull WebServerInitializedEvent event) {
 
 		// 未接入监控体系（无 Actuator）时直接跳过
 		MeterRegistry meterRegistry = meterRegistryProvider.getIfAvailable();
@@ -82,29 +122,29 @@ public class UndertowThreadPoolMetricsConfig implements ApplicationListener<WebS
 		String workerName = worker.getName();
 
 		// 当前工作线程数
-		Gauge.builder("undertow.worker.pool.size", workerMetrics, XnioWorkerMXBean::getWorkerPoolSize)
-				.baseUnit("threads").tag("worker", workerName)
-				.description("Undertow XNIO worker current thread count").register(meterRegistry);
+		Gauge.builder(METRIC_POOL_SIZE, workerMetrics, XnioWorkerMXBean::getWorkerPoolSize)
+				.baseUnit(UNIT_THREADS).tag(TAG_WORKER, workerName)
+				.description(DESCRIPTION_POOL_SIZE).register(meterRegistry);
 
 		// 核心工作线程数
-		Gauge.builder("undertow.worker.core.threads", workerMetrics, XnioWorkerMXBean::getCoreWorkerPoolSize)
-				.baseUnit("threads").tag("worker", workerName)
-				.description("Undertow XNIO worker core thread count").register(meterRegistry);
+		Gauge.builder(METRIC_CORE_THREADS, workerMetrics, XnioWorkerMXBean::getCoreWorkerPoolSize)
+				.baseUnit(UNIT_THREADS).tag(TAG_WORKER, workerName)
+				.description(DESCRIPTION_CORE_THREADS).register(meterRegistry);
 
 		// 最大工作线程数
-		Gauge.builder("undertow.worker.max.threads", workerMetrics, XnioWorkerMXBean::getMaxWorkerPoolSize)
-				.baseUnit("threads").tag("worker", workerName)
-				.description("Undertow XNIO worker max thread count").register(meterRegistry);
+		Gauge.builder(METRIC_MAX_THREADS, workerMetrics, XnioWorkerMXBean::getMaxWorkerPoolSize)
+				.baseUnit(UNIT_THREADS).tag(TAG_WORKER, workerName)
+				.description(DESCRIPTION_MAX_THREADS).register(meterRegistry);
 
 		// IO 线程数（固定配置值，用于网络事件轮询）
-		Gauge.builder("undertow.worker.io.threads", workerMetrics, XnioWorkerMXBean::getIoThreadCount)
-				.baseUnit("threads").tag("worker", workerName)
-				.description("Undertow XNIO IO thread count").register(meterRegistry);
+		Gauge.builder(METRIC_IO_THREADS, workerMetrics, XnioWorkerMXBean::getIoThreadCount)
+				.baseUnit(UNIT_THREADS).tag(TAG_WORKER, workerName)
+				.description(DESCRIPTION_IO_THREADS).register(meterRegistry);
 
 		// 线程池队列中等待执行的任务数
-		Gauge.builder("undertow.worker.queue.size", workerMetrics, XnioWorkerMXBean::getWorkerQueueSize)
-				.baseUnit("tasks").tag("worker", workerName)
-				.description("Undertow XNIO worker queue size").register(meterRegistry);
+		Gauge.builder(METRIC_QUEUE_SIZE, workerMetrics, XnioWorkerMXBean::getWorkerQueueSize)
+				.baseUnit(UNIT_TASKS).tag(TAG_WORKER, workerName)
+				.description(DESCRIPTION_QUEUE_SIZE).register(meterRegistry);
 
 	}
 

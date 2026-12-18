@@ -31,6 +31,9 @@ import reactor.core.scheduler.Schedulers;
 @Configuration
 public class WebFluxThreadPoolMetricsConfig {
 
+    /** URI 标签未知占位值 */
+    private static final String UNKNOWN = "UNKNOWN";
+
 	/** 路径模板通配后缀（如 /a/b/**） */
 	private static final String PATH_WILDCARD_SUFFIX = "/**";
 
@@ -76,7 +79,7 @@ public class WebFluxThreadPoolMetricsConfig {
 	private static String normalizeUri(String uri) {
 
 		if (uri == null || uri.isEmpty()) {
-			return "UNKNOWN";
+			return UNKNOWN;
 		}
 
 		String[] pathSection = uri.split(SymbolConstant.SLASH);

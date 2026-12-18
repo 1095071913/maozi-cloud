@@ -97,6 +97,87 @@ public class NativeMemoryMetricsConfig {
     /** 指标刷新间隔（秒）：NMT 采集有解析成本，30 秒足够监控粒度 */
     private static final long REFRESH_INTERVAL_SECONDS = 30;
 
+    /** 首次采集延迟（秒） */
+    private static final long INITIAL_DELAY_SECONDS = 5;
+
+    /** 指标名：NMT 总 committed 内存 */
+    private static final String METRIC_NATIVE_TOTAL = "jvm.native.total.committed";
+
+    /** 指标名前缀：JVM 原生内存各类别 committed 指标 */
+    private static final String NATIVE_METRIC_PREFIX = "jvm.native.";
+
+    /** 指标名后缀：committed 内存 */
+    private static final String COMMITTED_METRIC_SUFFIX = ".committed";
+
+    /** 指标名：容器当前内存用量 */
+    private static final String METRIC_CONTAINER_CURRENT = "container.memory.current";
+
+    /** 指标名：容器匿名内存 */
+    private static final String METRIC_CONTAINER_ANON = "container.memory.anon";
+
+    /** 指标名：容器文件缓存 */
+    private static final String METRIC_CONTAINER_FILE = "container.memory.file";
+
+    /** 指标单位：字节 */
+    private static final String UNIT_BYTES = "bytes";
+
+    /** 指标描述：NMT 总 committed 内存 */
+    private static final String DESCRIPTION_NATIVE_TOTAL = "NMT total committed memory";
+
+    /** 指标描述前缀：NMT 各类别 committed 内存 */
+    private static final String DESCRIPTION_NATIVE_CATEGORY_PREFIX = "NMT committed memory: ";
+
+    /** 指标描述：容器当前内存用量 */
+    private static final String DESCRIPTION_CONTAINER_CURRENT = "Container cgroup memory usage";
+
+    /** 指标描述：容器匿名内存 */
+    private static final String DESCRIPTION_CONTAINER_ANON = "Container anonymous memory";
+
+    /** 指标描述：容器文件缓存 */
+    private static final String DESCRIPTION_CONTAINER_FILE = "Container page cache";
+
+    /** NMT 未开启时摘要输出中的标记文本 */
+    private static final String NMT_DISABLED_MARKER = "not enabled";
+
+    /** 诊断命令 MBean 的 ObjectName 字符串 */
+    private static final String DIAGNOSTIC_COMMAND_OBJECT_NAME = "com.sun.management:type=DiagnosticCommand";
+
+    /** 诊断命令操作名（参数为子命令数组，null 即默认 summary） */
+    private static final String VM_NATIVE_MEMORY_OPERATION = "vmNativeMemory";
+
+    /** cgroup memory.stat 匿名内存键名 */
+    private static final String CGROUP_STAT_KEY_ANON = "anon";
+
+    /** cgroup memory.stat 文件缓存键名 */
+    private static final String CGROUP_STAT_KEY_FILE = "file";
+
+    /** cgroup memory.stat 行内键值分隔符 */
+    private static final String CGROUP_STAT_SEPARATOR = " ";
+
+    /** cgroup 数值文件不可读时的返回值 */
+    private static final long CGROUP_READ_FAILURE = -1L;
+
+    /** 采集线程名 */
+    private static final String THREAD_NAME = "native-memory-metrics";
+
+    /** 采集异常文案：无异常 */
+    private static final String ERROR_NONE = "none";
+
+    /** NMT 输出单位：GB */
+    private static final String UNIT_GB = "GB";
+
+    /** NMT 输出单位：MB */
+    private static final String UNIT_MB = "MB";
+
+    /** KB 换算字节数 */
+    private static final long BYTES_PER_KB = 1024L;
+
+    /** MB 换算字节数 */
+    private static final long BYTES_PER_MB = BYTES_PER_KB * BYTES_PER_KB;
+
+    /** GB 换算字节数 */
+    private static final long BYTES_PER_GB = BYTES_PER_MB * BYTES_PER_KB;
+
     /** 指标注册中心（可能缺失，由 Actuator 提供） */
     private final ObjectProvider<MeterRegistry> meterRegistryProvider;
 
@@ -108,7 +189,7 @@ public class NativeMemoryMetricsConfig {
 
     static {
         try {
-            DIAGNOSTIC_COMMAND = new ObjectName("com.sun.management:type=DiagnosticCommand");
+            DIAGNOSTIC_COMMAND = new ObjectName(DIAGNOSTIC_COMMAND_OBJECT_NAME);
         } catch (Exception e) {
             // ObjectName 格式固定，不会失败；此处兜底转运行时异常以满足 final 语义
             throw new IllegalStateException(e);
@@ -130,22 +211,22 @@ public class NativeMemoryMetricsConfig {
             return;
         }
 
-        registerGauge(meterRegistry, "jvm.native.total.committed", "bytes", "NMT total committed memory");
+        registerGauge(meterRegistry, METRIC_NATIVE_TOTAL, UNIT_BYTES, DESCRIPTION_NATIVE_TOTAL);
         NMT_CATEGORY_METRIC_NAMES.values().forEach(category ->
-                registerGauge(meterRegistry, "jvm.native." + category + ".committed", "bytes",
-                        "NMT committed memory: " + category));
-        registerGauge(meterRegistry, "container.memory.current", "bytes", "Container cgroup memory usage");
-        registerGauge(meterRegistry, "container.memory.anon", "bytes", "Container anonymous memory");
-        registerGauge(meterRegistry, "container.memory.file", "bytes", "Container page cache");
+                registerGauge(meterRegistry, NATIVE_METRIC_PREFIX + category + COMMITTED_METRIC_SUFFIX, UNIT_BYTES,
+                        DESCRIPTION_NATIVE_CATEGORY_PREFIX + category));
+        registerGauge(meterRegistry, METRIC_CONTAINER_CURRENT, UNIT_BYTES, DESCRIPTION_CONTAINER_CURRENT);
+        registerGauge(meterRegistry, METRIC_CONTAINER_ANON, UNIT_BYTES, DESCRIPTION_CONTAINER_ANON);
+        registerGauge(meterRegistry, METRIC_CONTAINER_FILE, UNIT_BYTES, DESCRIPTION_CONTAINER_FILE);
 
         // 守护单线程周期采集：监控数据允许丢失，不阻塞关闭流程
         scheduler = Executors.newSingleThreadScheduledExecutor(runnable -> {
-            Thread thread = new Thread(runnable, "native-memory-metrics");
+            Thread thread = new Thread(runnable, THREAD_NAME);
             thread.setDaemon(true);
             return thread;
         });
         scheduler.scheduleWithFixedDelay(this::refresh,
-                5, REFRESH_INTERVAL_SECONDS, TimeUnit.SECONDS);
+                INITIAL_DELAY_SECONDS, REFRESH_INTERVAL_SECONDS, TimeUnit.SECONDS);
     }
 
     /**
@@ -188,7 +269,7 @@ public class NativeMemoryMetricsConfig {
     }
 
     /** 最近一次采集异常（经指标暴露，便于诊断采集器自身问题） */
-    private volatile String lastError = "none";
+    private volatile String lastError = ERROR_NONE;
 
     /**
      * 采集 NMT 各类别 committed 内存（需 JVM 启用 -XX:NativeMemoryTracking=summary）
@@ -198,7 +279,7 @@ public class NativeMemoryMetricsConfig {
         Object result;
         try {
             // vmNativeMemory 操作仅一个 String[] 参数（summary/baseline/diff 等子命令），null 即默认 summary
-            result = server.invoke(DIAGNOSTIC_COMMAND, "vmNativeMemory",
+            result = server.invoke(DIAGNOSTIC_COMMAND, VM_NATIVE_MEMORY_OPERATION,
                     new Object[]{null},
                     new String[]{String[].class.getName()});
         } catch (Exception e) {
@@ -206,20 +287,20 @@ public class NativeMemoryMetricsConfig {
         }
 
         String text = String.valueOf(result);
-        if (text.contains("not enabled")) {
+        if (text.contains(NMT_DISABLED_MARKER)) {
             return;
         }
 
         Matcher total = NMT_TOTAL_PATTERN.matcher(text);
         if (total.find()) {
-            updateValue("jvm.native.total.committed", total, text);
+            updateValue(METRIC_NATIVE_TOTAL, total, text);
         }
 
         Matcher category = NMT_CATEGORY_PATTERN.matcher(text);
         while (category.find()) {
             String metricName = NMT_CATEGORY_METRIC_NAMES.get(category.group(1).trim());
             if (metricName != null) {
-                updateValue("jvm.native." + metricName + ".committed", category, text);
+                updateValue(NATIVE_METRIC_PREFIX + metricName + COMMITTED_METRIC_SUFFIX, category, text);
             }
         }
     }
@@ -229,16 +310,16 @@ public class NativeMemoryMetricsConfig {
      */
     private void refreshContainerMemory() {
         long current = readCgroupValue(CGROUP_MEMORY_CURRENT_V2, CGROUP_MEMORY_CURRENT_V1);
-        if (current >= 0) {
-            gaugeValues.get("container.memory.current").set(current);
+        if (current != CGROUP_READ_FAILURE) {
+            gaugeValues.get(METRIC_CONTAINER_CURRENT).set(current);
         }
 
         Path statFile = Files.isReadable(CGROUP_MEMORY_STAT_V2) ? CGROUP_MEMORY_STAT_V2 : CGROUP_MEMORY_STAT_V1;
         if (Files.isReadable(statFile)) {
-            Map<String, Long> stat = new HashMap<>(4);
+            Map<String, Long> stat = new HashMap<>();
             try {
                 for (String line : Files.readAllLines(statFile)) {
-                    String[] pair = line.split(" ");
+                    String[] pair = line.split(CGROUP_STAT_SEPARATOR);
                     if (pair.length == 2) {
                         stat.put(pair[0], Long.parseLong(pair[1]));
                     }
@@ -246,13 +327,13 @@ public class NativeMemoryMetricsConfig {
             } catch (IOException | NumberFormatException e) {
                 return;
             }
-            Long anon = stat.get("anon");
+            Long anon = stat.get(CGROUP_STAT_KEY_ANON);
             if (anon != null) {
-                gaugeValues.get("container.memory.anon").set(anon);
+                gaugeValues.get(METRIC_CONTAINER_ANON).set(anon);
             }
-            Long file = stat.get("file");
+            Long file = stat.get(CGROUP_STAT_KEY_FILE);
             if (file != null) {
-                gaugeValues.get("container.memory.file").set(file);
+                gaugeValues.get(METRIC_CONTAINER_FILE).set(file);
             }
         }
     }
@@ -267,9 +348,9 @@ public class NativeMemoryMetricsConfig {
     private void updateValue(String metricName, Matcher matcher, String text) {
         long amount = Long.parseLong(matcher.group(matcher.groupCount() - 1));
         String unit = matcher.group(matcher.groupCount());
-        long bytes = "GB".equals(unit) ? amount * 1024 * 1024 * 1024
-                : "MB".equals(unit) ? amount * 1024 * 1024
-                : amount * 1024;
+        long bytes = UNIT_GB.equals(unit) ? amount * BYTES_PER_GB
+                : UNIT_MB.equals(unit) ? amount * BYTES_PER_MB
+                : amount * BYTES_PER_KB;
         AtomicLong value = gaugeValues.get(metricName);
         if (value != null) {
             value.set(bytes);
@@ -293,7 +374,7 @@ public class NativeMemoryMetricsConfig {
                 // 尝试下一个候选路径
             }
         }
-        return -1;
+        return CGROUP_READ_FAILURE;
     }
 
 }

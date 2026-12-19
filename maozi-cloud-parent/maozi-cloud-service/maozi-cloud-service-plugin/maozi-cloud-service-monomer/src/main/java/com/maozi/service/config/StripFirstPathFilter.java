@@ -133,15 +133,32 @@ public class StripFirstPathFilter extends OncePerRequestFilter {
 
         // 遍历已规范化的排除前缀，命中 /prefix 本身或 /prefix/... 子路径则不裁剪
         for (String normalized : normalizedExcludedPrefixes) {
-            if (pathWithinApp.equals(normalized)
-                    || (pathWithinApp.startsWith(normalized)
-                    && pathWithinApp.charAt(normalized.length()) == SymbolConstant.SLASH_CHAR)) {
+            if (isExcludedPrefix(pathWithinApp, normalized)) {
                 return false;
             }
         }
 
         return true;
 
+    }
+
+    /**
+     * 判断路径是否命中排除前缀
+     * <p>
+     * 命中规则：路径与前缀完全相等（前缀本身），
+     * 或路径以前缀开头且前缀后紧跟路径分隔符（前缀的子路径）。
+     * </p>
+     *
+     * @param pathWithinApp 应用内相对路径
+     * @param normalized    已规范化的排除前缀
+     * @return true 表示命中排除前缀
+     */
+    private boolean isExcludedPrefix(String pathWithinApp, String normalized) {
+        if (pathWithinApp.equals(normalized)) {
+            return true;
+        }
+        return pathWithinApp.startsWith(normalized)
+                && pathWithinApp.charAt(normalized.length()) == SymbolConstant.SLASH_CHAR;
     }
 
     /**

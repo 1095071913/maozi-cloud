@@ -434,5 +434,23 @@ public class FlowControllerV1 extends AbstractFlowRuleController {
         public void setMaxQueueingTimeMs(Integer maxQueueingTimeMs) {
             this.maxQueueingTimeMs = maxQueueingTimeMs;
         }
+
+        /** 输出全部属性，便于日志排查与问题定位。 */
+        @Override
+        public String toString() {
+            return "FlowRuleUpdateParam{"
+                    + "id=" + id
+                    + ", app='" + app + '\''
+                    + ", limitApp='" + limitApp + '\''
+                    + ", resource='" + resource + '\''
+                    + ", grade=" + grade
+                    + ", count=" + count
+                    + ", strategy=" + strategy
+                    + ", refResource='" + refResource + '\''
+                    + ", controlBehavior=" + controlBehavior
+                    + ", warmUpPeriodSec=" + warmUpPeriodSec
+                    + ", maxQueueingTimeMs=" + maxQueueingTimeMs
+                    + '}';
+        }
     }
 }

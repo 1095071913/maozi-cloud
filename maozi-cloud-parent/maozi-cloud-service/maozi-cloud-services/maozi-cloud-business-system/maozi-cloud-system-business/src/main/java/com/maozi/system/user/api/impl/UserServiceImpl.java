@@ -84,6 +84,9 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, UserDO> impleme
     /** 状态参数的资源名称，用于异常提示信息 */
     private static final String RESOURCE_SUFFIX_STATUS = "状态";
 
+    /** 参数校验提示语：用户名不能为空白（不再拼接资源名前缀，避免出现“用户用户名”的重复文案） */
+    private static final String USERNAME_NOT_BLANK_MESSAGE = "用户名不能为空白";
+
     /** 密码编码器（DelegatingPasswordEncoder，默认 {bcrypt} 算法），用于密码加密与比对校验 */
     private static final PasswordEncoder PASSWORD_ENCODER =
             PasswordEncoderFactories.createDelegatingPasswordEncoder();
@@ -197,7 +200,7 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, UserDO> impleme
 
             // 用户名传入为纯空白串时直接拦截，避免绕过唯一性校验后写入数据库
             ObjectUtil.checkConditionThrowError(ObjectUtil.isNull(username) || StringUtils.isNotBlank(username),
-                    SystemErrorCode.PARAM_ERROR, getResourceName() + "用户名不能为空白");
+                    SystemErrorCode.PARAM_ERROR, USERNAME_NOT_BLANK_MESSAGE);
 
             if (ObjectUtil.isNotNull(clientId) && StringUtils.isNotBlank(username)) {
 

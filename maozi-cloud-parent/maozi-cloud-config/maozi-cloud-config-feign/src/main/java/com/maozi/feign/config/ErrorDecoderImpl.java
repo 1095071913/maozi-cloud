@@ -4,6 +4,7 @@ import com.maozi.common.ObjectUtil;
 import com.maozi.common.result.error.exception.BusinessResultException;
 import feign.Response;
 import feign.Util;
+import feign.codec.ErrorDecoder;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -20,7 +21,7 @@ import java.nio.charset.StandardCharsets;
  * @date 2026/11/08
  */
 @Component
-public class ErrorDecoder implements feign.codec.ErrorDecoder {
+public class ErrorDecoderImpl implements ErrorDecoder {
 
     /**
      * 解码错误响应

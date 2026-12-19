@@ -151,6 +151,9 @@ public class NativeMemoryMetricsConfig {
     /** 诊断命令操作名（参数为子命令数组，null 即默认 summary） */
     private static final String VM_NATIVE_MEMORY_OPERATION = "vmNativeMemory";
 
+    /** cgroup memory.stat 解析 Map 的初始容量（v2 键数约 30，按手册公式 30/0.75+1≈41 向上取整为 64，避免扩容） */
+    private static final int CGROUP_STAT_INITIAL_CAPACITY = 64;
+
     /** cgroup memory.stat 匿名内存键名 */
     private static final String CGROUP_STAT_KEY_ANON = "anon";
 
@@ -327,7 +330,7 @@ public class NativeMemoryMetricsConfig {
 
         Path statFile = Files.isReadable(CGROUP_MEMORY_STAT_V2) ? CGROUP_MEMORY_STAT_V2 : CGROUP_MEMORY_STAT_V1;
         if (Files.isReadable(statFile)) {
-            Map<String, Long> stat = new HashMap<>();
+            Map<String, Long> stat = new HashMap<>(CGROUP_STAT_INITIAL_CAPACITY);
             try {
                 for (String line : Files.readAllLines(statFile)) {
                     String[] pair = line.split(CGROUP_STAT_SEPARATOR);

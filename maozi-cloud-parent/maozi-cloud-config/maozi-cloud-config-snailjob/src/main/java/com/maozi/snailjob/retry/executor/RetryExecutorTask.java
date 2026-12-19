@@ -105,7 +105,7 @@ public class RetryExecutorTask implements ExecutorMethod {
         if (EnvironmentUtil.notEnvironment(EnvironmentTypeEnum.PROD)) {
             param = Arrays.toString(retryParam.getData());
         }
-        
+
         try {
 
             // 标记远程重试流量并恢复链路上下文（置于 try 内确保异常时由 finally 清理）
@@ -132,20 +132,13 @@ public class RetryExecutorTask implements ExecutorMethod {
 
         } catch (Throwable e) {
 
-            // 仅解包反射调用的目标异常（InvocationTargetException）；
-            // 其余异常（如带原因的业务异常）保留自身，避免丢失外层上下文
-            Throwable cause = e;
-            if (e instanceof InvocationTargetException invocationTargetException) {
-                Throwable targetException = invocationTargetException.getTargetException();
-                if (Objects.nonNull(targetException)) {
-                    cause = targetException;
-                }
-            }
+            // 仅解包反射调用的目标异常，其余异常保留自身（见 unwrapTargetException 说明）
+            Throwable cause = unwrapTargetException(e);
 
             // 异常时无论环境均记录请求参数
             ex = cause;
-            
-            if(ObjectUtil.isNull(param)) {
+
+            if (ObjectUtil.isNull(param)) {
                 param = Arrays.toString(retryParam.getData());
             }
             logs.put(LogTag.PARAM, param);
@@ -160,32 +153,63 @@ public class RetryExecutorTask implements ExecutorMethod {
             throw new IllegalStateException("远程重试方法执行失败: " + cause.getMessage(), cause);
 
         } finally {
-
-            // 日志输出与上下文清理分离：无论日志输出是否异常，都清理重试流量标记与链路上下文
-            try {
-
-                // 记录本次请求过程中执行的 SQL 日志（从 ThreadLocal 中获取）
-                StringBuilder sqlLog = SqlLogContext.CONTEXT.get();
-                if (ObjectUtil.isNotNull(sqlLog)) {
-                    logs.put(LogTag.SQL, sqlLog.toString());
-                }
-
-                // 存在异常描述时以 error 级别输出日志，否则以 info 级别输出日志
-                LogUtil.log(log, ObjectUtil.isNotNull(ex), logs, ex);
-
-            } catch (Exception logEx) {
-                // 日志输出异常不得覆盖原始业务异常，仅降级记录
-                log.warn("Output retry executor log failed", logEx);
-            } finally {
-                // 清理重试流量标记与链路上下文
-                RetryContextHolder.clear();
-                AbstractRequestContextHolder.clearContext();
-            }
-
+            outputLogAndClearContext(logs, ex);
         }
 
         return true;
 
+    }
+
+    /**
+     * 解包反射调用的目标异常
+     * <p>
+     * 仅解包 {@link InvocationTargetException} 的目标异常（目标异常为 null 时保留原异常）；
+     * 其余异常（如带原因的业务异常）原样返回，避免丢失外层上下文。
+     * </p>
+     *
+     * @param e 拦截到的原始异常
+     * @return 解包后的实际异常
+     */
+    private Throwable unwrapTargetException(Throwable e) {
+        if (e instanceof InvocationTargetException invocationTargetException) {
+            Throwable targetException = invocationTargetException.getTargetException();
+            if (Objects.nonNull(targetException)) {
+                return targetException;
+            }
+        }
+        return e;
+    }
+
+    /**
+     * 输出入口日志并清理线程上下文
+     * <p>
+     * 日志输出与上下文清理分离：无论日志输出是否异常，都清理重试流量标记与链路上下文，
+     * 防止线程复用污染正常流量。
+     * </p>
+     *
+     * @param logs 日志信息集合
+     * @param ex   执行异常，null 表示执行成功
+     */
+    private void outputLogAndClearContext(Map<String, String> logs, Throwable ex) {
+        try {
+
+            // 记录本次请求过程中执行的 SQL 日志（从 ThreadLocal 中获取）
+            StringBuilder sqlLog = SqlLogContext.CONTEXT.get();
+            if (ObjectUtil.isNotNull(sqlLog)) {
+                logs.put(LogTag.SQL, sqlLog.toString());
+            }
+
+            // 存在异常描述时以 error 级别输出日志，否则以 info 级别输出日志
+            LogUtil.log(log, ObjectUtil.isNotNull(ex), logs, ex);
+
+        } catch (Exception logEx) {
+            // 日志输出异常不得覆盖原始业务异常，仅降级记录
+            log.warn("Output retry executor log failed", logEx);
+        } finally {
+            // 清理重试流量标记与链路上下文
+            RetryContextHolder.clear();
+            AbstractRequestContextHolder.clearContext();
+        }
     }
 
     /**

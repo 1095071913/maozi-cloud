@@ -37,6 +37,15 @@ public class ConfigServiceImpl extends BaseServiceImpl<ConfigMapper, ConfigDO> i
     /** 资源名称后缀：类型，用于异常提示信息 */
     private static final String RESOURCE_SUFFIX_TYPE = "类型";
 
+    /** 参数校验提示语后缀：名称不能为空 */
+    private static final String NAME_NOT_EMPTY_SUFFIX = "名称不能为空";
+
+    /** 参数校验提示语后缀：名称不能为空白 */
+    private static final String NAME_NOT_BLANK_SUFFIX = "名称不能为空白";
+
+    /** 参数校验提示语后缀：不能为空 */
+    private static final String NOT_EMPTY_SUFFIX = "不能为空";
+
     /**
      * 获取资源名称
      *
@@ -59,7 +68,7 @@ public class ConfigServiceImpl extends BaseServiceImpl<ConfigMapper, ConfigDO> i
 
         // 配置名称为 null 或空白串时均视为参数非法（空白串会发起无效数据库查询）
         ObjectUtil.checkConditionThrowError(StringUtils.isNotBlank(name),
-                SystemErrorCode.PARAM_ERROR, getResourceName() + "名称不能为空");
+                SystemErrorCode.PARAM_ERROR, getResourceName() + NAME_NOT_EMPTY_SUFFIX);
 
         LambdaQueryWrapper<ConfigDO> wrapper = Wrappers.lambdaQuery();
 
@@ -90,7 +99,7 @@ public class ConfigServiceImpl extends BaseServiceImpl<ConfigMapper, ConfigDO> i
 
         // 配置类型为 null 或空白串时均视为参数非法（空白串会发起无效数据库查询）
         ObjectUtil.checkConditionThrowError(StringUtils.isNotBlank(type),
-                SystemErrorCode.PARAM_ERROR, getResourceName() + RESOURCE_SUFFIX_TYPE + "不能为空");
+                SystemErrorCode.PARAM_ERROR, getResourceName() + RESOURCE_SUFFIX_TYPE + NOT_EMPTY_SUFFIX);
 
         LambdaQueryWrapper<ConfigDO> wrapper = Wrappers.lambdaQuery();
 
@@ -126,7 +135,7 @@ public class ConfigServiceImpl extends BaseServiceImpl<ConfigMapper, ConfigDO> i
         // 名称传入为非空的空白串时拦截：否则会绕过唯一性校验并将非法名称写入数据库
         String name = param.getName();
         ObjectUtil.checkConditionThrowError(ObjectUtil.isNull(name) || StringUtils.isNotBlank(name),
-                SystemErrorCode.PARAM_ERROR, getResourceName() + "名称不能为空白");
+                SystemErrorCode.PARAM_ERROR, getResourceName() + NAME_NOT_BLANK_SUFFIX);
 
         // 传入配置名称时校验唯一性，更新时排除自身记录
         if (StringUtils.isNotBlank(name)) {

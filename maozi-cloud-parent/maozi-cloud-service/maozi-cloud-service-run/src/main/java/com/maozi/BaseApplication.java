@@ -439,7 +439,8 @@ public class BaseApplication {
 
         String urlStr = location.toString();
 
-        // 场景1：jar 包运行（包括传统 jar 和 Spring Boot 3 nested jar），形如 jar:file:/path/to/app.jar!/ 或 jar:nested:/path/to/app.jar/!BOOT-INF/classes/!/
+        // 场景1：jar 包运行（包括传统 jar 和 Spring Boot 3 nested jar），
+        // 形如 jar:file:/path/to/app.jar!/ 或 jar:nested:/path/to/app.jar/!BOOT-INF/classes/!/
         int jarEndIndex = urlStr.indexOf(JAR_SUFFIX);
         if (jarEndIndex != -1) {
             // 截取 URL 开头至 .jar 结束（含 .jar）的部分

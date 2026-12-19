@@ -16,8 +16,8 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.regex.Matcher;
@@ -230,8 +230,8 @@ public class NativeMemoryMetricsConfig {
         registerGauge(meterRegistry, METRIC_CONTAINER_ANON, UNIT_BYTES, DESCRIPTION_CONTAINER_ANON);
         registerGauge(meterRegistry, METRIC_CONTAINER_FILE, UNIT_BYTES, DESCRIPTION_CONTAINER_FILE);
 
-        // 守护单线程周期采集：监控数据允许丢失，不阻塞关闭流程
-        scheduler = Executors.newSingleThreadScheduledExecutor(runnable -> {
+        // 守护单线程周期采集：监控数据允许丢失，不阻塞关闭流程（手册禁用 Executors 创建线程池，改用 ScheduledThreadPoolExecutor）
+        scheduler = new ScheduledThreadPoolExecutor(1, runnable -> {
             Thread thread = new Thread(runnable, THREAD_NAME);
             thread.setDaemon(true);
             return thread;

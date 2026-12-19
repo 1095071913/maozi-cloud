@@ -78,7 +78,8 @@ public class RequiresPermissionConfig {
      * 方法未声明注解时返回 {@code null} 表示跳过，交由其他鉴权机制处理。
      * </p>
      */
-    private static final class RequiresPermissionAuthorizationManager implements AuthorizationManager<MethodInvocation> {
+    private static final class RequiresPermissionAuthorizationManager
+            implements AuthorizationManager<MethodInvocation> {
 
         /**
          * 校验当前认证信息是否拥有注解声明的任一权限
@@ -90,7 +91,8 @@ public class RequiresPermissionConfig {
         @Override
         public AuthorizationDecision check(Supplier<Authentication> authentication, MethodInvocation methodInvocation) {
 
-            RequiresPermission requiresPermission = AnnotationUtils.findAnnotation(methodInvocation.getMethod(), RequiresPermission.class);
+            RequiresPermission requiresPermission =
+                    AnnotationUtils.findAnnotation(methodInvocation.getMethod(), RequiresPermission.class);
             if (requiresPermission == null) {
                 return null;
             }

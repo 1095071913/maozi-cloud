@@ -48,4 +48,13 @@ public abstract class BasePatternItemEntity {
     public void setMatchStrategy(Integer matchStrategy) {
         this.matchStrategy = matchStrategy;
     }
+
+    /** 返回实体的字符串表示，便于日志排查。 */
+    @Override
+    public String toString() {
+        return "BasePatternItemEntity{"
+                + "pattern='" + pattern + '\''
+                + ", matchStrategy=" + matchStrategy
+                + '}';
+    }
 }

@@ -118,10 +118,6 @@ public class RetryExecutorTask implements ExecutorMethod {
             logs.put(LogTag.TYPE, LogCommonTypeEnum.RPC_RETRY.getDesc());
             logs.put(LogTag.FUNCTION, retryParam.getBeanName() + SymbolConstant.COLON + retryParam.getMethodName());
 
-            if (EnvironmentUtil.notEnvironment(EnvironmentTypeEnum.PROD)) {
-                logs.put(LogTag.PARAM, Arrays.toString(retryParam.getData()));
-            }
-            
             boolean result = executeTask(retryParam);
             if (!result) {
                 throw new BusinessResultException(

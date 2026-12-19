@@ -113,7 +113,11 @@ public abstract class AbstractRequestEntranceLogAop {
             resultData = ResultUtil.error(SystemErrorCode.SYSTEM_ERROR)
                     .setHttpCode(SystemErrorCode.SYSTEM_ERROR_DEFAULT_CODE);
 
-            logs.put(LogTag.PARAM, Arrays.toString(proceedingJoinPoint.getArgs()));
+            // 系统异常无论环境均记录入参；非生产环境复用前置计算结果，避免重复调用
+            if (ObjectUtil.isNull(param)) {
+                param = Arrays.toString(proceedingJoinPoint.getArgs());
+            }
+            logs.put(LogTag.PARAM, param);
 
             Long userId = CurrentUserInfoContext.CONTEXT.get(CurrentUserInfoDTO::getUserId);
             if (ObjectUtil.isNotNull(userId)) {

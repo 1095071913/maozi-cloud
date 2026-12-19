@@ -179,4 +179,23 @@ public abstract class BaseResourceMetricsVO {
     public void setVisible(Boolean visible) {
         this.visible = visible;
     }
+
+    /** 返回视图对象的字符串表示，便于日志排查。 */
+    @Override
+    public String toString() {
+        return "BaseResourceMetricsVO{"
+                + "resource='" + resource + '\''
+                + ", threadNum=" + threadNum
+                + ", passQps=" + passQps
+                + ", blockQps=" + blockQps
+                + ", totalQps=" + totalQps
+                + ", averageRt=" + averageRt
+                + ", exceptionQps=" + exceptionQps
+                + ", oneMinutePass=" + oneMinutePass
+                + ", oneMinuteBlock=" + oneMinuteBlock
+                + ", oneMinuteException=" + oneMinuteException
+                + ", oneMinuteTotal=" + oneMinuteTotal
+                + ", visible=" + visible
+                + '}';
+    }
 }

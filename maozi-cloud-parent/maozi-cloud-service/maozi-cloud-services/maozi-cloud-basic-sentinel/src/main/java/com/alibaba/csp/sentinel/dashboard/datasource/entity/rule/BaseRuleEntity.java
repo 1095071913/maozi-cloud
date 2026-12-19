@@ -54,4 +54,14 @@ public abstract class BaseRuleEntity extends BaseEntity implements RuleEntity {
         this.port = port;
         return this;
     }
+
+    /** 返回实体的字符串表示，公共字段部分复用父类结果，便于日志排查。 */
+    @Override
+    public String toString() {
+        return "BaseRuleEntity{"
+                + "ip='" + ip + '\''
+                + ", port=" + port
+                + ", " + super.toString()
+                + '}';
+    }
 }

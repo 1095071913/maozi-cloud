@@ -140,4 +140,20 @@ public abstract class BaseFlowRuleReqVO {
     public void setParamItem(GatewayParamFlowItemVO paramItem) {
         this.paramItem = paramItem;
     }
+
+    /** 返回视图对象的字符串表示，便于日志排查。 */
+    @Override
+    public String toString() {
+        return "BaseFlowRuleReqVO{"
+                + "app='" + app + '\''
+                + ", grade=" + grade
+                + ", count=" + count
+                + ", interval=" + interval
+                + ", intervalUnit=" + intervalUnit
+                + ", controlBehavior=" + controlBehavior
+                + ", burst=" + burst
+                + ", maxQueueingTimeoutMs=" + maxQueueingTimeoutMs
+                + ", paramItem=" + paramItem
+                + '}';
+    }
 }

@@ -30,9 +30,9 @@ public class RedisPoolMetricsConfig {
      *
      * @return commons-pool2 连接池指标绑定器
      */
-	@Bean
-	public CommonsObjectPool2Metrics commonsObjectPool2Metrics() {
-		return new CommonsObjectPool2Metrics();
-	}
+    @Bean
+    public CommonsObjectPool2Metrics commonsObjectPool2Metrics() {
+        return new CommonsObjectPool2Metrics();
+    }
 
 }

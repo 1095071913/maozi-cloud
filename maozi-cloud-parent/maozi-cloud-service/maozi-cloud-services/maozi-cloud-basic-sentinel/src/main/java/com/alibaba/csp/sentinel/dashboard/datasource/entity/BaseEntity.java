@@ -74,4 +74,15 @@ public abstract class BaseEntity {
     public void setGmtModified(Date gmtModified) {
         this.gmtModified = gmtModified;
     }
+
+    /** 返回实体的字符串表示，便于日志排查。 */
+    @Override
+    public String toString() {
+        return "BaseEntity{"
+                + "id=" + id
+                + ", app='" + app + '\''
+                + ", gmtCreate=" + gmtCreate
+                + ", gmtModified=" + gmtModified
+                + '}';
+    }
 }

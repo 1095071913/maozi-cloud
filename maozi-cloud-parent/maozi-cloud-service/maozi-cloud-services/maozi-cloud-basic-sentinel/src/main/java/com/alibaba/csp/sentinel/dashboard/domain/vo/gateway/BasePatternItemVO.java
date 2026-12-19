@@ -53,4 +53,13 @@ public abstract class BasePatternItemVO {
     public void setMatchStrategy(Integer matchStrategy) {
         this.matchStrategy = matchStrategy;
     }
+
+    /** 返回视图对象的字符串表示，便于日志排查。 */
+    @Override
+    public String toString() {
+        return "BasePatternItemVO{"
+                + "pattern='" + pattern + '\''
+                + ", matchStrategy=" + matchStrategy
+                + '}';
+    }
 }

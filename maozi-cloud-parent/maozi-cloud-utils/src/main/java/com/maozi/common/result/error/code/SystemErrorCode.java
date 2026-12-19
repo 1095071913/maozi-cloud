@@ -39,7 +39,7 @@ public final class SystemErrorCode extends BaseErrorCode {
 
     /** 未设置资源返回类型 */
     public static final ErrorCode NOT_SET_RESPONSE_ERROR =
-            new ErrorCode(3, SYSTEM_EXCEPTION_MESSAGE, "未设置资源返回类型");
+            new ErrorCode(SYSTEM_ERROR_DEFAULT_CODE, SYSTEM_EXCEPTION_MESSAGE, "未设置资源返回类型");
 
     /** 参数错误 */
     public static final ErrorCode PARAM_ERROR = new ErrorCode(BUSINESS_ERROR_DEFAULT_CODE, "参数错误");

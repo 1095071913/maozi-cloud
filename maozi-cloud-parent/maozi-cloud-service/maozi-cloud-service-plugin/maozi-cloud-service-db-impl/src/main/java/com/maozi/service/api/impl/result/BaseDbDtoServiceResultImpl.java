@@ -63,22 +63,21 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
     /** 结果 DTO 类型在泛型实参数组中的下标（第一个为服务类型，第二个为结果 DTO 类型） */
     private static final int RESULT_CLASS_ARGUMENT_INDEX = 1;
 
-    /** 数据传输对象（DTO）Class 对象（懒加载缓存，volatile 保证多线程可见性） */
-    private volatile Class<D> resultClass;
+    /** 结果 DTO 的 Class 对象，构造时由字段初始化调用 {@link #getResultClass()} 解析泛型实参后写入 */
+    private final Class<D> resultClass = getResultClass();
 
     /**
      * 获取结果 DTO 的 Class 对象
      * <p>
-     * 首次调用时沿继承链向上解析第二个泛型实参并缓存；
-     * 未解析到有效类型或类型为 {@link Void} 时抛出业务异常。
+     * 构造时由字段初始化调用：此时 {@code resultClass} 尚未赋值，
+     * 沿继承链解析第二个泛型实参后写入 final 字段缓存；此后调用直接返回缓存值。
      * </p>
      *
-     * @return 结果 DTO 的 Class 对象
-     * @throws BusinessResultException 未设置有效响应类型时抛出
+     * @return 结果 DTO 的 Class 对象，未解析到有效类型时返回 null
      */
     public Class<D> getResultClass() {
 
-        // 懒加载解析泛型实参，避免在构造方法中执行业务逻辑
+        // 字段初始化调用本方法时 resultClass 尚未赋值，需沿继承链解析泛型实参；构造完成后字段已缓存，直接返回
         if (Objects.isNull(resultClass)) {
 
             // 沿继承链向上查找带泛型参数的父类，提取第二个泛型实参作为结果 DTO 类型
@@ -87,7 +86,6 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
                  superClass = superClass.getSuperclass()) {
 
                 Type genericSuperclass = superClass.getGenericSuperclass();
-
                 if (!(genericSuperclass instanceof ParameterizedType type)) {
                     continue;
                 }
@@ -100,17 +98,10 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
                     continue;
                 }
 
-                resultClass = (Class<D>) actualTypeArguments[RESULT_CLASS_ARGUMENT_INDEX];
-                break;
+                return (Class<D>) actualTypeArguments[RESULT_CLASS_ARGUMENT_INDEX];
 
             }
 
-        }
-
-        // 沿继承链未解析到结果类型（如父类未声明泛型实参）时按未设置响应类型处理
-        if (Objects.isNull(resultClass) || Void.class.equals(resultClass)) {
-            throw new BusinessResultException(SystemErrorCode.NOT_SET_RESPONSE_ERROR)
-                    .setHttpCode(SystemErrorCode.SYSTEM_ERROR_DEFAULT_CODE);
         }
 
         return resultClass;
@@ -173,7 +164,7 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
 
         // 记录不存在时数据返回 null：拷贝的源对象不能为 null，否则会直接抛异常
         return ResultUtil.success(ObjectUtil.isNull(domain) ? null
-                : CglibUtil.copy(domain, getResultClass()));
+                : CglibUtil.copy(domain, resultClass));
     }
 
     /**
@@ -188,10 +179,7 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
 
         List<AbstractBaseDomain> domains = service.listByIds(ids, columns);
 
-        // 缓存结果类型：copyList 对每条记录都会调用一次 Supplier，避免在循环内重复解析泛型
-        Class<D> dtoClass = getResultClass();
-
-        List<D> responseItems = CglibUtil.copyList(domains, () -> ReflectUtil.newInstance(dtoClass));
+        List<D> responseItems = CglibUtil.copyList(domains, () -> ReflectUtil.newInstance(resultClass));
 
         // 以主键 ID 为键汇总，主键重复时保留先出现的元素
         Map<Long, D> idToItem = responseItems.stream()
@@ -226,11 +214,8 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
         }
         wrapper.eq(toUnderlineColumn(relationField), id);
 
-        // 缓存结果类型：copyList 对每条记录都会调用一次 Supplier，避免在循环内重复解析泛型
-        Class<D> dtoClass = getResultClass();
-
         return ResultUtil.success(CglibUtil.copyList(service.list(wrapper),
-                () -> ReflectUtil.newInstance(dtoClass)));
+                () -> ReflectUtil.newInstance(resultClass)));
 
     }
 
@@ -264,12 +249,9 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
             return ResultUtil.success(Collections.emptyMap());
         }
 
-        // 缓存结果类型：copyList 对每条记录都会调用一次 Supplier，避免在循环内重复解析泛型
-        Class<D> dtoClass = getResultClass();
+        List<D> responseItems = CglibUtil.copyList(domains, () -> ReflectUtil.newInstance(resultClass));
 
-        List<D> responseItems = CglibUtil.copyList(domains, () -> ReflectUtil.newInstance(dtoClass));
-
-        // 按关联字段值分组，跳过 null 键并复用反射取值结果
+        // 按关联字段值分组，关联字段为 null 的跳过
         Map<Long, List<D>> relationIdToItems = CollectionUtil.newHashMap(ids.size());
         for (D resultData : responseItems) {
             Long relationId = ReflectUtil.invokeGet(resultData, relationField);
@@ -331,7 +313,7 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
 
         CollectionUtil.collectionIsEmptyThrowError(collection, service.getResourceName() + RESOURCE_SUFFIX_LIST);
 
-        // 缓存实体类型：copyList 对每条记录都会调用一次 Supplier，避免在循环内重复反射解析
+        // 提前接收实体类型供 Supplier 复用，避免 copyList 每条记录都重复调用 getDomainClass()
         Class<?> domainClass = service.getDomainClass();
 
         List<?> domains = CglibUtil.copyList(collection, () -> ReflectUtil.newInstance(domainClass));
@@ -447,7 +429,7 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
 
         AbstractBaseDomain domain = service.getAvailableById(id, columns);
 
-        return ResultUtil.success(CglibUtil.copy(domain, getResultClass()));
+        return ResultUtil.success(CglibUtil.copy(domain, resultClass));
 
     }
 

@@ -47,7 +47,6 @@ import com.maozi.common.result.error.exception.BusinessResultException;
 import com.maozi.db.domain.AbstractBaseDomain;
 import com.maozi.db.domain.AbstractBaseNameDomain;
 import com.maozi.service.api.IBaseMapper;
-import lombok.Getter;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -56,6 +55,8 @@ import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.lang.reflect.ParameterizedType;
+import java.lang.reflect.Type;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
@@ -82,14 +83,14 @@ import java.util.stream.Collectors;
  */
 @SuppressWarnings("unchecked")
 public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends AbstractBaseDomain>
-        extends ServiceImpl<M, T>
-        implements MPJBaseService<T> {
+    extends ServiceImpl<M, T>
+    implements MPJBaseService<T> {
 
-    /** get 方法名前缀的长度 */
+    /** getter 方法名前缀 "get" 的长度 */
     private static final int GETTER_PREFIX_LENGTH = 3;
     /** 列名集合的初始容量（实体类字段数量通常不超过该值，避免扩容） */
     private static final int COLUMN_LIST_INIT_CAPACITY = 32;
-    /** 空列名数组（不裁剪列，查询目标服务全部列） */
+    /** 空列名数组：未指定查询列时传此值，表示查询全部列 */
     private static final String[] ALL_COLUMNS = new String[0];
     /** 资源名称后缀：参数 */
     private static final String RESOURCE_SUFFIX_PARAM = "参数";
@@ -115,17 +116,53 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
     private static final long DEFAULT_PAGE_CURRENT = 1L;
     /** 分页默认每页条数 */
     private static final long DEFAULT_PAGE_SIZE = 10L;
+    /** 领域模型在父类泛型实参数组中的下标（第二个类型参数，如 ServiceImpl&lt;M, T&gt; 中的 T） */
+    private static final int DOMAIN_TYPE_ARGUMENT_INDEX = 1;
+
+    /** 领域模型（数据库实体）Class 对象，构造时由字段初始化调用 {@link #getDomainClass()} 解析泛型实参后写入 */
+    private final Class<T> domainClass = getDomainClass();
 
     /**
-     * 领域模型（数据库实体）Class 对象
-     * -- GETTER --
-     * 获取领域模型 Class 对象（由 {@link #currentModelClass()} 懒加载写入；
-     * CGLIB 代理下直接读字段可能为 null，须经本方法获取）
+     * 获取领域模型 Class 对象
+     * <p>
+     * 构造时由字段初始化调用：此时 {@code domainClass} 尚未赋值，
+     * 沿继承链解析第二个泛型实参后写入 final 字段缓存；此后调用直接返回缓存值。
+     * </p>
      *
      * @return 领域模型 Class 对象
      */
-    @Getter
-    private volatile Class<T> domainClass;
+    public Class<T> getDomainClass() {
+
+        // 字段初始化调用本方法时 domainClass 尚未赋值，需沿继承链解析泛型实参；构造完成后字段已缓存，直接返回
+        if (Objects.isNull(domainClass)) {
+
+            // 沿继承链向上查找带泛型参数的父类，提取第二个泛型实参作为领域模型类型
+            for (Class<?> superClass = this.getClass();
+                 superClass != null && superClass != Object.class;
+                 superClass = superClass.getSuperclass()) {
+
+                Type genericSuperclass = superClass.getGenericSuperclass();
+                if (!(genericSuperclass instanceof ParameterizedType type)) {
+                    continue;
+                }
+
+                Type[] actualTypeArguments = type.getActualTypeArguments();
+
+                // 按数组下标取值前先校验长度与类型：中间父类可能只声明一个泛型参数，或实参仍是类型变量
+                if (actualTypeArguments.length <= DOMAIN_TYPE_ARGUMENT_INDEX
+                    || !(actualTypeArguments[DOMAIN_TYPE_ARGUMENT_INDEX] instanceof Class<?>)) {
+                    continue;
+                }
+
+                return (Class<T>) actualTypeArguments[DOMAIN_TYPE_ARGUMENT_INDEX];
+
+            }
+
+        }
+
+        return domainClass;
+
+    }
 
     /**
      * 获取资源名称（供子类实现）
@@ -144,10 +181,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
      */
     @Override
     public Class<T> currentModelClass() {
-        if (Objects.isNull(domainClass)) {
-            domainClass = super.currentModelClass();
-        }
-        return domainClass;
+        return super.currentModelClass();
     }
 
     /**
@@ -183,7 +217,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
      */
     public <R> PageResult<R> convertPageResult(Page<T> page, Supplier<R> target) {
         return new PageResult<>(page.getCurrent(), page.getSize(), page.getTotal(),
-                CglibUtil.copyList(page.getRecords(), target));
+            CglibUtil.copyList(page.getRecords(), target));
     }
 
     /**
@@ -225,8 +259,8 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
 
         // toMap 不允许值为 null，过滤掉集合中的 null 元素
         return collection.stream()
-                .filter(Objects::nonNull)
-                .collect(Collectors.toMap(function, Function.identity(), (oldValue, newValue) -> oldValue));
+            .filter(Objects::nonNull)
+            .collect(Collectors.toMap(function, Function.identity(), (oldValue, newValue) -> oldValue));
     }
 
     /**
@@ -286,7 +320,8 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
      * @param functions Lambda 函数引用数组
      * @return 数据库列名数组
      */
-    public <O> String[] getColumns(SFunction<O, ?>... functions) {
+    @SafeVarargs
+    public final <O> String[] getColumns(SFunction<O, ?>... functions) {
 
         String[] columns = new String[functions.length];
 
@@ -330,7 +365,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
         boolean joinQuery = Boolean.TRUE.equals(isJoin);
 
         for (Class<?> current = clazz; Objects.nonNull(current) && current != Object.class;
-                current = current.getSuperclass()) {
+             current = current.getSuperclass()) {
 
             Field[] fields = current.getDeclaredFields();
             for (Field field : fields) {
@@ -348,8 +383,8 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
                     // 无注解：字段名转下划线，关联模式下追加默认表别名前缀
                     String columnName = StrUtil.toUnderlineCase(fieldName);
                     columns.add(joinQuery
-                            ? String.join(SymbolConstant.DOT, QueryEnvironmentContext.defaultOrderKey, columnName)
-                            : columnName);
+                        ? String.join(SymbolConstant.DOT, QueryEnvironmentContext.defaultOrderKey, columnName)
+                        : columnName);
 
                 } else {
 
@@ -366,8 +401,8 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
                         // ignore 且显式指定来源字段或表名：按注解配置生成列名，
                         // 未指定的部分回退字段名/默认别名
                         String tableName = hasAnnotationTableName
-                                ? annotationTableName
-                                : QueryEnvironmentContext.defaultOrderKey;
+                            ? annotationTableName
+                            : QueryEnvironmentContext.defaultOrderKey;
 
                         String columnName = hasAnnotationField ? annotationField : StrUtil.toUnderlineCase(fieldName);
 
@@ -418,7 +453,8 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
      * @param columns Lambda 函数引用指定的查询字段
      * @return 实体对象，不存在返回 null
      */
-    public T getById(Long id, SFunction<T, ?>... columns) {
+    @SafeVarargs
+    public final T getById(Long id, SFunction<T, ?>... columns) {
 
         ObjectUtil.isNullThrowError(id, getResourceName());
 
@@ -495,7 +531,8 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
      * @return 可用的实体对象
      * @throws BusinessResultException 当实体不存在或状态为禁用时抛出异常
      */
-    public T getAvailableById(Long id, SFunction<T, ?>... columns) {
+    @SafeVarargs
+    public final T getAvailableById(Long id, SFunction<T, ?>... columns) {
         return getAvailableById(id, getColumns(columns));
     }
 
@@ -521,11 +558,11 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
         // 指定了查询列时追加 status（去重）；未指定时查全列，避免仅查出 status 导致其余字段为 null
         if (columns.length > 0) {
 
-            // 缓存 status 列名，调用方可能已传入，追加前需过滤去重
+            // status 列名存入变量复用；调用方可能已传入，追加前需过滤去重
             String statusColumn = getColumn(AbstractBaseDomain::getStatus);
 
             List<String> columnList = Arrays.stream(columns)
-                    .filter(column -> !statusColumn.equals(column)).collect(Collectors.toList());
+                .filter(column -> !statusColumn.equals(column)).collect(Collectors.toList());
 
             columnList.add(statusColumn);
 
@@ -559,7 +596,9 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
 
         String resourceName = getResourceName();
 
-        wrapper.selectAsClass(domainClass, domainClass);
+        // 实体 Class 复用一次调用结果
+        Class<T> domainClazz = getDomainClass();
+        wrapper.selectAsClass(domainClazz, domainClazz);
         wrapper.select(getColumn(AbstractBaseDomain::getStatus));
 
         T domain = super.getOne(wrapper);
@@ -581,7 +620,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
     public void checkHas(Wrapper<T> wrapper) {
         ErrorCode errorCode = SystemErrorCode.DATA_NOT_EXIST_ERROR;
         ObjectUtil.checkConditionThrowError(super.count(wrapper) > 0, errorCode,
-                getResourceName() + errorCode.getMessage());
+            getResourceName() + errorCode.getMessage());
     }
 
     /**
@@ -593,7 +632,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
     public void checkNotHas(Wrapper<T> wrapper) {
         ErrorCode errorCode = SystemErrorCode.DATA_EXIST_ERROR;
         ObjectUtil.checkConditionThrowError(super.count(wrapper) < 1, errorCode,
-                getResourceName() + errorCode.getMessage());
+            getResourceName() + errorCode.getMessage());
     }
 
     /**
@@ -744,7 +783,8 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
      * @return 实体对象
      * @throws BusinessResultException 当实体不存在时抛出异常
      */
-    public <R> T getByIdThrowError(Long id, SFunction<R, ?>... columns) {
+    @SafeVarargs
+    public final <R> T getByIdThrowError(Long id, SFunction<R, ?>... columns) {
         return getByIdThrowError(id, getColumns(columns));
     }
 
@@ -772,7 +812,8 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
      * @return 转换后的对象
      * @throws BusinessResultException 当实体不存在时抛出异常
      */
-    public <V, R> V getByIdThrowError(Long id, Class<V> clazz, SFunction<R, ?>... columns) {
+    @SafeVarargs
+    public final <V, R> V getByIdThrowError(Long id, Class<V> clazz, SFunction<R, ?>... columns) {
         return CglibUtil.copy(getByIdThrowError(id, columns), clazz);
     }
 
@@ -860,10 +901,11 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
      * @param columns 额外查询的 Lambda 函数引用字段
      * @return VO 列表
      */
-    public <R, V> List<V> list(Class<V> voClass, SFunction<R, ?>... columns) {
+    @SafeVarargs
+    public final <R, V> List<V> list(Class<V> voClass, SFunction<R, ?>... columns) {
 
         MPJLambdaWrapper<T> wrapper = MPJWrappers.lambdaJoin();
-        wrapper.selectAsClass(domainClass, voClass);
+        wrapper.selectAsClass(getDomainClass(), voClass);
 
         if (columns.length > 0) {
             wrapper.select(columns);
@@ -901,6 +943,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
 
         ObjectUtil.isNullThrowError(dto, getResourceName());
 
+        // 取一次 VO 实例仅为获取其类型，供构建查询条件
         V vo = target.get();
 
         List<T> list = super.list(buildQueryWrapper(dto, vo.getClass()));
@@ -925,6 +968,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
 
         ObjectUtil.isNullThrowError(dto, getResourceName());
 
+        // 取一次 VO 实例仅为获取其类型，供构建查询条件与填充关联数据
         V vo = target.get();
 
         Class<?> voClass = vo.getClass();
@@ -1062,7 +1106,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
 
         ObjectUtil.isNullThrowError(param, resourceName);
 
-        T domain = CglibUtil.copy(param, domainClass);
+        T domain = CglibUtil.copy(param, getDomainClass());
         // 携带 ID 视为更新：回填 ID 并校验数据存在
         if (ObjectUtil.isNotNull(id)) {
 
@@ -1168,7 +1212,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
      * @param resourceName 资源名称
      */
     private void paramFieldSetWrapper(String tableName, Object param, MPJLambdaWrapper<T> wrapper,
-            String resourceName) {
+                                      String resourceName) {
 
         Class<?> paramClass = param.getClass();
 
@@ -1218,8 +1262,8 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
         }
 
         Arrays.stream(joinPlugins).forEach(annotation ->
-                resolveJoinTypeEnum(annotation.value(), resourceName)
-                        .getJoinPlugin().apply(resourceName, wrapper, annotation));
+            resolveJoinTypeEnum(annotation.value(), resourceName)
+                .getJoinPlugin().apply(resourceName, wrapper, annotation));
 
     }
 
@@ -1285,7 +1329,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
      * @param resourceName 资源名称
      */
     private void applyFieldQueryCondition(String tableName, Field field, String fieldName, Object data,
-            MPJLambdaWrapper<T> wrapper, String resourceName) {
+                                          MPJLambdaWrapper<T> wrapper, String resourceName) {
 
         String columnName = fieldName;
         String resolvedTableName = tableName;
@@ -1365,7 +1409,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
         String resourceName = getResourceName();
 
         for (Class<?> current = clazz; Objects.nonNull(current) && current != Object.class;
-                current = current.getSuperclass()) {
+             current = current.getSuperclass()) {
 
             Field[] fields = current.getDeclaredFields();
             for (Field field : fields) {
@@ -1396,22 +1440,22 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
 
         String tableName = annotation.tableName();
         ObjectUtil.checkConditionThrowError(StringUtils.isNotEmpty(tableName),
-                resourceName + RESOURCE_SUFFIX_MAPPING_NAME);
+            resourceName + RESOURCE_SUFFIX_MAPPING_NAME);
 
         Class<?> relationClazz = resolveRelationClass(tableName, resourceName);
 
         Class<?> type = field.getType();
         ObjectUtil.checkConditionThrowError(!type.isPrimitive(),
-                resourceName + RESOURCE_SUFFIX_MAPPING_TYPE_ERROR);
+            resourceName + RESOURCE_SUFFIX_MAPPING_TYPE_ERROR);
 
         String fieldName = field.getName();
 
         if (List.class.equals(type)) {
             wrapper.selectCollection(relationClazz,
-                    response -> ReflectUtil.invokeGet(response, fieldName));
+                response -> ReflectUtil.invokeGet(response, fieldName));
         } else {
             wrapper.selectAssociation(relationClazz,
-                    response -> ReflectUtil.invokeGet(response, fieldName));
+                response -> ReflectUtil.invokeGet(response, fieldName));
         }
 
     }
@@ -1429,7 +1473,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
         Class<?> relationClazz = dbClassMap == null ? null : dbClassMap.get(tableName);
 
         ObjectUtil.checkConditionThrowError(ObjectUtil.isNotNull(relationClazz),
-                resourceName + RESOURCE_SUFFIX_MAPPING_NOT_EXIST);
+            resourceName + RESOURCE_SUFFIX_MAPPING_NOT_EXIST);
 
         return relationClazz;
 
@@ -1455,7 +1499,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
         ObjectUtil.isNullThrowError(queryParam, resourceName + RESOURCE_SUFFIX_PARAM);
 
         MPJLambdaWrapper<T> wrapper = MPJWrappers.lambdaJoin();
-        wrapper.selectAsClass(domainClass, fieldsClass);
+        wrapper.selectAsClass(getDomainClass(), fieldsClass);
 
         if (ObjectUtil.isNotNull(fieldsClass)) {
             wrapper.select(getColumns(fieldsClass));
@@ -1543,7 +1587,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
     private Object resolveServiceBean(QueryMapping annotation, String resourceName) {
         Object service = SpringUtil.getBean(annotation.serviceName());
         ObjectUtil.checkConditionThrowError(ObjectUtil.isNotNull(service),
-                resourceName + RESOURCE_SUFFIX_SERVICE_NOT_EXIST);
+            resourceName + RESOURCE_SUFFIX_SERVICE_NOT_EXIST);
         return service;
     }
 
@@ -1567,8 +1611,8 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
         }
 
         ObjectUtil.checkConditionThrowError(
-                StringUtils.isNotEmpty(annotation.relationField()) || StringUtils.isNotEmpty(annotation.functionName()),
-                resourceName + RESOURCE_SUFFIX_RELATION_FIELD_NOT_SET
+            StringUtils.isNotEmpty(annotation.relationField()) || StringUtils.isNotEmpty(annotation.functionName()),
+            resourceName + RESOURCE_SUFFIX_RELATION_FIELD_NOT_SET
         );
 
         return annotation.isService() ? annotation : null;
@@ -1603,7 +1647,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
             }
 
             setBatchRelationField(responses, field, resolveServiceBean(annotation, resourceName),
-                    annotation.functionName(), annotation.relationField(), resourceName);
+                annotation.functionName(), annotation.relationField(), resourceName);
 
         }
 
@@ -1632,7 +1676,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
             }
 
             setSingleRelationField(data, field, resolveServiceBean(annotation, resourceName),
-                    annotation.functionName(), annotation.relationField());
+                annotation.functionName(), annotation.relationField());
 
         }
 
@@ -1654,7 +1698,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
      * @param resourceName 资源名称
      */
     private void setBatchRelationField(List<?> responses, Field field, Object service,
-            String functionName, String relationFieldName, String resourceName) {
+                                       String functionName, String relationFieldName, String resourceName) {
 
         Class<?> type = field.getType();
 
@@ -1680,7 +1724,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
      * @param relationFieldName 关联字段名
      */
     private void setBatchRelationFieldByFunction(List<?> responses, Field field, Object service,
-            String functionName, String relationFieldName) {
+                                                 String functionName, String relationFieldName) {
 
         int responseSize = responses.size();
         // 按响应顺序记录关联键值并过滤 null，供回填阶段使用
@@ -1715,7 +1759,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
      * @param resourceName 资源名称
      */
     private void setBatchListRelationField(List<?> responses, Field field, Object service,
-            String relationFieldName, String resourceName) {
+                                           String relationFieldName, String resourceName) {
 
         int responseSize = responses.size();
         // 按响应顺序记录每条记录的 ID，供回填阶段直接复用
@@ -1736,8 +1780,8 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
 
         // 目标字段类型为 List，此处不按接口 List.class 反射字段，直接传空列名数组查目标全部列
         AbstractBaseResult<Map<Long, List<?>>> rpcResult = ReflectUtil.invoke(
-                service, ResultFunName.LIST_BY_RELATION_IDS_RESULT, relationIds,
-                relationFieldName, ALL_COLUMNS);
+            service, ResultFunName.LIST_BY_RELATION_IDS_RESULT, relationIds,
+            relationFieldName, ALL_COLUMNS);
         Map<Long, List<?>> resultData = rpcResult.getResultNotNullDataThrowError(resourceName);
 
         // 目标字段名供回填循环内使用
@@ -1766,7 +1810,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
      * @param resourceName 资源名称
      */
     private void setBatchDropDownRelationField(List<?> responses, Field field, Object service,
-            String relationFieldName, String resourceName) {
+                                               String relationFieldName, String resourceName) {
 
         Long[] relationKeys = new Long[responses.size()];
         Set<Long> relationIds = collectRelationIds(responses, relationFieldName, relationKeys);
@@ -1775,7 +1819,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
         }
 
         AbstractBaseResult<List<DropDownResult>> rpcResult = ReflectUtil.invoke(
-                service, ResultFunName.DROP_DOWN_LIST_RESULT, relationIds);
+            service, ResultFunName.DROP_DOWN_LIST_RESULT, relationIds);
         List<DropDownResult> resultData = rpcResult.getResultNotNullDataThrowError(resourceName);
 
         Map<Long, DropDownResult> relationsMap = toMapByIds(resultData, DropDownResult::getId);
@@ -1795,7 +1839,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
      * @param resourceName 资源名称
      */
     private void setBatchOneToOneRelationField(List<?> responses, Field field, Class<?> fieldType, Object service,
-            String relationFieldName, String resourceName) {
+                                               String relationFieldName, String resourceName) {
 
         Long[] relationKeys = new Long[responses.size()];
         Set<Long> relationIds = collectRelationIds(responses, relationFieldName, relationKeys);
@@ -1804,7 +1848,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
         }
 
         AbstractBaseResult<Map<Long, Object>> rpcResult = ReflectUtil.invoke(
-                service, ResultFunName.LIST_BY_IDS_RESULT, relationIds, getColumns(fieldType));
+            service, ResultFunName.LIST_BY_IDS_RESULT, relationIds, getColumns(fieldType));
         Map<Long, Object> resultData = rpcResult.getResultNotNullDataThrowError(resourceName);
 
         fillRelationFieldByKeys(responses, relationKeys, field.getName(), resultData);
@@ -1843,7 +1887,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
      * @param resultData 以关联 ID 为键的结果 Map
      */
     private void fillRelationFieldByKeys(List<?> responses, Object[] relationKeys, String fieldName,
-            Map<Long, ?> resultData) {
+                                         Map<Long, ?> resultData) {
 
         int index = 0;
         for (Object response : responses) {
@@ -1873,7 +1917,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
      * @param relationFieldName 关联字段名
      */
     private void setSingleRelationField(Object data, Field field, Object service,
-            String functionName, String relationFieldName) {
+                                        String functionName, String relationFieldName) {
 
         Class<?> type = field.getType();
 
@@ -1899,7 +1943,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
      * @param relationFieldName 关联字段名
      */
     private void setSingleRelationFieldByFunction(Object data, Field field, Object service,
-            String functionName, String relationFieldName) {
+                                                  String functionName, String relationFieldName) {
 
         Object result;
         if (StringUtils.isNotEmpty(relationFieldName)) {
@@ -1926,13 +1970,13 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
      * @param relationFieldName 关联字段名
      */
     private void setSingleListRelationField(Object data, Field field, Object service,
-            String relationFieldName) {
+                                            String relationFieldName) {
 
         Long id = ReflectUtil.invokeFunGetId(data);
 
         // 目标字段类型为 List，此处不按接口 List.class 反射字段，直接传空列名数组查目标全部列
         AbstractBaseResult<List<?>> rpcResult = ReflectUtil.invoke(
-                service, ResultFunName.LIST_BY_RELATION_ID_RESULT, id, relationFieldName, ALL_COLUMNS);
+            service, ResultFunName.LIST_BY_RELATION_ID_RESULT, id, relationFieldName, ALL_COLUMNS);
         List<?> resultData = rpcResult.getResultDataThrowError();
 
         if (CollectionUtil.isNotEmpty(resultData)) {
@@ -1950,7 +1994,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
      * @param relationFieldName 关联字段名
      */
     private void setSingleDropDownRelationField(Object data, Field field, Object service,
-            String relationFieldName) {
+                                                String relationFieldName) {
 
         Long relationId = ReflectUtil.invokeGet(data, relationFieldName);
         if (ObjectUtil.isNull(relationId)) {
@@ -1958,7 +2002,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
         }
 
         AbstractBaseResult<DropDownResult> rpcResult = ReflectUtil.invoke(
-                service, ResultFunName.DROP_DOWN_RESULT, relationId);
+            service, ResultFunName.DROP_DOWN_RESULT, relationId);
         DropDownResult resultData = rpcResult.getResultDataThrowError();
 
         if (ObjectUtil.isNotNull(resultData)) {
@@ -1977,7 +2021,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
      * @param relationFieldName 关联字段名
      */
     private void setSingleOneToOneRelationField(Object data, Field field, Class<?> fieldType, Object service,
-            String relationFieldName) {
+                                                String relationFieldName) {
 
         Long relationId = ReflectUtil.invokeGet(data, relationFieldName);
         if (ObjectUtil.isNull(relationId)) {
@@ -1985,7 +2029,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
         }
 
         AbstractBaseResult<Object> rpcResult = ReflectUtil.invoke(
-                service, ResultFunName.GET_BY_ID_RESULT, relationId, getColumns(fieldType));
+            service, ResultFunName.GET_BY_ID_RESULT, relationId, getColumns(fieldType));
         Object resultData = rpcResult.getResultDataThrowError();
 
         if (ObjectUtil.isNotNull(resultData)) {
@@ -2007,7 +2051,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
 
         ErrorCode errorCode = SystemErrorCode.DATA_NOT_EXIST_ERROR;
         ObjectUtil.checkConditionThrowError(super.count(wrapper) > 0, errorCode,
-                resourceName + errorCode.getMessage());
+            resourceName + errorCode.getMessage());
     }
 
     /**
@@ -2020,7 +2064,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
     private void checkNotDisabled(T domain, String resourceName) {
         if (domain.getStatus() == StatusEnum.DISABLE) {
             throw new BusinessResultException(SystemErrorCode.FORBIDDEN_ERROR)
-                    .setResource(resourceName);
+                .setResource(resourceName);
         }
     }
 }

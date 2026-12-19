@@ -48,7 +48,7 @@ public final class ClusterEntityUtils {
     /** 地址（ip:port）中 ip 与端口之间的分隔符。 */
     private static final String ADDRESS_SEPARATOR = ":";
 
-    /** 字符串仅由分隔符组成、取不到 ip 时返回的空串。 */
+    /** 取不到 IP 时返回的空串 */
     private static final String IP_NOT_FOUND = "";
 
     /**
@@ -271,7 +271,7 @@ public final class ClusterEntityUtils {
      * 返回 {@code ip:port} 字符串的 IP 部分，不含冒号时返回整个字符串。
      *
      * @param str IP 或 {@code ip:port} 格式字符串
-     * @return 提取出的 IP，仅由分隔符组成时返回空串
+     * @return 提取出的 IP；取不到时返回空串
      */
     private static String getIp(String str) {
         if (!str.contains(ADDRESS_SEPARATOR)) {
@@ -289,6 +289,9 @@ public final class ClusterEntityUtils {
 
     /**
      * 待挂载到 Token 服务端分组的客户端绑定信息（首轮遍历暂存，避免二次遍历重复取值）。
+     *
+     * @author maozi
+     * @date 2026/12/19
      */
     private static final class ClientBinding {
         /** 目标服务端主机地址。 */

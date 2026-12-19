@@ -35,14 +35,14 @@ public class RegionDO extends AbstractBaseNameDomain {
     @Serial
     private static final long serialVersionUID = 1L;
 
-    /** 父级ID */
+    /** 父级 ID */
     private Long parentId;
 
     /** 简称（映射数据库列 sname） */
     @TableField("sname")
     private String shortName;
 
-    /** 级别 */
+    /** 地区级别（省、市、区等层级） */
     private Integer level;
 
     /** 城市编码 */

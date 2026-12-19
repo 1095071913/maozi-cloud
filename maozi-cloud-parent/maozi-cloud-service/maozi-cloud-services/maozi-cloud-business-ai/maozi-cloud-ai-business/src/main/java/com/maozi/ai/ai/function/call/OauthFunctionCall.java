@@ -46,8 +46,7 @@ public class OauthFunctionCall {
      * @param accessTokenValiditySeconds 授权令牌有效期（秒），默认 2 小时
      * @param refreshTokenValiditySeconds 刷新令牌有效期（秒），默认 7 天
      * @return 保存结果，成功时返回的客户端数据中回填明文客户端密钥
-     * @throws BusinessResultException 客户端名称为空、令牌有效期非正数，
-     * 或 RPC 调用无返回时抛出
+     * @throws BusinessResultException 客户端名称为空或令牌有效期非正数时抛出
      */
     @RequiresPermission("system:client:save")
     @Tool(description = "新增客户端")
@@ -76,7 +75,7 @@ public class OauthFunctionCall {
         param.setAccessTokenValiditySeconds(accessTokenValiditySeconds);
         param.setRefreshTokenValiditySeconds(refreshTokenValiditySeconds);
 
-        // 远程调用返回对象可能为 null，判空防御
+        // 远程调用返回的数据可能为 null，判空防御
         AbstractBaseResult<ClientDTO> result = rpcClientService.aiSaveResult(param);
         ClientDTO clientData = result.getData();
         if (result.isSuccess() && ObjectUtil.isNotNull(clientData)) {

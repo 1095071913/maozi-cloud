@@ -2,6 +2,7 @@ package com.maozi.db.config;
 
 import com.maozi.common.constant.SymbolConstant;
 import com.maozi.common.context.SqlLogContext;
+import com.maozi.common.context.SqlTemplateContext;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.ibatis.logging.Log;
@@ -29,8 +30,8 @@ public class MybatisPlusLog implements Log {
     /** MyBatis SQL 参数日志前缀 */
     private static final String PARAMETERS_PREFIX = "==> Parameters: ";
 
-    /** SQL 参数拆分正则（右括号 + 逗号），预编译避免重复编译开销 */
-    private static final Pattern PARAM_SPLIT_PATTERN = Pattern.compile("\\),");
+    /** SQL 参数拆分正则（右括号 + 逗号 + 空格，连同 MyBatis 参数分隔符 ", " 的空格一并消费，避免参数值携带前导空格），预编译避免重复编译开销 */
+    private static final Pattern PARAM_SPLIT_PATTERN = Pattern.compile("\\),\\s");
 
     /**
      * 空实现构造方法，仅为满足 MyBatis 反射实例化日志类所需的单 String 参数构造契约
@@ -116,13 +117,28 @@ public class MybatisPlusLog implements Log {
             SqlLogContext.CONTEXT.set(sqlLog);
         }
 
-        // 准备语句：提取含 ? 占位符的 SQL 模板
+        // 准备语句：提取含 ? 占位符的 SQL 模板并暂存，供批处理重复参数行重建完整 SQL
         if (preparing) {
             String preparingSql = s.replace(PREPARING_PREFIX, SymbolConstant.EMPTY);
+            SqlTemplateContext.CONTEXT.set(preparingSql);
             sqlLog.append(preparingSql);
 
         // 参数行：按序将参数值替换至 SQL 模板的 ? 占位符（与准备语句互斥）
         } else {
+
+            // 批处理复用语句：BATCH/REUSE 执行器复用同一 Statement 时，首行之后仅输出
+            // 参数行不再输出准备语句，此时占位符已全部替换完毕；重新追加暂存模板以重建
+            // 本行完整 SQL，保证批量执行的每一行都被记录（无模板可复用时跳过，
+            // 避免追加仅含分隔符的空语句）
+            if (sqlLog.indexOf(SymbolConstant.QUESTION_MARK) == -1) {
+
+                String template = SqlTemplateContext.CONTEXT.get();
+                if (StringUtils.isEmpty(template)) {
+                    return;
+                }
+                sqlLog.append(template);
+
+            }
 
             String parameterLine = s.replace(PARAMETERS_PREFIX, SymbolConstant.EMPTY);
 

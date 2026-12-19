@@ -286,8 +286,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
      * @param functions Lambda 函数引用数组
      * @return 数据库列名数组
      */
-    @SafeVarargs
-    public final <O> String[] getColumns(SFunction<O, ?>... functions) {
+    public <O> String[] getColumns(SFunction<O, ?>... functions) {
 
         String[] columns = new String[functions.length];
 
@@ -419,8 +418,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
      * @param columns Lambda 函数引用指定的查询字段
      * @return 实体对象，不存在返回 null
      */
-    @SafeVarargs
-    public final T getById(Long id, SFunction<T, ?>... columns) {
+    public T getById(Long id, SFunction<T, ?>... columns) {
 
         ObjectUtil.isNullThrowError(id, getResourceName());
 
@@ -497,8 +495,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
      * @return 可用的实体对象
      * @throws BusinessResultException 当实体不存在或状态为禁用时抛出异常
      */
-    @SafeVarargs
-    public final T getAvailableById(Long id, SFunction<T, ?>... columns) {
+    public T getAvailableById(Long id, SFunction<T, ?>... columns) {
         return getAvailableById(id, getColumns(columns));
     }
 
@@ -747,8 +744,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
      * @return 实体对象
      * @throws BusinessResultException 当实体不存在时抛出异常
      */
-    @SafeVarargs
-    public final <R> T getByIdThrowError(Long id, SFunction<R, ?>... columns) {
+    public <R> T getByIdThrowError(Long id, SFunction<R, ?>... columns) {
         return getByIdThrowError(id, getColumns(columns));
     }
 
@@ -776,8 +772,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
      * @return 转换后的对象
      * @throws BusinessResultException 当实体不存在时抛出异常
      */
-    @SafeVarargs
-    public final <V, R> V getByIdThrowError(Long id, Class<V> clazz, SFunction<R, ?>... columns) {
+    public <V, R> V getByIdThrowError(Long id, Class<V> clazz, SFunction<R, ?>... columns) {
         return CglibUtil.copy(getByIdThrowError(id, columns), clazz);
     }
 
@@ -865,8 +860,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
      * @param columns 额外查询的 Lambda 函数引用字段
      * @return VO 列表
      */
-    @SafeVarargs
-    public final <R, V> List<V> list(Class<V> voClass, SFunction<R, ?>... columns) {
+    public <R, V> List<V> list(Class<V> voClass, SFunction<R, ?>... columns) {
 
         MPJLambdaWrapper<T> wrapper = MPJWrappers.lambdaJoin();
         wrapper.selectAsClass(domainClass, voClass);

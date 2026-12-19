@@ -10,7 +10,7 @@ import java.util.Properties;
  * 分布式组件运行时配置初始化器
  * <p>
  * 通过 SPI 机制被 {@link com.maozi.BaseApplication} 加载，将分布式组件所需的
- * Nacos 共享配置文件清单追加到系统属性 {@code spring.config.import} 导入列表；
+ * Nacos 共享配置文件清单前插合并到系统属性 {@code spring.config.import} 导入列表；
  * Nacos 配置中心连接信息由 maozi-cloud-config-nacos 模块的
  * {@code com.maozi.config.spi.NacosConfigInitializer} 负责写入。
  * </p>

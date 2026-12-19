@@ -307,7 +307,7 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, UserDO> impleme
      * <p>
      * 旧密码与新密码需同时传入，校验旧密码通过后将新密码加密一并更新，
      * 两者均未传入时不修改密码；
-     * 更新成功后销毁当前用户的全部 OAuth2 令牌，
+     * 更新成功后销毁当前用户在当前客户端下的全部 OAuth2 令牌，
      * 并通过 {@code X-Redirect} 响应头指示前端跳转登录页，强制重新登录。
      * </p>
      *

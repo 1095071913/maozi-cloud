@@ -10,7 +10,7 @@ import java.util.Properties;
  * 数据库运行时配置初始化器
  * <p>
  * 通过 SPI 机制被 {@link com.maozi.BaseApplication} 加载，将数据库相关
- * Nacos 共享配置文件追加到系统属性 {@code spring.config.import} 导入列表。
+ * Nacos 共享配置文件前插合并到系统属性 {@code spring.config.import} 导入列表。
  * </p>
  *
  * @author maozi

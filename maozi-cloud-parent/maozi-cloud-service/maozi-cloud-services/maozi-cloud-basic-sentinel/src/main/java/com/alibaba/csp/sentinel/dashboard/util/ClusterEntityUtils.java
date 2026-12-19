@@ -48,7 +48,7 @@ public final class ClusterEntityUtils {
     /** 地址（ip:port）中 ip 与端口之间的分隔符。 */
     private static final String ADDRESS_SEPARATOR = ":";
 
-    /** 取不到 IP 时返回的空串 */
+    /** 取不到 IP 时返回的空串。 */
     private static final String IP_NOT_FOUND = "";
 
     /**

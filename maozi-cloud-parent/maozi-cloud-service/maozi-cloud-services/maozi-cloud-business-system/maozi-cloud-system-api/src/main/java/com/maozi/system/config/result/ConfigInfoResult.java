@@ -13,9 +13,6 @@ import java.io.Serializable;
 
 /**
  * 全局配置详情展示对象
- * <p>
- * 配置 ID 仅用于内部映射，JSON 序列化时不对外输出。
- * </p>
  *
  * @author maozi
  * @date 2026/11/08

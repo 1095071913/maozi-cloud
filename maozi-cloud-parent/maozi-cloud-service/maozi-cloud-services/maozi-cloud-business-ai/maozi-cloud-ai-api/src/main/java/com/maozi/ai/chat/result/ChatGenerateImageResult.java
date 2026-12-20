@@ -13,7 +13,7 @@ import java.util.Set;
 /**
  * AI文生图返回结果
  * <p>
- * 包含提示消息与生成图片的地址列表。
+ * 包含提示消息与生成图片的地址集合。
  * </p>
  *
  * @author pengjinlong
@@ -32,7 +32,7 @@ public class ChatGenerateImageResult implements Serializable {
     @Schema(description = "消息")
     private String message;
 
-    /** 生成图片的地址列表 */
+    /** 生成图片的地址集合（已去重） */
     @Schema(description = "图片列表")
     private Set<String> images;
 

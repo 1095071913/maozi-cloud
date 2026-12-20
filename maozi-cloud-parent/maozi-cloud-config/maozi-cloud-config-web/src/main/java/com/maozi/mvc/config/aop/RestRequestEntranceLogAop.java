@@ -17,10 +17,11 @@ import java.util.Map;
 /**
  * REST 接口请求入口日志切面
  * <p>
- * 拦截 REST 实现层（{@code api.impl.rest} 包）方法的请求入口，复用
- * {@link AbstractRequestEntranceLogAop} 的统一日志逻辑。权限拒绝异常
- * （Spring Security 的 {@code AccessDeniedException}）原样抛出，交由 Spring Security 处理，
- * 不封装为统一响应。
+ * 拦截 REST 实现层（{@code api.impl.rest} 包）与基础服务实现类
+ * （{@code BaseDbDtoServiceResultImpl}，其方法可经接口路由继承暴露为 REST 端点）
+ * 的方法入口，复用 {@link AbstractRequestEntranceLogAop} 的统一日志逻辑。
+ * 权限拒绝异常（Spring Security 的 {@code AccessDeniedException}）原样抛出，
+ * 交由 Spring Security 处理，不封装为统一响应。
  * </p>
  *
  * @author maozi

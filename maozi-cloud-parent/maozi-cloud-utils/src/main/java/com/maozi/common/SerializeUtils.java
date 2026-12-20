@@ -3,7 +3,7 @@ package com.maozi.common;
 /**
  * 序列化工具常量类
  * <p>
- * 定义 JDK 序列化内置成员的名称常量（serialVersionUID 字段、writeReplace 方法），
+ * 定义 JDK 序列化内置成员的名称常量（如 writeReplace 方法名），
  * 用于反射操作时识别并排除序列化内置成员。
  * </p>
  *

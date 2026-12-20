@@ -40,8 +40,9 @@ import java.util.Objects;
 /**
  * 网关全局异常处理器
  * <p>
- * 统一处理网关层异常并记录错误日志：透传客户端断连（{@link AbortedException}），
- * 将服务未找到（{@link NotFoundException}）、Sentinel 限流（{@link BlockException}）
+ * 统一处理网关层异常并记录错误日志：透传客户端断连（{@link AbortedException}）；
+ * 业务异常（{@link BusinessResultException}）沿用其自身错误结果；
+ * 服务未找到（{@link NotFoundException}）、Sentinel 限流（{@link BlockException}）
  * 及其他异常转为标准 JSON 错误响应。实例由 {@link GatewayExceptionConfig} 装配管理。
  * </p>
  *

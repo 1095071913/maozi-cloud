@@ -1,9 +1,9 @@
-package com.maozi.base.plugin.type;
+package com.maozi.service.plugin.type;
 
-import com.maozi.base.plugin.BaseJoinPlugin;
-import com.maozi.base.plugin.impl.join.QueryInnerJoinPlugin;
-import com.maozi.base.plugin.impl.join.QueryLeftJoinPlugin;
-import com.maozi.base.plugin.impl.join.QueryRightJoinPlugin;
+import com.maozi.service.plugin.BaseJoinPlugin;
+import com.maozi.service.plugin.impl.join.QueryInnerJoinPlugin;
+import com.maozi.service.plugin.impl.join.QueryLeftJoinPlugin;
+import com.maozi.service.plugin.impl.join.QueryRightJoinPlugin;
 import com.maozi.base.plugin.join.JoinBaseTypeEnum;
 import lombok.Getter;
 

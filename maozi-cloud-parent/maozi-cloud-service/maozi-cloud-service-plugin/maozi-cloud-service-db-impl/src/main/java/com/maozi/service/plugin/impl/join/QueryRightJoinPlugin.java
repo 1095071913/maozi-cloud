@@ -1,7 +1,7 @@
-package com.maozi.base.plugin.impl.join;
+package com.maozi.service.plugin.impl.join;
 
 import com.github.yulichang.wrapper.MPJLambdaWrapper;
-import com.maozi.base.plugin.BaseJoinPlugin;
+import com.maozi.service.plugin.BaseJoinPlugin;
 
 /**
  * 右连接（RIGHT JOIN）插件

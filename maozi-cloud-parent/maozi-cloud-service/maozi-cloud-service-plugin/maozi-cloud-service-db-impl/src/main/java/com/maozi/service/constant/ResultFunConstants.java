@@ -1,4 +1,4 @@
-package com.maozi.base.constant;
+package com.maozi.service.constant;
 
 /**
  * 结果方法名常量

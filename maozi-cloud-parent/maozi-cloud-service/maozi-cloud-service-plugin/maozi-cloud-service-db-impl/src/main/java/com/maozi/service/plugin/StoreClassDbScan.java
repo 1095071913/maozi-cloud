@@ -1,8 +1,9 @@
-package com.maozi.base.plugin;
+package com.maozi.service.plugin;
 
 import cn.hutool.core.util.ClassUtil;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.maozi.base.enums.StoreClassTypeEnum;
+import com.maozi.base.plugin.StoreClass;
 import com.maozi.common.CollectionUtils;
 import com.maozi.common.constant.ApplicationNameConstants;
 import com.maozi.common.constant.SymbolConstants;

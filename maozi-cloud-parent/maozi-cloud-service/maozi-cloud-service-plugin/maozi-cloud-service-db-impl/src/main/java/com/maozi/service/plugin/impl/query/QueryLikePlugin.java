@@ -1,7 +1,7 @@
-package com.maozi.base.plugin.impl.query;
+package com.maozi.service.plugin.impl.query;
 
 import com.github.yulichang.wrapper.MPJLambdaWrapper;
-import com.maozi.base.plugin.BaseQueryPlugin;
+import com.maozi.service.plugin.BaseQueryPlugin;
 
 /**
  * 右模糊匹配查询条件插件

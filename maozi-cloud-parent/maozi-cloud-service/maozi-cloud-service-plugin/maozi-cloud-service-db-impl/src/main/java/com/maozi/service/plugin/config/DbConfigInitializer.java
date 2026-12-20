@@ -1,4 +1,4 @@
-package com.maozi.base.plugin.config;
+package com.maozi.service.plugin.config;
 
 import com.maozi.common.constant.SpringPropertyConstants;
 import com.maozi.common.constant.SymbolConstants;

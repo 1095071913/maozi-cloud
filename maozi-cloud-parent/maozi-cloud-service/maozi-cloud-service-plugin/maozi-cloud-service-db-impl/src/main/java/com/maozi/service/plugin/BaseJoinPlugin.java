@@ -1,4 +1,4 @@
-package com.maozi.base.plugin;
+package com.maozi.service.plugin;
 
 import com.github.yulichang.wrapper.MPJLambdaWrapper;
 import com.maozi.base.plugin.join.JoinPlugin;

@@ -1,12 +1,12 @@
-package com.maozi.base.plugin.type;
+package com.maozi.service.plugin.type;
 
-import com.maozi.base.plugin.BaseQueryPlugin;
-import com.maozi.base.plugin.impl.query.QueryEqPlugin;
-import com.maozi.base.plugin.impl.query.QueryGePlugin;
-import com.maozi.base.plugin.impl.query.QueryInPlugin;
-import com.maozi.base.plugin.impl.query.QueryLePlugin;
-import com.maozi.base.plugin.impl.query.QueryLikePlugin;
-import com.maozi.base.plugin.impl.query.QueryNePlugin;
+import com.maozi.service.plugin.BaseQueryPlugin;
+import com.maozi.service.plugin.impl.query.QueryEqPlugin;
+import com.maozi.service.plugin.impl.query.QueryGePlugin;
+import com.maozi.service.plugin.impl.query.QueryInPlugin;
+import com.maozi.service.plugin.impl.query.QueryLePlugin;
+import com.maozi.service.plugin.impl.query.QueryLikePlugin;
+import com.maozi.service.plugin.impl.query.QueryNePlugin;
 import com.maozi.base.plugin.query.QueryBaseTypeEnum;
 import lombok.Getter;
 

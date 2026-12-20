@@ -4,7 +4,7 @@ import com.maozi.common.result.error.code.ErrorCode;
 import com.maozi.common.result.error.code.SystemErrorCode;
 import com.maozi.common.result.error.exception.BusinessResultException;
 import com.maozi.lock.error.strategy.LockTimeoutHandler;
-import com.maozi.lock.lock.Lock;
+import com.maozi.lock.type.Lock;
 
 import java.util.concurrent.TimeUnit;
 

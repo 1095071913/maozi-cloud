@@ -5,7 +5,7 @@ import com.maozi.common.ResultUtils;
 import com.maozi.common.result.AbstractBaseResult;
 import com.maozi.service.api.annotation.RestService;
 import com.maozi.system.config.api.rest.RestSystemService;
-import com.maozi.system.config.properties.SystemProperties;
+import com.maozi.system.config.property.SystemProperties;
 import com.maozi.system.config.result.SystemPropertiesResult;
 import jakarta.annotation.Resource;
 

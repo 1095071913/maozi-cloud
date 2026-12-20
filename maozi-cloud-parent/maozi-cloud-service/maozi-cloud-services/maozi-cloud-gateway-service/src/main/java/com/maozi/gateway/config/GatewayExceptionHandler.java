@@ -9,7 +9,7 @@ import com.maozi.common.enums.LogCommonTypeEnum;
 import com.maozi.common.result.error.ErrorResult;
 import com.maozi.common.result.error.code.SystemErrorCode;
 import com.maozi.common.result.error.exception.BusinessResultException;
-import com.maozi.gateway.utils.WebUtils;
+import com.maozi.gateway.util.WebUtils;
 import jakarta.annotation.Nonnull;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;

@@ -1,6 +1,6 @@
 package com.maozi.job.config;
 
-import com.maozi.job.properties.JobProperties;
+import com.maozi.job.property.JobProperties;
 import com.xxl.job.core.executor.impl.XxlJobSpringExecutor;
 import jakarta.annotation.Resource;
 import org.springframework.context.annotation.Bean;

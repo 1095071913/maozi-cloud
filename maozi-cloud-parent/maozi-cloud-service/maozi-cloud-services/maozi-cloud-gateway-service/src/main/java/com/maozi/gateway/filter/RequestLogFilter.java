@@ -3,7 +3,7 @@ package com.maozi.gateway.filter;
 import com.maozi.common.constant.LogTagConstants;
 import com.maozi.common.enums.LogCommonTypeEnum;
 import com.maozi.gateway.config.ServerHttpResponseAgent;
-import com.maozi.gateway.utils.WebUtils;
+import com.maozi.gateway.util.WebUtils;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;

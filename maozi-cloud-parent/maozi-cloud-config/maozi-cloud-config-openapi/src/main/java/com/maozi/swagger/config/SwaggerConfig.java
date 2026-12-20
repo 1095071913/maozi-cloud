@@ -9,7 +9,7 @@ package com.maozi.swagger.config;
 
 import com.maozi.common.CollectionUtils;
 import com.maozi.common.context.ApplicationEnvironmentContext;
-import com.maozi.common.properties.ApiWhitelistProperties;
+import com.maozi.common.property.ApiWhitelistProperties;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.Operation;

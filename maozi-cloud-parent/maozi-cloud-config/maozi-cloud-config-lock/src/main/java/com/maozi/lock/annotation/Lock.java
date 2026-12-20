@@ -3,7 +3,7 @@ package com.maozi.lock.annotation;
 import com.maozi.common.constant.SymbolConstants;
 import com.maozi.lock.error.strategy.impl.LockTimeoutStrategyEnum;
 import com.maozi.lock.error.strategy.impl.UnlockTimeoutStrategyEnum;
-import com.maozi.lock.lock.LockTypeEnum;
+import com.maozi.lock.type.LockTypeEnum;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;

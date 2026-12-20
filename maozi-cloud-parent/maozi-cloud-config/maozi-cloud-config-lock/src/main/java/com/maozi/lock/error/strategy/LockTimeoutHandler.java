@@ -1,6 +1,6 @@
 package com.maozi.lock.error.strategy;
 
-import com.maozi.lock.lock.Lock;
+import com.maozi.lock.type.Lock;
 
 /**
  * 加锁超时处理策略接口

@@ -7,7 +7,7 @@ import com.maozi.system.image.api.ImageService;
 import com.maozi.system.image.enums.ImageStorageTypeEnum;
 import com.maozi.system.image.handler.ImageStorageHandler;
 import com.maozi.system.image.param.ImageUploadParam;
-import com.maozi.system.image.properties.ImageStorageProperties;
+import com.maozi.system.image.property.ImageStorageProperties;
 import com.maozi.system.image.result.ImageUploadResult;
 import jakarta.annotation.PostConstruct;
 import org.apache.commons.lang3.StringUtils;

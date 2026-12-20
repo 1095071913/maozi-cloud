@@ -7,7 +7,7 @@ import com.maozi.common.context.TraceIdContext;
 import com.maozi.common.result.error.code.SystemErrorCode;
 import com.maozi.common.result.error.exception.BusinessResultException;
 import com.maozi.common.result.success.SuccessResult;
-import com.maozi.gateway.utils.WebUtils;
+import com.maozi.gateway.util.WebUtils;
 import jakarta.annotation.Nonnull;
 import lombok.extern.slf4j.Slf4j;
 import org.reactivestreams.Publisher;

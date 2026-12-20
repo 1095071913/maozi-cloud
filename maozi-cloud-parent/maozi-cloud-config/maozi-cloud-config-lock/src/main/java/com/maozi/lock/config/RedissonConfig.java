@@ -1,6 +1,6 @@
 package com.maozi.lock.config;
 
-import com.maozi.lock.properties.LockRedissonProperties;
+import com.maozi.lock.property.LockRedissonProperties;
 import io.netty.channel.EventLoopGroup;
 import io.netty.channel.nio.NioEventLoopGroup;
 import io.netty.util.concurrent.DefaultThreadFactory;

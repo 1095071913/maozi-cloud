@@ -12,7 +12,7 @@ import com.maozi.common.constant.SymbolConstants;
 import com.maozi.oauth.client.enums.AuthTypeEnum;
 import com.maozi.oauth.token.config.service.Oauth2AuthorizationService;
 import com.maozi.oauth.token.param.ClientUserParam;
-import com.maozi.redis.utils.RedisUtils;
+import com.maozi.redis.util.RedisUtils;
 import org.springframework.data.redis.core.SetOperations;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;

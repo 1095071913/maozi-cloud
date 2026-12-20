@@ -2,7 +2,7 @@ package com.maozi.gateway.filter;
 
 import com.maozi.common.ObjectUtils;
 import com.maozi.common.context.TraceIdContext;
-import com.maozi.gateway.utils.WebUtils;
+import com.maozi.gateway.util.WebUtils;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;

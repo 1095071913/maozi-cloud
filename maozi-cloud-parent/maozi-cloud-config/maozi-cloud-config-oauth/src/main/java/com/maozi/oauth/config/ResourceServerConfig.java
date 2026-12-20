@@ -1,6 +1,6 @@
 package com.maozi.oauth.config;
 
-import com.maozi.common.properties.ApiWhitelistProperties;
+import com.maozi.common.property.ApiWhitelistProperties;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.context.annotation.Bean;

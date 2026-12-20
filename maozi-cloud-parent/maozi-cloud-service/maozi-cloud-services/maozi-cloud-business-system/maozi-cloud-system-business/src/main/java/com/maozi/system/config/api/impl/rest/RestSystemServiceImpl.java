@@ -1,7 +1,7 @@
 package com.maozi.system.config.api.impl.rest;
 
 import cn.hutool.extra.cglib.CglibUtil;
-import com.maozi.common.ResultUtil;
+import com.maozi.common.ResultUtils;
 import com.maozi.common.result.AbstractBaseResult;
 import com.maozi.service.api.annotation.RestService;
 import com.maozi.system.config.api.rest.RestSystemService;
@@ -32,7 +32,7 @@ public class RestSystemServiceImpl implements RestSystemService {
      */
     @Override
     public AbstractBaseResult<SystemPropertiesResult> getResult() {
-        return ResultUtil.success(CglibUtil.copy(systemProperties, SystemPropertiesResult.class));
+        return ResultUtils.success(CglibUtil.copy(systemProperties, SystemPropertiesResult.class));
     }
 
 }

@@ -51,7 +51,7 @@ public class AuthorityRuleNacosPublisher implements DynamicRulePublisher<List<Au
 
     /**
      * 从实体提取 {@link AuthorityRule} 后，把应用的授权规则推送到
-     * 配置分组中的 Nacos 配置 {@code app + }{@link NacosConfigUtil#AUTHORITY_DATA_ID_POSTFIX}；
+     * 配置分组中的 Nacos 配置 {@code app + }{@link NacosConfigUtils#AUTHORITY_DATA_ID_POSTFIX}；
      * {@code rules} 为 {@code null} 时不做任何操作。
      *
      * @param app   应用名
@@ -66,7 +66,7 @@ public class AuthorityRuleNacosPublisher implements DynamicRulePublisher<List<Au
         List<AuthorityRule> authorityRules = rules.stream()
                 .map(AuthorityRuleEntity::getRule)
                 .collect(Collectors.toList());
-        NacosConfigUtil.publishJsonConfig(configService, app,
-                NacosConfigUtil.AUTHORITY_DATA_ID_POSTFIX, nacosProperties.getGroup(), authorityRules);
+        NacosConfigUtils.publishJsonConfig(configService, app,
+                NacosConfigUtils.AUTHORITY_DATA_ID_POSTFIX, nacosProperties.getGroup(), authorityRules);
     }
 }

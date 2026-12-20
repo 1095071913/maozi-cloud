@@ -1,8 +1,8 @@
 package com.maozi.oauth.token.config.authorization.base;
 
 import com.baomidou.mybatisplus.core.toolkit.ReflectionKit;
-import com.maozi.common.CollectionUtil;
-import com.maozi.common.constant.SymbolConstant;
+import com.maozi.common.CollectionUtils;
+import com.maozi.common.constant.SymbolConstants;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -127,14 +127,14 @@ public abstract class BaseGrantAuthenticationConverter<T extends BaseGrantAuthen
         Set<String> requestedScopes = null;
         if (hasScope) {
             requestedScopes = new HashSet<>(
-                    List.of(StringUtils.delimitedListToStringArray(scope, SymbolConstant.COMMA)));
+                    List.of(StringUtils.delimitedListToStringArray(scope, SymbolConstants.COMMA)));
         }
 
         // 参数检查
         checkParams(request);
 
         // 提取附加参数（排除grant_type与client_id）
-        Map<String, Object> additionalParameters = CollectionUtil.newHashMap(parameters.size());
+        Map<String, Object> additionalParameters = CollectionUtils.newHashMap(parameters.size());
         parameters.forEach((key, value) -> {
             if (!OAuth2ParameterNames.GRANT_TYPE.equals(key)
                     && !OAuth2ParameterNames.CLIENT_ID.equals(key)) {

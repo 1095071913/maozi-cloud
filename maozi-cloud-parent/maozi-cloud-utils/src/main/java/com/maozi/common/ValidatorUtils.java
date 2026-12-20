@@ -23,7 +23,7 @@ import java.util.Set;
  * @author maozi
  * @date 2026/11/08
  */
-public final class ValidatorUtil {
+public final class ValidatorUtils {
 
     /** 校验器（线程安全，全局单例） */
     private static final Validator VALIDATOR;
@@ -32,7 +32,7 @@ public final class ValidatorUtil {
     private static final String PARAM_EMPTY_MESSAGE = "参数不能为空";
 
     /** 私有构造器，防止工具类被实例化 */
-    private ValidatorUtil() {}
+    private ValidatorUtils() {}
 
     static {
         try (ValidatorFactory factory = Validation.buildDefaultValidatorFactory()) {
@@ -68,12 +68,12 @@ public final class ValidatorUtil {
         }
 
         Set<ConstraintViolation<Object>> violations = VALIDATOR.validate(target);
-        if (CollectionUtil.isEmpty(violations)) {
+        if (CollectionUtils.isEmpty(violations)) {
             return;
         }
 
         // 汇总各字段的校验失败信息并抛出参数异常
-        Map<String, String> errorMap = CollectionUtil.newHashMap(violations.size());
+        Map<String, String> errorMap = CollectionUtils.newHashMap(violations.size());
         for (ConstraintViolation<Object> v : violations) {
             errorMap.put(v.getPropertyPath().toString(), v.getMessage());
         }

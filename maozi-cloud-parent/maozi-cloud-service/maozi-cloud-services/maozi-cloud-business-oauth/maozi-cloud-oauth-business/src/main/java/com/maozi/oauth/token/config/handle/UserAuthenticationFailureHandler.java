@@ -1,7 +1,7 @@
 package com.maozi.oauth.token.config.handle;
 
-import com.maozi.common.ResultUtil;
-import com.maozi.common.WebUtil;
+import com.maozi.common.ResultUtils;
+import com.maozi.common.WebUtils;
 import com.maozi.common.result.error.ErrorResult;
 import com.maozi.common.result.error.code.SystemErrorCode;
 import com.maozi.common.result.error.exception.BusinessResultException;
@@ -53,12 +53,12 @@ public class UserAuthenticationFailureHandler implements AuthenticationFailureHa
             }
 
         } else {
-            errorResult = ResultUtil.error(SystemErrorCode.USER_AUTH_ERROR)
+            errorResult = ResultUtils.error(SystemErrorCode.USER_AUTH_ERROR)
                     .autoIdentifyHttpCode(SystemErrorCode.USER_AUTH_ERROR_DEFAULT_CODE);
         }
 
         // 将错误结果写入HTTP响应体
-        WebUtil.writeResponseBody(response, errorResult);
+        WebUtils.writeResponseBody(response, errorResult);
 
     }
 

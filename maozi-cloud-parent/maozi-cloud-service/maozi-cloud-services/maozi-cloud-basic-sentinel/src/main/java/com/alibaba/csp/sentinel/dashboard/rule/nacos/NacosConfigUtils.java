@@ -37,7 +37,7 @@ import java.util.concurrent.TimeUnit;
  * @author maozi
  * @date 2026/11/08
  */
-public final class NacosConfigUtil {
+public final class NacosConfigUtils {
 
     /** 全部 Sentinel 规则配置的默认 Nacos 分组。 */
     public static final String GROUP_ID = "SENTINEL_GROUP";
@@ -187,5 +187,5 @@ public final class NacosConfigUtil {
     }
 
     /** 私有构造方法，防止实例化。 */
-    private NacosConfigUtil() {}
+    private NacosConfigUtils() {}
 }

@@ -10,10 +10,10 @@ import com.maozi.base.enums.StatusEnum;
 import com.maozi.base.param.RequestParam;
 import com.maozi.base.param.SaveUpdateBatch;
 import com.maozi.base.result.DropDownResult;
-import com.maozi.common.CollectionUtil;
-import com.maozi.common.ObjectUtil;
-import com.maozi.common.ReflectUtil;
-import com.maozi.common.ResultUtil;
+import com.maozi.common.CollectionUtils;
+import com.maozi.common.ObjectUtils;
+import com.maozi.common.ReflectUtils;
+import com.maozi.common.ResultUtils;
 import com.maozi.common.result.AbstractBaseResult;
 import com.maozi.common.result.error.code.SystemErrorCode;
 import com.maozi.common.result.error.exception.BusinessResultException;
@@ -163,7 +163,7 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
         AbstractBaseDomain domain = service.getById(id, columns);
 
         // 记录不存在时数据返回 null：拷贝的源对象不能为 null，否则会直接抛异常
-        return ResultUtil.success(ObjectUtil.isNull(domain) ? null
+        return ResultUtils.success(ObjectUtils.isNull(domain) ? null
                 : CglibUtil.copy(domain, resultClass));
     }
 
@@ -179,14 +179,14 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
 
         List<AbstractBaseDomain> domains = service.listByIds(ids, columns);
 
-        List<D> responseItems = CglibUtil.copyList(domains, () -> ReflectUtil.newInstance(resultClass));
+        List<D> responseItems = CglibUtil.copyList(domains, () -> ReflectUtils.newInstance(resultClass));
 
         // 以主键 ID 为键汇总，主键重复时保留先出现的元素
         Map<Long, D> idToItem = responseItems.stream()
-                .collect(Collectors.toMap(ReflectUtil::invokeFunGetId, Function.identity(),
+                .collect(Collectors.toMap(ReflectUtils::invokeFunGetId, Function.identity(),
                         (oldValue, newValue) -> oldValue));
 
-        return ResultUtil.success(idToItem);
+        return ResultUtils.success(idToItem);
 
     }
 
@@ -203,9 +203,9 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
 
         String resourceName = service.getResourceName();
 
-        ObjectUtil.isNullThrowError(id, resourceName);
+        ObjectUtils.isNullThrowError(id, resourceName);
 
-        ObjectUtil.checkConditionThrowError(StringUtils.isNotEmpty(relationField),
+        ObjectUtils.checkConditionThrowError(StringUtils.isNotEmpty(relationField),
                 resourceName + RESOURCE_SUFFIX_GROUP);
 
         QueryWrapper<AbstractBaseDomain> wrapper = Wrappers.query();
@@ -214,8 +214,8 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
         }
         wrapper.eq(toUnderlineColumn(relationField), id);
 
-        return ResultUtil.success(CglibUtil.copyList(service.list(wrapper),
-                () -> ReflectUtil.newInstance(resultClass)));
+        return ResultUtils.success(CglibUtil.copyList(service.list(wrapper),
+                () -> ReflectUtils.newInstance(resultClass)));
 
     }
 
@@ -233,9 +233,9 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
 
         String resourceName = service.getResourceName();
 
-        CollectionUtil.collectionIsEmptyThrowError(ids, resourceName + RESOURCE_SUFFIX_LIST);
+        CollectionUtils.collectionIsEmptyThrowError(ids, resourceName + RESOURCE_SUFFIX_LIST);
 
-        ObjectUtil.checkConditionThrowError(StringUtils.isNotEmpty(relationField),
+        ObjectUtils.checkConditionThrowError(StringUtils.isNotEmpty(relationField),
                 resourceName + RESOURCE_SUFFIX_GROUP);
 
         QueryWrapper<AbstractBaseDomain> wrapper = Wrappers.query();
@@ -245,22 +245,22 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
         wrapper.in(toUnderlineColumn(relationField), ids);
 
         List<AbstractBaseDomain> domains = service.list(wrapper);
-        if (CollectionUtil.isEmpty(domains)) {
-            return ResultUtil.success(Collections.emptyMap());
+        if (CollectionUtils.isEmpty(domains)) {
+            return ResultUtils.success(Collections.emptyMap());
         }
 
-        List<D> responseItems = CglibUtil.copyList(domains, () -> ReflectUtil.newInstance(resultClass));
+        List<D> responseItems = CglibUtil.copyList(domains, () -> ReflectUtils.newInstance(resultClass));
 
         // 按关联字段值分组，关联字段为 null 的跳过
-        Map<Long, List<D>> relationIdToItems = CollectionUtil.newHashMap(ids.size());
+        Map<Long, List<D>> relationIdToItems = CollectionUtils.newHashMap(ids.size());
         for (D resultData : responseItems) {
-            Long relationId = ReflectUtil.invokeGet(resultData, relationField);
+            Long relationId = ReflectUtils.invokeGet(resultData, relationField);
             if (Objects.nonNull(relationId)) {
-                relationIdToItems.computeIfAbsent(relationId, key -> CollectionUtil.newArrayList()).add(resultData);
+                relationIdToItems.computeIfAbsent(relationId, key -> CollectionUtils.newArrayList()).add(resultData);
             }
         }
 
-        return ResultUtil.success(relationIdToItems);
+        return ResultUtils.success(relationIdToItems);
 
     }
 
@@ -285,7 +285,7 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
      */
     @Override
     public AbstractBaseResult<Long> countByParamResult(D dto) {
-        return ResultUtil.success(service.countByParam(dto));
+        return ResultUtils.success(service.countByParam(dto));
     }
 
     /**
@@ -298,7 +298,7 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
     @Override
     @Transactional(rollbackFor = Exception.class)
     public AbstractBaseResult<Long> saveUpdateResult(Long id, Object param) {
-        return ResultUtil.success(service.saveUpdate(id, param));
+        return ResultUtils.success(service.saveUpdate(id, param));
     }
 
     /**
@@ -311,15 +311,15 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
     @Transactional(rollbackFor = Exception.class)
     public AbstractBaseResult<Void> saveUpdateBatchResult(List<SaveUpdateBatch> collection) {
 
-        CollectionUtil.collectionIsEmptyThrowError(collection, service.getResourceName() + RESOURCE_SUFFIX_LIST);
+        CollectionUtils.collectionIsEmptyThrowError(collection, service.getResourceName() + RESOURCE_SUFFIX_LIST);
 
         // 提前接收实体类型供 Supplier 复用，避免 copyList 每条记录都重复调用 getDomainClass()
         Class<?> domainClass = service.getDomainClass();
 
-        List<?> domains = CglibUtil.copyList(collection, () -> ReflectUtil.newInstance(domainClass));
+        List<?> domains = CglibUtil.copyList(collection, () -> ReflectUtils.newInstance(domainClass));
         service.saveUpdateBatch(domains);
 
-        return ResultUtil.success();
+        return ResultUtils.success();
 
     }
 
@@ -340,11 +340,11 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
     public AbstractBaseResult<Void> updateStatusResult(Long id, RequestParam<StatusEnum> param) {
 
         // 参数与目标 ID 不能为空，否则会执行无更新范围或无状态值的更新
-        ObjectUtil.isNullThrowError(param, SystemErrorCode.PARAM_ERROR);
-        ObjectUtil.isNullThrowError(id, service.getResourceName());
+        ObjectUtils.isNullThrowError(param, SystemErrorCode.PARAM_ERROR);
+        ObjectUtils.isNullThrowError(id, service.getResourceName());
 
         StatusEnum status = param.getData();
-        ObjectUtil.isNullThrowError(status, SystemErrorCode.PARAM_ERROR, RESOURCE_SUFFIX_STATUS);
+        ObjectUtils.isNullThrowError(status, SystemErrorCode.PARAM_ERROR, RESOURCE_SUFFIX_STATUS);
 
         // 目标状态为禁用时，需先检查是否存在绑定关系
         if (status == StatusEnum.DISABLE) {
@@ -358,7 +358,7 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
 
         service.update(updateWrapper);
 
-        return ResultUtil.success();
+        return ResultUtils.success();
 
     }
 
@@ -372,7 +372,7 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
     @Transactional(rollbackFor = Exception.class)
     public AbstractBaseResult<Void> removeByIdResult(Long id) {
         service.removeById(id);
-        return ResultUtil.success();
+        return ResultUtils.success();
     }
 
     /**
@@ -385,11 +385,11 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
     @Transactional(rollbackFor = Exception.class)
     public AbstractBaseResult<Void> removeByIdBatchResult(List<Long> ids) {
 
-        CollectionUtil.collectionIsEmptyThrowError(ids, service.getResourceName() + RESOURCE_SUFFIX_LIST);
+        CollectionUtils.collectionIsEmptyThrowError(ids, service.getResourceName() + RESOURCE_SUFFIX_LIST);
 
         ids.forEach(service::removeById);
 
-        return ResultUtil.success();
+        return ResultUtils.success();
 
     }
 
@@ -402,7 +402,7 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
     @Override
     public AbstractBaseResult<Void> checkAvailableResult(Long id) {
         service.checkAvailable(id);
-        return ResultUtil.success();
+        return ResultUtils.success();
     }
 
     /**
@@ -414,7 +414,7 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
     @Override
     public AbstractBaseResult<Void> checkAvailableResult(List<Long> ids) {
         service.checkAvailable(ids);
-        return ResultUtil.success();
+        return ResultUtils.success();
     }
 
     /**
@@ -429,7 +429,7 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
 
         AbstractBaseDomain domain = service.getAvailableById(id, columns);
 
-        return ResultUtil.success(CglibUtil.copy(domain, resultClass));
+        return ResultUtils.success(CglibUtil.copy(domain, resultClass));
 
     }
 
@@ -441,7 +441,7 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
      */
     @Override
     public AbstractBaseResult<DropDownResult> dropDownResult(Long id) {
-        return ResultUtil.success(service.dropDown(id));
+        return ResultUtils.success(service.dropDown(id));
     }
 
     /**
@@ -454,8 +454,8 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
     public AbstractBaseResult<List<DropDownResult>> dropDownListResult(Collection<Long> ids) {
 
         // ID 集合为空时不拼接 IN 条件，否则会生成非法 SQL；按无数据返回空列表
-        if (CollectionUtil.isEmpty(ids)) {
-            return ResultUtil.success(Collections.emptyList());
+        if (CollectionUtils.isEmpty(ids)) {
+            return ResultUtils.success(Collections.emptyList());
         }
 
         QueryWrapper<AbstractBaseDomain> wrapper = Wrappers.query();
@@ -464,7 +464,7 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
 
         wrapper.in(getColumn(AbstractBaseDomain::getId), ids);
 
-        return ResultUtil.success(CglibUtil.copyList(service.list(wrapper), DropDownResult::new));
+        return ResultUtils.success(CglibUtil.copyList(service.list(wrapper), DropDownResult::new));
 
     }
 
@@ -475,7 +475,7 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
      */
     @Override
     public AbstractBaseResult<List<DropDownResult>> dropDownListResult() {
-        return ResultUtil.success(service.dropDownList());
+        return ResultUtils.success(service.dropDownList());
     }
 
 }

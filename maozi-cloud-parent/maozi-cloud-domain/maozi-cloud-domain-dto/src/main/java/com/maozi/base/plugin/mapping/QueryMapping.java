@@ -1,6 +1,6 @@
 package com.maozi.base.plugin.mapping;
 
-import com.maozi.common.constant.SymbolConstant;
+import com.maozi.common.constant.SymbolConstants;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
@@ -26,21 +26,21 @@ public @interface QueryMapping {
     boolean isService() default false;
 
     /** 服务 Bean 名称（{@code isService} 为 {@code true} 时必填，默认空字符串） */
-    String serviceName() default SymbolConstant.EMPTY;
+    String serviceName() default SymbolConstants.EMPTY;
 
     /** 关联字段名（服务填充模式下与 {@code functionName} 至少配置其一，默认空字符串） */
-    String relationField() default SymbolConstant.EMPTY;
+    String relationField() default SymbolConstants.EMPTY;
 
     /** 是否忽略自动映射，默认 {@code false}（为 {@code true} 且指定 {@code tableName} 或 {@code field} 时仍参与查询列生成） */
     boolean ignore() default false;
 
     /** 自定义服务查询方法名（服务填充模式下非空时优先调用，默认空字符串） */
-    String functionName() default SymbolConstant.EMPTY;
+    String functionName() default SymbolConstants.EMPTY;
 
     /** 关联表名或表别名（MPJ 关联映射时按表名查找实体，{@code ignore} 列映射时作表别名前缀，默认空字符串） */
-    String tableName() default SymbolConstant.EMPTY;
+    String tableName() default SymbolConstants.EMPTY;
 
     /** 来源列名（{@code ignore} 为 {@code true} 时覆盖默认下划线字段名，默认空字符串） */
-    String field() default SymbolConstant.EMPTY;
+    String field() default SymbolConstants.EMPTY;
 
 }

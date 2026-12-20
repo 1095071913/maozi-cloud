@@ -1,7 +1,7 @@
 package com.maozi.mvc.config.code;
 
 import cn.hutool.extra.spring.SpringUtil;
-import com.maozi.common.LogUtil;
+import com.maozi.common.LogUtils;
 import com.maozi.common.result.error.code.BaseErrorCode;
 import com.maozi.common.result.error.code.ErrorCode;
 import com.maozi.common.result.error.code.SystemErrorCode;
@@ -108,7 +108,7 @@ public class CodeConfig {
 
         } catch (Exception e) {
             // 仅捕获 Exception，OutOfMemoryError 等 Error 交由 JVM 处理，避免掩盖启动期致命问题
-            LogUtil.error(log, "注册错误码失败", e);
+            LogUtils.error(log, "注册错误码失败", e);
         }
 
     }

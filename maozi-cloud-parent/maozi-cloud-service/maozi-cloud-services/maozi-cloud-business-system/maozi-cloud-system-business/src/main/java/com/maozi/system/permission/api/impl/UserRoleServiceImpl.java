@@ -2,11 +2,11 @@ package com.maozi.system.permission.api.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.maozi.common.CollectionUtil;
-import com.maozi.common.ObjectUtil;
+import com.maozi.common.CollectionUtils;
+import com.maozi.common.ObjectUtils;
 import com.maozi.common.result.error.code.SystemErrorCode;
 import com.maozi.service.api.impl.BaseServiceImpl;
-import com.maozi.system.constant.SystemServiceConstant;
+import com.maozi.system.constant.SystemServiceConstants;
 import com.maozi.system.permission.api.RoleService;
 import com.maozi.system.permission.api.UserRoleService;
 import com.maozi.system.permission.domain.UserRoleDO;
@@ -44,7 +44,7 @@ public class UserRoleServiceImpl extends BaseServiceImpl<UserRoleMapper, UserRol
     private static final String USER_ID_REQUIRED_MESSAGE = "【用户ID】不能为空";
 
     /** 角色服务，用于校验角色是否存在 */
-    @Resource(name = SystemServiceConstant.ROLE_SERVICE)
+    @Resource(name = SystemServiceConstants.ROLE_SERVICE)
     private RoleService roleService;
 
     /**
@@ -66,7 +66,7 @@ public class UserRoleServiceImpl extends BaseServiceImpl<UserRoleMapper, UserRol
     @Override
     public void checkUserBindRoleByRole(Long roleId) {
         LambdaQueryWrapper<UserRoleDO> wrapper = Wrappers.<UserRoleDO>lambdaQuery().eq(UserRoleDO::getRoleId, roleId);
-        ObjectUtil.checkConditionThrowError(super.count(wrapper) < 1,
+        ObjectUtils.checkConditionThrowError(super.count(wrapper) < 1,
                 SystemErrorCode.BUSINESS_ERROR_DEFAULT_CODE, BIND_FORBIDDEN_BY_USER_MESSAGE);
     }
 
@@ -85,10 +85,10 @@ public class UserRoleServiceImpl extends BaseServiceImpl<UserRoleMapper, UserRol
     public void updateBind(Long userId, List<Long> bindRoleIds, List<Long> unbindRoleIds) {
 
         // 用户ID为空时，更新与删除条件会缺失用户维度而误删其它数据，必须先校验
-        ObjectUtil.checkConditionThrowError(ObjectUtil.isNotNull(userId), SystemErrorCode.PARAM_ERROR,
+        ObjectUtils.checkConditionThrowError(ObjectUtils.isNotNull(userId), SystemErrorCode.PARAM_ERROR,
                 USER_ID_REQUIRED_MESSAGE);
 
-        if (CollectionUtil.isNotEmpty(bindRoleIds)) {
+        if (CollectionUtils.isNotEmpty(bindRoleIds)) {
 
             // 过滤 null 元素并去重（入参为 List，可能含重复角色 ID）
             Set<Long> validBindIds = bindRoleIds.stream()
@@ -124,7 +124,7 @@ public class UserRoleServiceImpl extends BaseServiceImpl<UserRoleMapper, UserRol
 
         }
 
-        if (CollectionUtil.isNotEmpty(unbindRoleIds)) {
+        if (CollectionUtils.isNotEmpty(unbindRoleIds)) {
 
             // 过滤 null 元素并去重，避免生成含 null 或空的 IN 条件
             Set<Long> validUnbindIds = unbindRoleIds.stream()
@@ -173,7 +173,7 @@ public class UserRoleServiceImpl extends BaseServiceImpl<UserRoleMapper, UserRol
         wrapper.eq(UserRoleDO::getUserId, userId);
         wrapper.eq(UserRoleDO::getRoleId, roleId);
 
-        ObjectUtil.checkConditionThrowError(super.count(wrapper) > 0,
+        ObjectUtils.checkConditionThrowError(super.count(wrapper) > 0,
                 SystemErrorCode.BUSINESS_ERROR_DEFAULT_CODE, UNBIND_FORBIDDEN_NOT_BOUND_MESSAGE);
     }
 
@@ -206,7 +206,7 @@ public class UserRoleServiceImpl extends BaseServiceImpl<UserRoleMapper, UserRol
     @Override
     public void userUnbind(Long userId) {
         // 用户ID为空时删除条件为空，会演变为全表删除，必须先校验
-        ObjectUtil.checkConditionThrowError(ObjectUtil.isNotNull(userId), SystemErrorCode.PARAM_ERROR,
+        ObjectUtils.checkConditionThrowError(ObjectUtils.isNotNull(userId), SystemErrorCode.PARAM_ERROR,
                 USER_ID_REQUIRED_MESSAGE);
         super.remove(Wrappers.<UserRoleDO>lambdaQuery().eq(UserRoleDO::getUserId, userId));
     }

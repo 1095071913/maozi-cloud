@@ -1,6 +1,6 @@
 package com.maozi.gateway.config;
 
-import com.maozi.common.constant.SymbolConstant;
+import com.maozi.common.constant.SymbolConstants;
 import org.springframework.cloud.client.discovery.ReactiveDiscoveryClient;
 import org.springframework.cloud.gateway.discovery.DiscoveryClientRouteDefinitionLocator;
 import org.springframework.cloud.gateway.discovery.DiscoveryLocatorProperties;
@@ -102,7 +102,7 @@ public class GatewayCrossConfig {
                 headers.add(HttpHeaders.ACCESS_CONTROL_ALLOW_METHODS, requestMethod.name());
             }
             headers.add(HttpHeaders.ACCESS_CONTROL_ALLOW_CREDENTIALS, ALLOW_CREDENTIALS_VALUE);
-            headers.add(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS, SymbolConstant.ASTERISK);
+            headers.add(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS, SymbolConstants.ASTERISK);
             headers.add(HttpHeaders.ACCESS_CONTROL_MAX_AGE, MAX_AGE);
 
             // OPTIONS 预检请求直接返回 200，不转发到下游服务

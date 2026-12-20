@@ -1,8 +1,8 @@
 package com.maozi.mvc.config.aop;
 
-import com.maozi.common.ObjectUtil;
-import com.maozi.common.WebUtil;
-import com.maozi.common.constant.LogTag;
+import com.maozi.common.ObjectUtils;
+import com.maozi.common.WebUtils;
+import com.maozi.common.constant.LogTagConstants;
 import com.maozi.common.context.ApplicationEnvironmentContext;
 import com.maozi.common.enums.LogCommonTypeEnum;
 import com.maozi.log.config.AbstractRequestEntranceLogAop;
@@ -56,7 +56,7 @@ public class RestRequestEntranceLogAop extends AbstractRequestEntranceLogAop {
     public Object doAround(ProceedingJoinPoint proceedingJoinPoint) throws Throwable {
 
         // 非 HTTP 流量时直接放行，不记录 HTTP 入口日志
-        if (WebUtil.notHttpRequest()) {
+        if (WebUtils.notHttpRequest()) {
             return proceedingJoinPoint.proceed();
         }
 
@@ -80,7 +80,7 @@ public class RestRequestEntranceLogAop extends AbstractRequestEntranceLogAop {
      */
     @Override
     protected String getLocalHost() {
-        return WebUtil.getRequestHost();
+        return WebUtils.getRequestHost();
     }
 
     /**
@@ -90,10 +90,10 @@ public class RestRequestEntranceLogAop extends AbstractRequestEntranceLogAop {
      */
     @Override
     protected void requestLog(Map<String, String> logs) {
-        HttpServletRequest request = WebUtil.getRequest();
-        if(ObjectUtil.isNotNull(request)){
-            logs.put(LogTag.URL, request.getRequestURL().toString());
-            logs.put(LogTag.METHOD, request.getMethod());
+        HttpServletRequest request = WebUtils.getRequest();
+        if(ObjectUtils.isNotNull(request)){
+            logs.put(LogTagConstants.URL, request.getRequestURL().toString());
+            logs.put(LogTagConstants.METHOD, request.getMethod());
         }
     }
 }

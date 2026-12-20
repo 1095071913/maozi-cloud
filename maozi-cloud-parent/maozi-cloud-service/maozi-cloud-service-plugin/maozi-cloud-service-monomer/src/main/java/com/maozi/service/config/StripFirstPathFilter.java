@@ -1,6 +1,6 @@
 package com.maozi.service.config;
 
-import com.maozi.common.constant.SymbolConstant;
+import com.maozi.common.constant.SymbolConstants;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.PostConstruct;
 import jakarta.servlet.FilterChain;
@@ -68,7 +68,7 @@ public class StripFirstPathFilter extends OncePerRequestFilter {
                 continue;
             }
             String trimmed = prefix.trim();
-            normalized.add(trimmed.startsWith(SymbolConstant.SLASH) ? trimmed : SymbolConstant.SLASH + trimmed);
+            normalized.add(trimmed.startsWith(SymbolConstants.SLASH) ? trimmed : SymbolConstants.SLASH + trimmed);
         }
         normalizedExcludedPrefixes = List.copyOf(normalized);
     }
@@ -158,7 +158,7 @@ public class StripFirstPathFilter extends OncePerRequestFilter {
             return true;
         }
         return pathWithinApp.startsWith(normalized)
-                && pathWithinApp.charAt(normalized.length()) == SymbolConstant.SLASH_CHAR;
+                && pathWithinApp.charAt(normalized.length()) == SymbolConstants.SLASH_CHAR;
     }
 
     /**
@@ -216,10 +216,10 @@ public class StripFirstPathFilter extends OncePerRequestFilter {
          */
         private static String stripFirstSegment(String path) {
             if (path == null || path.length() <= 1) {
-                return SymbolConstant.SLASH;
+                return SymbolConstants.SLASH;
             }
-            int secondSlash = path.indexOf(SymbolConstant.SLASH_CHAR, 1);
-            return secondSlash < 0 ? SymbolConstant.SLASH : path.substring(secondSlash);
+            int secondSlash = path.indexOf(SymbolConstants.SLASH_CHAR, 1);
+            return secondSlash < 0 ? SymbolConstants.SLASH : path.substring(secondSlash);
         }
 
         /**

@@ -3,7 +3,7 @@ package com.maozi.gateway.filter;
 import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONObject;
 import com.alibaba.fastjson.parser.Feature;
-import com.maozi.common.constant.SymbolConstant;
+import com.maozi.common.constant.SymbolConstants;
 import jakarta.annotation.Nonnull;
 import org.reactivestreams.Publisher;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
@@ -58,7 +58,7 @@ public class SwaggerGlobalFilter implements GlobalFilter, Ordered {
     private static final int FILTER_ORDER = -2;
 
     /** URL 路径分隔符切分模式（预编译） */
-    private static final Pattern PATH_SPLIT_PATTERN = Pattern.compile(SymbolConstant.SLASH);
+    private static final Pattern PATH_SPLIT_PATTERN = Pattern.compile(SymbolConstants.SLASH);
 
     /** 微服务标识在路径切分结果中的下标（下标 0 为前导斜杠产生的空串） */
     private static final int BASE_PATH_INDEX = 1;
@@ -160,9 +160,9 @@ public class SwaggerGlobalFilter implements GlobalFilter, Ordered {
             return content;
         }
 
-        jsonObject.put(HOST_KEY, host + SymbolConstant.COLON + port);
+        jsonObject.put(HOST_KEY, host + SymbolConstants.COLON + port);
 
-        String pathPrefix = SymbolConstant.SLASH + basePath;
+        String pathPrefix = SymbolConstants.SLASH + basePath;
         jsonObject.put(BASE_PATH_KEY, pathPrefix);
 
         // 为每个 API 路径补齐微服务前缀

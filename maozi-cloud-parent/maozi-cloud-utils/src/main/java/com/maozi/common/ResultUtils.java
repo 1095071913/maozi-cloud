@@ -13,13 +13,13 @@ import com.maozi.common.result.success.SuccessResult;
  * @author pengjinlong
  * @date 2026/4/26
  */
-public final class ResultUtil {
+public final class ResultUtils {
 
     /** 默认成功结果（无数据） */
     public static final SuccessResult<Void> DEFAULT_SUCCESS = new SuccessResult<>(null);
 
     /** 私有构造器，防止工具类被实例化 */
-    private ResultUtil() {}
+    private ResultUtils() {}
 
     /**
      * 返回默认成功结果（无数据）

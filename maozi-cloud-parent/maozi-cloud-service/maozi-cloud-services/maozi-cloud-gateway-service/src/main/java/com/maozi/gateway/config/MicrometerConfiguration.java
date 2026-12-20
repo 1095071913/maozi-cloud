@@ -1,6 +1,6 @@
 package com.maozi.gateway.config;
 
-import com.maozi.common.constant.SymbolConstant;
+import com.maozi.common.constant.SymbolConstants;
 import io.micrometer.common.KeyValue;
 import io.micrometer.common.KeyValues;
 import jakarta.annotation.Nonnull;
@@ -40,7 +40,7 @@ public class MicrometerConfiguration {
     private static final int PATH_TEMPLATE_MIN_SECTION_COUNT = 3;
 
     /** URL 路径分隔符切分模式（预编译） */
-    private static final Pattern PATH_SPLIT_PATTERN = Pattern.compile(SymbolConstant.SLASH);
+    private static final Pattern PATH_SPLIT_PATTERN = Pattern.compile(SymbolConstants.SLASH);
 
     /**
      * 创建自定义请求观测约定，修复 URI 标签为 UNKNOWN 的问题
@@ -71,8 +71,8 @@ public class MicrometerConfiguration {
                     String[] pathSection = PATH_SPLIT_PATTERN.split(path);
 
                     path = pathSection.length >= PATH_TEMPLATE_MIN_SECTION_COUNT
-                            ? SymbolConstant.SLASH + pathSection[1]
-                                    + SymbolConstant.SLASH + pathSection[2] + PATH_WILDCARD_SUFFIX
+                            ? SymbolConstants.SLASH + pathSection[1]
+                                    + SymbolConstants.SLASH + pathSection[2] + PATH_WILDCARD_SUFFIX
                             : UNKNOWN;
 
                     return lowCardinalityKeyValues.and(KeyValue.of(KEY_URI, path));

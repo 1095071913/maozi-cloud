@@ -1,7 +1,7 @@
 package com.maozi.lock.lock;
 
 import cn.hutool.extra.spring.SpringUtil;
-import com.maozi.common.constant.SymbolConstant;
+import com.maozi.common.constant.SymbolConstants;
 import com.maozi.common.enums.BaseEnum;
 import com.maozi.lock.error.strategy.impl.LockTimeoutStrategyEnum;
 import com.maozi.lock.error.strategy.impl.UnLockTimeoutStrategyEnum;
@@ -9,7 +9,7 @@ import com.maozi.lock.lock.impl.FairLock;
 import com.maozi.lock.lock.impl.ReadLock;
 import com.maozi.lock.lock.impl.ReentrantLock;
 import com.maozi.lock.lock.impl.WriteLock;
-import com.maozi.redis.utils.RedisUtil;
+import com.maozi.redis.utils.RedisUtils;
 import lombok.Getter;
 
 import java.util.Objects;
@@ -82,7 +82,7 @@ public enum LockTypeEnum implements BaseEnum {
      */
     @Override
     public String toString() {
-        return value + SymbolConstant.DOT + desc;
+        return value + SymbolConstants.DOT + desc;
     }
 
     /**
@@ -230,7 +230,7 @@ public enum LockTypeEnum implements BaseEnum {
         Lock lock = getLock();
 
         // 拼接全局 Redis 键前缀与锁前缀，隔离不同服务的锁键
-        String lockKey = RedisUtil.REDIS_KEY_PREFIX + LOCK_PREFIX + key;
+        String lockKey = RedisUtils.REDIS_KEY_PREFIX + LOCK_PREFIX + key;
 
         // 空参数兜底为默认值，避免自动拆箱或解引用抛 NPE
         long effectiveWaitTime = waitTime == null ? DEFAULT_LOCK_TIME : waitTime;
@@ -269,7 +269,7 @@ public enum LockTypeEnum implements BaseEnum {
         Lock lock = getLock();
 
         // 拼接与加锁一致的完整锁键
-        String lockKey = RedisUtil.REDIS_KEY_PREFIX + LOCK_PREFIX + key;
+        String lockKey = RedisUtils.REDIS_KEY_PREFIX + LOCK_PREFIX + key;
 
         // 策略为空时兜底为无操作策略
         UnLockTimeoutStrategyEnum effectiveStrategy =
@@ -291,7 +291,7 @@ public enum LockTypeEnum implements BaseEnum {
     public boolean isLocked(String key) {
         Lock lock = getLock();
 
-        String lockKey = RedisUtil.REDIS_KEY_PREFIX + LOCK_PREFIX + key;
+        String lockKey = RedisUtils.REDIS_KEY_PREFIX + LOCK_PREFIX + key;
 
         return lock.isLocked(lockKey);
 

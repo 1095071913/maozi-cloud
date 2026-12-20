@@ -3,11 +3,11 @@ package com.maozi.snailjob.job.config;
 import com.aizuda.snailjob.common.core.model.JobArgsHolder;
 import com.aizuda.snailjob.common.core.model.JobContext;
 import com.aizuda.snailjob.common.log.SnailJobLog;
-import com.maozi.common.EnvironmentUtil;
-import com.maozi.common.LogUtil;
-import com.maozi.common.ObjectUtil;
-import com.maozi.common.constant.LogTag;
-import com.maozi.common.constant.SymbolConstant;
+import com.maozi.common.EnvironmentUtils;
+import com.maozi.common.LogUtils;
+import com.maozi.common.ObjectUtils;
+import com.maozi.common.constant.LogTagConstants;
+import com.maozi.common.constant.SymbolConstants;
 import com.maozi.common.context.AbstractRequestContextHolder;
 import com.maozi.common.context.ApplicationEnvironmentContext;
 import com.maozi.common.context.SqlLogContext;
@@ -76,8 +76,8 @@ public class SnailJobEntranceLogAop {
 
         // 提取任务业务参数，供任务执行过程读取；入参缺失或类型不符时不处理任务参数，避免强转与越界访问抛出异常
         JobContext jobContext = args.length > 0 && args[0] instanceof JobContext context ? context : null;
-        JobArgsHolder jobArgsHolder = ObjectUtil.isNull(jobContext) ? null : jobContext.getJobArgsHolder();
-        String businessParam = ObjectUtil.isNull(jobArgsHolder) ? null
+        JobArgsHolder jobArgsHolder = ObjectUtils.isNull(jobContext) ? null : jobContext.getJobArgsHolder();
+        String businessParam = ObjectUtils.isNull(jobArgsHolder) ? null
                 : Objects.toString(jobArgsHolder.getJobParams(), null);
 
         // 日志信息集合
@@ -95,14 +95,14 @@ public class SnailJobEntranceLogAop {
             VersionContext.CONTEXT.set(ApplicationEnvironmentContext.version);
 
             // 记录日志类型与任务执行器信息
-            logs.put(LogTag.TYPE, LogCommonTypeEnum.JOB.getDesc());
-            logs.put(LogTag.FUNCTION, getExecutorInfo(jobContext, proceedingJoinPoint));
+            logs.put(LogTagConstants.TYPE, LogCommonTypeEnum.JOB.getDesc());
+            logs.put(LogTagConstants.FUNCTION, getExecutorInfo(jobContext, proceedingJoinPoint));
 
             Object result = proceedingJoinPoint.proceed(args);
 
             // 非生产环境记录任务参数
-            if (EnvironmentUtil.notEnvironment(EnvironmentTypeEnum.PROD)) {
-                logs.put(LogTag.PARAM, businessParam);
+            if (EnvironmentUtils.notEnvironment(EnvironmentTypeEnum.PROD)) {
+                logs.put(LogTagConstants.PARAM, businessParam);
             }
 
             return result;
@@ -112,7 +112,7 @@ public class SnailJobEntranceLogAop {
             // Exception 与 Error 一并记录，避免 Error 被误记为调度成功
             ex = e;
 
-            logs.put(LogTag.PARAM, businessParam);
+            logs.put(LogTagConstants.PARAM, businessParam);
 
             // 异常原样上抛，由 SnailJob 框架按任务失败处理
             throw e;
@@ -125,13 +125,13 @@ public class SnailJobEntranceLogAop {
                 // 记录当前线程累积的 SQL 日志
                 // （任务体在独立线程池执行，其 SQL 日志不在本线程）
                 StringBuilder sqlLog = SqlLogContext.CONTEXT.get();
-                if (ObjectUtil.isNotNull(sqlLog)) {
-                    logs.put(LogTag.SQL, sqlLog.toString());
+                if (ObjectUtils.isNotNull(sqlLog)) {
+                    logs.put(LogTagConstants.SQL, sqlLog.toString());
                 }
 
                 // 按执行结果输出远程日志（上报至 SnailJob 服务端）
-                String logMessage = LogUtil.convertLog(logs);
-                if (ObjectUtil.isNotNull(ex)) {
+                String logMessage = LogUtils.convertLog(logs);
+                if (ObjectUtils.isNotNull(ex)) {
                     SnailJobLog.REMOTE.error(logMessage, ex);
                 } else {
                     SnailJobLog.REMOTE.info(logMessage);
@@ -165,7 +165,7 @@ public class SnailJobEntranceLogAop {
     private String getExecutorInfo(JobContext jobContext, ProceedingJoinPoint proceedingJoinPoint) {
 
         // 复用入口处已解析的任务上下文，不再重复读取连接点入参
-        if (ObjectUtil.isNotNull(jobContext)) {
+        if (ObjectUtils.isNotNull(jobContext)) {
 
             String executorInfo = jobContext.getExecutorInfo();
             if (StringUtils.isNotEmpty(executorInfo)) {
@@ -176,7 +176,7 @@ public class SnailJobEntranceLogAop {
 
         Signature signature = proceedingJoinPoint.getSignature();
         return signature.getDeclaringTypeName()
-                + SymbolConstant.COLON + signature.getName();
+                + SymbolConstants.COLON + signature.getName();
 
     }
 

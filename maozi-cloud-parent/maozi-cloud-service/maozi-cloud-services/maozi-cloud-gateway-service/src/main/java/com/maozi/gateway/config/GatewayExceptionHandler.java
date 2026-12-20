@@ -1,15 +1,15 @@
 package com.maozi.gateway.config;
 
 import com.alibaba.csp.sentinel.slots.block.BlockException;
-import com.maozi.common.LogUtil;
-import com.maozi.common.ResultUtil;
-import com.maozi.common.constant.LogTag;
+import com.maozi.common.LogUtils;
+import com.maozi.common.ResultUtils;
+import com.maozi.common.constant.LogTagConstants;
 import com.maozi.common.context.TraceIdContext;
 import com.maozi.common.enums.LogCommonTypeEnum;
 import com.maozi.common.result.error.ErrorResult;
 import com.maozi.common.result.error.code.SystemErrorCode;
 import com.maozi.common.result.error.exception.BusinessResultException;
-import com.maozi.gateway.utils.WebUtil;
+import com.maozi.gateway.utils.WebUtils;
 import jakarta.annotation.Nonnull;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
@@ -159,7 +159,7 @@ public class GatewayExceptionHandler implements ErrorWebExceptionHandler {
         }
 
         // OpenTelemetry 未生成有效 traceId 时写入自定义 traceId 到 MDC，避免覆盖 OTel 托管值
-        String traceId = WebUtil.resolveTraceId(request);
+        String traceId = WebUtils.resolveTraceId(request);
         if (Objects.nonNull(traceId)) {
             MDC.put(TraceIdContext.MDC_TRACE_ID_KEY, traceId);
         }
@@ -170,13 +170,13 @@ public class GatewayExceptionHandler implements ErrorWebExceptionHandler {
 
             // 收集请求基本信息并按异常类型构建错误响应
             Map<String, String> logs = new LinkedHashMap<>(LOG_MAP_INITIAL_CAPACITY);
-            logs.put(LogTag.TYPE, LogCommonTypeEnum.GATEWAY.getDesc());
-            logs.put(LogTag.IP, WebUtil.getRequestHost(request));
-            logs.put(LogTag.URL, request.getURI().toString());
-            logs.put(LogTag.METHOD, Objects.requireNonNull(request.getMethod()).toString());
+            logs.put(LogTagConstants.TYPE, LogCommonTypeEnum.GATEWAY.getDesc());
+            logs.put(LogTagConstants.IP, WebUtils.getRequestHost(request));
+            logs.put(LogTagConstants.URL, request.getURI().toString());
+            logs.put(LogTagConstants.METHOD, Objects.requireNonNull(request.getMethod()).toString());
 
             if (e instanceof NotFoundException) {
-                result = ResultUtil.error(SystemErrorCode.SERVICE_NOT_EXIST_ERROR)
+                result = ResultUtils.error(SystemErrorCode.SERVICE_NOT_EXIST_ERROR)
                         .setHttpCode(SystemErrorCode.SYSTEM_ERROR_DEFAULT_CODE);
                 
             } else if (e instanceof BusinessResultException businessResultException) {
@@ -184,15 +184,15 @@ public class GatewayExceptionHandler implements ErrorWebExceptionHandler {
                 result = businessResultException.getErrorResult();
 
             } else if (BlockException.isBlockException(e)) {
-                result = ResultUtil.error(SystemErrorCode.CURRENT_LIMITING_ERROR)
+                result = ResultUtils.error(SystemErrorCode.CURRENT_LIMITING_ERROR)
                     .setHttpCode(SystemErrorCode.CURRENT_LIMITING_ERROR_DEFAULT_CODE);
                 
             } else {
-                result = ResultUtil.error(SystemErrorCode.SYSTEM_ERROR)
+                result = ResultUtils.error(SystemErrorCode.SYSTEM_ERROR)
                         .setHttpCode(SystemErrorCode.SYSTEM_ERROR_DEFAULT_CODE);
             }
 
-            LogUtil.error(log, logs, e);
+            LogUtils.error(log, logs, e);
 
         } finally {
             // 仅清理本方法写入的自定义 traceId，避免误清 OTel 托管的 MDC

@@ -51,7 +51,7 @@ public class ApiDefinitionNacosPublisher implements DynamicRulePublisher<List<Ap
 
     /**
      * 将实体转换为 {@link ApiDefinition} 后，把应用的网关 API 定义推送到
-     * 配置分组中的 Nacos 配置 {@code app + }{@link NacosConfigUtil#GATEWAY_API_DATA_ID_POSTFIX}；
+     * 配置分组中的 Nacos 配置 {@code app + }{@link NacosConfigUtils#GATEWAY_API_DATA_ID_POSTFIX}；
      * {@code rules} 为 {@code null} 时不做任何操作。
      *
      * @param app   应用名
@@ -66,7 +66,7 @@ public class ApiDefinitionNacosPublisher implements DynamicRulePublisher<List<Ap
         List<ApiDefinition> apiDefinitions = rules.stream()
                 .map(ApiDefinitionEntity::toApiDefinition)
                 .collect(Collectors.toList());
-        NacosConfigUtil.publishJsonConfig(configService, app,
-                NacosConfigUtil.GATEWAY_API_DATA_ID_POSTFIX, nacosProperties.getGroup(), apiDefinitions);
+        NacosConfigUtils.publishJsonConfig(configService, app,
+                NacosConfigUtils.GATEWAY_API_DATA_ID_POSTFIX, nacosProperties.getGroup(), apiDefinitions);
     }
 }

@@ -1,6 +1,6 @@
 package com.maozi.system.user.api.impl.rpc;
 
-import com.maozi.common.ResultUtil;
+import com.maozi.common.ResultUtils;
 import com.maozi.common.result.AbstractBaseResult;
 import com.maozi.service.api.annotation.RemoteService;
 import com.maozi.service.api.impl.result.BaseDbServiceResultImpl;
@@ -32,7 +32,7 @@ public class RpcUserServiceImpl extends BaseDbServiceResultImpl<UserServiceImpl>
      */
     @Override
     public AbstractBaseResult<OauthUserInfoResult> getOauthUserInfoByUsernameResult(String username) {
-        return ResultUtil.success(service.getOauthUserInfoByUsername(username));
+        return ResultUtils.success(service.getOauthUserInfoByUsername(username));
     }
 
     /**
@@ -45,7 +45,7 @@ public class RpcUserServiceImpl extends BaseDbServiceResultImpl<UserServiceImpl>
      */
     @Override
     public AbstractBaseResult<AiGetUserInfoResult> aiGetUserInfoResult(Long userId) {
-        return ResultUtil.success(service.getByIdThrowErrorRelation(userId, AiGetUserInfoResult.class));
+        return ResultUtils.success(service.getByIdThrowErrorRelation(userId, AiGetUserInfoResult.class));
     }
 
 }

@@ -5,7 +5,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JavaType;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.type.TypeFactory;
-import com.maozi.common.JacksonUtil;
+import com.maozi.common.JacksonUtils;
 
 import java.lang.reflect.Field;
 
@@ -13,7 +13,7 @@ import java.lang.reflect.Field;
  * 通用 JSON 字段处理器
  * <p>
  * 继承 MyBatis-Plus {@link com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler}，
- * 复用全局 {@link JacksonUtil#getObjectMapper()} 并通过反射解析字段泛型，支持普通对象、
+ * 复用全局 {@link JacksonUtils#getObjectMapper()} 并通过反射解析字段泛型，支持普通对象、
  * List、Map 等类型与数据库 JSON 列的双向转换；需配合字段 {@code @TableField(typeHandler = JacksonTypeHandler.class)}
  * 及实体类 {@code @TableName(autoResultMap = true)} 使用。
  * </p>
@@ -55,7 +55,7 @@ public class JacksonTypeHandler extends com.baomidou.mybatisplus.extension.handl
     @Override
     public Object parse(String json) {
         // 复用全局 ObjectMapper，按字段完整泛型构造目标 JavaType
-        ObjectMapper objectMapper = JacksonUtil.getObjectMapper();
+        ObjectMapper objectMapper = JacksonUtils.getObjectMapper();
         TypeFactory typeFactory = objectMapper.getTypeFactory();
         JavaType javaType = typeFactory.constructType(super.getFieldType());
 
@@ -76,7 +76,7 @@ public class JacksonTypeHandler extends com.baomidou.mybatisplus.extension.handl
     @Override
     public String toJson(Object obj) {
         try {
-            return JacksonUtil.getObjectMapper().writeValueAsString(obj);
+            return JacksonUtils.getObjectMapper().writeValueAsString(obj);
         } catch (JsonProcessingException e) {
             throw new IllegalStateException("序列化对象为 JSON 失败", e);
         }

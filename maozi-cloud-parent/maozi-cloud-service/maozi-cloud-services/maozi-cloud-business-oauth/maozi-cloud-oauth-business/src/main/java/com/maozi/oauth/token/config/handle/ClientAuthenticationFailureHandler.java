@@ -1,7 +1,7 @@
 package com.maozi.oauth.token.config.handle;
 
-import com.maozi.common.ResultUtil;
-import com.maozi.common.WebUtil;
+import com.maozi.common.ResultUtils;
+import com.maozi.common.WebUtils;
 import com.maozi.common.result.error.code.ErrorCode;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -40,8 +40,8 @@ public class ClientAuthenticationFailureHandler implements AuthenticationFailure
     @Override
     public void onAuthenticationFailure(HttpServletRequest request,
             HttpServletResponse response, AuthenticationException exception) {
-        WebUtil.writeResponseBody(response,
-                ResultUtil.error(NO_AUTHENTICATION_CODE_DATA).autoIdentifyHttpCode(NO_AUTHENTICATION_CODE));
+        WebUtils.writeResponseBody(response,
+                ResultUtils.error(NO_AUTHENTICATION_CODE_DATA).autoIdentifyHttpCode(NO_AUTHENTICATION_CODE));
     }
 
 }

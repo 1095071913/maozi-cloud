@@ -42,7 +42,7 @@ import java.util.TimeZone;
  * @date 2026/11/08
  */
 @Slf4j
-public final class JacksonUtil {
+public final class JacksonUtils {
 
     /** 日期时间序列化/反序列化格式（含毫秒） */
     private static final String DATE_TIME_PATTERN = "yyyy-MM-dd HH:mm:ss.SSS";
@@ -61,7 +61,7 @@ public final class JacksonUtil {
     }
 
     /** 私有构造器，防止工具类被实例化 */
-    private JacksonUtil() {}
+    private JacksonUtils() {}
 
     /**
      * 获取全局共享的 ObjectMapper 实例

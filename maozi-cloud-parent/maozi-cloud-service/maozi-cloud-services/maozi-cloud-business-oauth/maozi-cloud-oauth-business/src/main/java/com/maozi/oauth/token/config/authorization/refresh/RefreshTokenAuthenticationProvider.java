@@ -1,6 +1,6 @@
 package com.maozi.oauth.token.config.authorization.refresh;
 
-import com.maozi.common.CollectionUtil;
+import com.maozi.common.CollectionUtils;
 import com.maozi.oauth.token.config.domain.SecurityUserDetails;
 import com.maozi.oauth.token.constant.Oauth2TokenUserClaimConstants;
 import lombok.RequiredArgsConstructor;
@@ -114,12 +114,12 @@ public class RefreshTokenAuthenticationProvider implements AuthenticationProvide
         OAuth2Authorization.Token<OAuth2AccessToken> accessTokenToken = authorization.getAccessToken();
         Map<String, Object> accessTokenClaims = accessTokenToken != null ? accessTokenToken.getClaims() : null;
         Map<String, Object> existingClaims = accessTokenClaims != null ? accessTokenClaims : Collections.emptyMap();
-        Map<String, Object> claims = CollectionUtil.newHashMap(existingClaims);
+        Map<String, Object> claims = CollectionUtils.newHashMap(existingClaims);
         claims.put(Oauth2TokenUserClaimConstants.AUTHORITIES, authorities);
         if (userDetails instanceof SecurityUserDetails securityUserDetails) {
             // 用户附加属性可能未设置，判空防止 putAll(null) 抛出空指针
             Map<String, Object> userAttributes = securityUserDetails.getAttributes();
-            if (CollectionUtil.isNotEmpty(userAttributes)) {
+            if (CollectionUtils.isNotEmpty(userAttributes)) {
                 claims.putAll(userAttributes);
             }
         }

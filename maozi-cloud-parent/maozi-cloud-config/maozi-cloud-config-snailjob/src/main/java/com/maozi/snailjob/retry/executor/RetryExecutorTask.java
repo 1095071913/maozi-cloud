@@ -4,11 +4,11 @@ import cn.hutool.extra.spring.SpringUtil;
 import com.aizuda.snailjob.client.core.RetryCondition;
 import com.aizuda.snailjob.client.core.annotation.ExecutorMethodRegister;
 import com.aizuda.snailjob.client.core.strategy.ExecutorMethod;
-import com.maozi.common.EnvironmentUtil;
-import com.maozi.common.LogUtil;
-import com.maozi.common.ObjectUtil;
-import com.maozi.common.constant.LogTag;
-import com.maozi.common.constant.SymbolConstant;
+import com.maozi.common.EnvironmentUtils;
+import com.maozi.common.LogUtils;
+import com.maozi.common.ObjectUtils;
+import com.maozi.common.constant.LogTagConstants;
+import com.maozi.common.constant.SymbolConstants;
 import com.maozi.common.context.AbstractRequestContextHolder;
 import com.maozi.common.context.ApplicationEnvironmentContext;
 import com.maozi.common.context.SqlLogContext;
@@ -71,7 +71,7 @@ public class RetryExecutorTask implements ExecutorMethod {
      * @return 带版本号前缀的场景值
      */
     public static String buildScene(String scene) {
-        return ApplicationEnvironmentContext.version + SymbolConstant.UNDERLINE + scene;
+        return ApplicationEnvironmentContext.version + SymbolConstants.UNDERLINE + scene;
     }
 
     /**
@@ -102,7 +102,7 @@ public class RetryExecutorTask implements ExecutorMethod {
 
         Throwable ex = null;
         String param = null;
-        if (EnvironmentUtil.notEnvironment(EnvironmentTypeEnum.PROD)) {
+        if (EnvironmentUtils.notEnvironment(EnvironmentTypeEnum.PROD)) {
             param = Arrays.toString(retryParam.getData());
         }
 
@@ -115,8 +115,8 @@ public class RetryExecutorTask implements ExecutorMethod {
             TestFlowContext.CONTEXT.set(retryParam.getTestFlow());
 
             // 记录日志类型与重试目标方法
-            logs.put(LogTag.TYPE, LogCommonTypeEnum.RPC_RETRY.getDesc());
-            logs.put(LogTag.FUNCTION, retryParam.getBeanName() + SymbolConstant.COLON + retryParam.getMethodName());
+            logs.put(LogTagConstants.TYPE, LogCommonTypeEnum.RPC_RETRY.getDesc());
+            logs.put(LogTagConstants.FUNCTION, retryParam.getBeanName() + SymbolConstants.COLON + retryParam.getMethodName());
 
             boolean result = executeTask(retryParam);
             if (!result) {
@@ -126,8 +126,8 @@ public class RetryExecutorTask implements ExecutorMethod {
             }
 
             // 非生产环境记录请求参数
-            if (ObjectUtil.isNotNull(param)) {
-                logs.put(LogTag.PARAM, param);
+            if (ObjectUtils.isNotNull(param)) {
+                logs.put(LogTagConstants.PARAM, param);
             }
 
         } catch (Throwable e) {
@@ -138,10 +138,10 @@ public class RetryExecutorTask implements ExecutorMethod {
             // 异常时无论环境均记录请求参数
             ex = cause;
 
-            if (ObjectUtil.isNull(param)) {
+            if (ObjectUtils.isNull(param)) {
                 param = Arrays.toString(retryParam.getData());
             }
-            logs.put(LogTag.PARAM, param);
+            logs.put(LogTagConstants.PARAM, param);
 
             // Error 与运行时异常原样上抛；受检异常显式包装为运行时异常抛出，避免使用 @SneakyThrows 破坏异常契约
             if (cause instanceof Error error) {
@@ -195,12 +195,12 @@ public class RetryExecutorTask implements ExecutorMethod {
 
             // 记录本次请求过程中执行的 SQL 日志（从 ThreadLocal 中获取）
             StringBuilder sqlLog = SqlLogContext.CONTEXT.get();
-            if (ObjectUtil.isNotNull(sqlLog)) {
-                logs.put(LogTag.SQL, sqlLog.toString());
+            if (ObjectUtils.isNotNull(sqlLog)) {
+                logs.put(LogTagConstants.SQL, sqlLog.toString());
             }
 
             // 存在异常描述时以 error 级别输出日志，否则以 info 级别输出日志
-            LogUtil.log(log, ObjectUtil.isNotNull(ex), logs, ex);
+            LogUtils.log(log, ObjectUtils.isNotNull(ex), logs, ex);
 
         } catch (Exception logEx) {
             // 日志输出异常不得覆盖原始业务异常，仅降级记录

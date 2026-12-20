@@ -2,8 +2,8 @@ package com.maozi.gateway.config;
 
 import com.alibaba.cloud.sentinel.gateway.ConfigConstants;
 import com.alibaba.csp.sentinel.config.SentinelConfig;
-import com.maozi.common.constant.SpringPropertyConstant;
-import com.maozi.common.constant.SymbolConstant;
+import com.maozi.common.constant.SpringPropertyConstants;
+import com.maozi.common.constant.SymbolConstants;
 import com.maozi.common.spi.ConfigInitializer;
 
 import java.util.Properties;
@@ -33,14 +33,14 @@ public class GatewayConfigInitializer implements ConfigInitializer {
     @Override
     public void initialize(Properties properties) {
 
-        properties.setProperty(SpringPropertyConstant.ALLOW_BEAN_DEFINITION_OVERRIDING, Boolean.TRUE.toString());
+        properties.setProperty(SpringPropertyConstants.ALLOW_BEAN_DEFINITION_OVERRIDING, Boolean.TRUE.toString());
         properties.setProperty(SentinelConfig.APP_TYPE_PROP_KEY,
                 String.valueOf(ConfigConstants.APP_TYPE_SCG_GATEWAY));
 
         properties.merge(
-                SpringPropertyConstant.SPRING_CONFIG_IMPORT,
+                SpringPropertyConstants.SPRING_CONFIG_IMPORT,
                 NACOS_IMPORTS,
-                (existing, incoming) -> incoming + SymbolConstant.COMMA + existing
+                (existing, incoming) -> incoming + SymbolConstants.COMMA + existing
         );
 
     }

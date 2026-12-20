@@ -7,7 +7,7 @@ import com.maozi.ai.ai.result.ChatConversationListResult;
 import com.maozi.base.param.PageParam;
 import com.maozi.base.param.RequestParam;
 import com.maozi.base.result.PageResult;
-import com.maozi.common.ResultUtil;
+import com.maozi.common.ResultUtils;
 import com.maozi.common.result.AbstractBaseResult;
 import com.maozi.service.api.annotation.RestService;
 import com.maozi.service.api.impl.result.BaseDbServiceResultImpl;
@@ -34,7 +34,7 @@ public class RestChatConversationImpl extends BaseDbServiceResultImpl<ChatConver
     @Override
     public AbstractBaseResult<PageResult<ChatConversationListResult>> listResult(
             PageParam<ChatConversationListParam> pageParam) {
-        return ResultUtil.success(service.adminList(pageParam));
+        return ResultUtils.success(service.adminList(pageParam));
     }
 
     /**
@@ -45,7 +45,7 @@ public class RestChatConversationImpl extends BaseDbServiceResultImpl<ChatConver
      */
     @Override
     public AbstractBaseResult<Long> createResult(RequestParam<String> param) {
-        return ResultUtil.success(service.adminSave(param));
+        return ResultUtils.success(service.adminSave(param));
     }
 
     /**
@@ -58,7 +58,7 @@ public class RestChatConversationImpl extends BaseDbServiceResultImpl<ChatConver
     @Override
     public AbstractBaseResult<Void> updateTitleResult(Long conversationId, RequestParam<String> param) {
         service.adminUpdateTitle(conversationId, param);
-        return ResultUtil.success();
+        return ResultUtils.success();
     }
 
     /**
@@ -70,7 +70,7 @@ public class RestChatConversationImpl extends BaseDbServiceResultImpl<ChatConver
     @Override
     public AbstractBaseResult<Void> removeResult(Long conversationId) {
         service.adminRemove(conversationId);
-        return ResultUtil.success();
+        return ResultUtils.success();
     }
 
 }

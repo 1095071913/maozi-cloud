@@ -1,6 +1,6 @@
 package com.maozi.gateway.utils;
 
-import com.maozi.common.constant.SymbolConstant;
+import com.maozi.common.constant.SymbolConstants;
 import com.maozi.common.context.TraceIdContext;
 import io.opentelemetry.api.trace.Span;
 import org.apache.commons.lang3.StringUtils;
@@ -25,7 +25,7 @@ import java.util.regex.Pattern;
  * @author maozi
  * @date 2026/11/08
  */
-public final class WebUtil {
+public final class WebUtils {
 
     /** 获取客户端真实 IP 的代理请求头，按优先级从高到低排列 */
     private static final List<String> CLIENT_IP_HEADERS = List.of(
@@ -33,7 +33,7 @@ public final class WebUtil {
             "HTTP_CLIENT_IP", "HTTP_X_FORWARDED_FOR", "X-Real-IP");
 
     /** 逗号分隔切分模式（多 IP 场景取首段，预编译） */
-    private static final Pattern COMMA_SPLIT_PATTERN = Pattern.compile(SymbolConstant.COMMA);
+    private static final Pattern COMMA_SPLIT_PATTERN = Pattern.compile(SymbolConstants.COMMA);
 
     /** 多 IP 场景下客户端真实 IP 所在的下标（首个分段） */
     private static final int CLIENT_IP_INDEX = 0;
@@ -42,7 +42,7 @@ public final class WebUtil {
     private static final Pattern TRACE_ID_PATTERN = Pattern.compile("^[0-9a-zA-Z-]{8,64}$");
 
     /** 私有构造器，防止工具类被实例化 */
-    private WebUtil() {}
+    private WebUtils() {}
 
     /**
      * 获取客户端真实 IP 地址
@@ -75,15 +75,15 @@ public final class WebUtil {
         }
 
         // 多 IP 场景（如 x-forwarded-for）取首段作为客户端真实 IP，全逗号时返回 unknown
-        if (requestHost != null && requestHost.contains(SymbolConstant.COMMA)) {
+        if (requestHost != null && requestHost.contains(SymbolConstants.COMMA)) {
             String[] hosts = COMMA_SPLIT_PATTERN.split(requestHost);
             requestHost = hosts.length > CLIENT_IP_INDEX
-                    ? hosts[CLIENT_IP_INDEX].trim() : com.maozi.common.WebUtil.UNKNOWN;
+                    ? hosts[CLIENT_IP_INDEX].trim() : com.maozi.common.WebUtils.UNKNOWN;
         }
 
         // 将 IPv6 本地回环地址统一转换为 IPv4 格式
-        if (com.maozi.common.WebUtil.LOCAL_LOOPBACK_IP.equals(requestHost)) {
-            requestHost = com.maozi.common.WebUtil.LOCAL_IP;
+        if (com.maozi.common.WebUtils.LOCAL_LOOPBACK_IP.equals(requestHost)) {
+            requestHost = com.maozi.common.WebUtils.LOCAL_IP;
         }
 
         return requestHost;
@@ -125,12 +125,12 @@ public final class WebUtil {
     private static String getRemoteHostAddress(InetSocketAddress remoteAddress) {
 
         if (Objects.isNull(remoteAddress)) {
-            return com.maozi.common.WebUtil.UNKNOWN;
+            return com.maozi.common.WebUtils.UNKNOWN;
         }
 
         InetAddress address = remoteAddress.getAddress();
         if (Objects.isNull(address)) {
-            return com.maozi.common.WebUtil.UNKNOWN;
+            return com.maozi.common.WebUtils.UNKNOWN;
         }
 
         return address.getHostAddress();
@@ -144,7 +144,7 @@ public final class WebUtil {
      * @return 如果 IP 为空、空白或 "unknown" 则返回 true
      */
     private static boolean isBlankOrUnknown(String ip) {
-        return Objects.isNull(ip) || ip.isBlank() || com.maozi.common.WebUtil.UNKNOWN.equalsIgnoreCase(ip);
+        return Objects.isNull(ip) || ip.isBlank() || com.maozi.common.WebUtils.UNKNOWN.equalsIgnoreCase(ip);
     }
 
 }

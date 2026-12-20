@@ -2,11 +2,11 @@ package com.maozi.system.permission.api.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.maozi.common.CollectionUtil;
-import com.maozi.common.ObjectUtil;
+import com.maozi.common.CollectionUtils;
+import com.maozi.common.ObjectUtils;
 import com.maozi.common.result.error.code.SystemErrorCode;
 import com.maozi.service.api.impl.BaseServiceImpl;
-import com.maozi.system.constant.SystemServiceConstant;
+import com.maozi.system.constant.SystemServiceConstants;
 import com.maozi.system.permission.api.PermissionService;
 import com.maozi.system.permission.api.RolePermissionService;
 import com.maozi.system.permission.domain.RolePermissionDO;
@@ -44,7 +44,7 @@ public class RolePermissionServiceImpl extends BaseServiceImpl<RolePermissionMap
     private static final String ROLE_ID_REQUIRED_MESSAGE = "【角色ID】不能为空";
 
     /** 权限服务，用于校验权限是否存在 */
-    @Resource(name = SystemServiceConstant.PERMISSION_SERVICE)
+    @Resource(name = SystemServiceConstants.PERMISSION_SERVICE)
     private PermissionService permissionService;
 
     /**
@@ -68,7 +68,7 @@ public class RolePermissionServiceImpl extends BaseServiceImpl<RolePermissionMap
         // 显式按权限 ID 限定查询条件：基于实体构造条件时，入参为 null 会退化为无条件的全表统计
         LambdaQueryWrapper<RolePermissionDO> wrapper = Wrappers.lambdaQuery();
         wrapper.eq(RolePermissionDO::getPermissionId, permissionId);
-        ObjectUtil.checkConditionThrowError(super.count(wrapper) < 1,
+        ObjectUtils.checkConditionThrowError(super.count(wrapper) < 1,
                 SystemErrorCode.BUSINESS_ERROR_DEFAULT_CODE, BIND_FORBIDDEN_BY_ROLE_MESSAGE);
     }
 
@@ -87,10 +87,10 @@ public class RolePermissionServiceImpl extends BaseServiceImpl<RolePermissionMap
     public void updateBind(Long roleId, Set<Long> bindPermissionIds, Set<Long> unbindPermissionIds) {
 
         // 角色ID为空时，更新与删除条件会缺失角色维度而误删其它数据，必须先校验
-        ObjectUtil.checkConditionThrowError(ObjectUtil.isNotNull(roleId), SystemErrorCode.PARAM_ERROR,
+        ObjectUtils.checkConditionThrowError(ObjectUtils.isNotNull(roleId), SystemErrorCode.PARAM_ERROR,
                 ROLE_ID_REQUIRED_MESSAGE);
 
-        if (CollectionUtil.isNotEmpty(bindPermissionIds)) {
+        if (CollectionUtils.isNotEmpty(bindPermissionIds)) {
 
             // 过滤入参中的 null 元素，避免无效绑定与非法 SQL 条件
             Set<Long> validBindIds = bindPermissionIds.stream()
@@ -129,7 +129,7 @@ public class RolePermissionServiceImpl extends BaseServiceImpl<RolePermissionMap
 
         }
 
-        if (CollectionUtil.isNotEmpty(unbindPermissionIds)) {
+        if (CollectionUtils.isNotEmpty(unbindPermissionIds)) {
 
             // 过滤入参中的 null 元素，避免生成含 null 或空的 IN 条件
             Set<Long> validUnbindIds = unbindPermissionIds.stream()
@@ -156,7 +156,7 @@ public class RolePermissionServiceImpl extends BaseServiceImpl<RolePermissionMap
     public Collection<Long> listPermissionByRoleIds(List<Long> roleIds) {
 
         // 角色ID列表为空时不拼接 IN 条件，否则会生成非法 SQL
-        if (CollectionUtil.isEmpty(roleIds)) {
+        if (CollectionUtils.isEmpty(roleIds)) {
             return Collections.emptySet();
         }
 
@@ -200,7 +200,7 @@ public class RolePermissionServiceImpl extends BaseServiceImpl<RolePermissionMap
     @Override
     public void roleUnbind(Long roleId) {
         // 角色ID为空时删除条件为空，会演变为全表删除，必须先校验
-        ObjectUtil.checkConditionThrowError(ObjectUtil.isNotNull(roleId), SystemErrorCode.PARAM_ERROR,
+        ObjectUtils.checkConditionThrowError(ObjectUtils.isNotNull(roleId), SystemErrorCode.PARAM_ERROR,
                 ROLE_ID_REQUIRED_MESSAGE);
         super.remove(Wrappers.<RolePermissionDO>lambdaQuery().eq(RolePermissionDO::getRoleId, roleId));
     }

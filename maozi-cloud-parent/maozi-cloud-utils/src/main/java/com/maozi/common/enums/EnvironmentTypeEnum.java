@@ -1,6 +1,6 @@
 package com.maozi.common.enums;
 
-import com.maozi.common.constant.SymbolConstant;
+import com.maozi.common.constant.SymbolConstants;
 import lombok.Getter;
 
 /**
@@ -54,7 +54,7 @@ public enum EnvironmentTypeEnum implements BaseEnum {
      */
     @Override
     public String toString() {
-        return value + SymbolConstant.DOT + desc;
+        return value + SymbolConstants.DOT + desc;
     }
 
 }

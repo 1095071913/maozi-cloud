@@ -51,7 +51,7 @@ public class ParamFlowRuleNacosPublisher implements DynamicRulePublisher<List<Pa
 
     /**
      * 从实体提取 {@link ParamFlowRule} 后，把应用的热点参数流控规则推送到
-     * 配置分组中的 Nacos 配置 {@code app + }{@link NacosConfigUtil#PARAM_FLOW_DATA_ID_POSTFIX}；
+     * 配置分组中的 Nacos 配置 {@code app + }{@link NacosConfigUtils#PARAM_FLOW_DATA_ID_POSTFIX}；
      * {@code rules} 为 {@code null} 时不做任何操作。
      *
      * @param app   应用名
@@ -66,7 +66,7 @@ public class ParamFlowRuleNacosPublisher implements DynamicRulePublisher<List<Pa
         List<ParamFlowRule> paramFlowRules = rules.stream()
                 .map(ParamFlowRuleEntity::getRule)
                 .collect(Collectors.toList());
-        NacosConfigUtil.publishJsonConfig(configService, app,
-                NacosConfigUtil.PARAM_FLOW_DATA_ID_POSTFIX, nacosProperties.getGroup(), paramFlowRules);
+        NacosConfigUtils.publishJsonConfig(configService, app,
+                NacosConfigUtils.PARAM_FLOW_DATA_ID_POSTFIX, nacosProperties.getGroup(), paramFlowRules);
     }
 }

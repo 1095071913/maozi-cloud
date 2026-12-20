@@ -1,7 +1,7 @@
 package com.maozi.system.redirect.util;
 
-import com.maozi.common.ObjectUtil;
-import com.maozi.common.WebUtil;
+import com.maozi.common.ObjectUtils;
+import com.maozi.common.WebUtils;
 import com.maozi.system.redirect.enums.RedirectTypeEnum;
 import jakarta.servlet.http.HttpServletResponse;
 
@@ -15,13 +15,13 @@ import jakarta.servlet.http.HttpServletResponse;
  * @author pengjinlong
  * @date 2026/8/14
  */
-public final class RedirectUtil {
+public final class RedirectUtils {
 
     /** 重定向指示响应头名称 */
     public static final String REDIRECT_KEY = "X-Redirect";
 
     /** 私有构造器，防止工具类被实例化 */
-    private RedirectUtil() {}
+    private RedirectUtils() {}
 
     /**
      * 设置重定向指示响应头
@@ -32,8 +32,8 @@ public final class RedirectUtil {
      * @param redirectType 重定向类型，为 null 时不做处理
      */
     public static void redirect(RedirectTypeEnum redirectType) {
-        HttpServletResponse response = WebUtil.getResponse();
-        if (ObjectUtil.isNotNull(response) && ObjectUtil.isNotNull(redirectType)) {
+        HttpServletResponse response = WebUtils.getResponse();
+        if (ObjectUtils.isNotNull(response) && ObjectUtils.isNotNull(redirectType)) {
             response.setHeader(REDIRECT_KEY, redirectType.getValue().toString());
         }
     }

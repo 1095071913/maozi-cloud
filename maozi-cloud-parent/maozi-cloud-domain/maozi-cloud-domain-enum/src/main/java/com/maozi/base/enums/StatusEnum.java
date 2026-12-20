@@ -1,6 +1,6 @@
 package com.maozi.base.enums;
 
-import com.maozi.common.constant.SymbolConstant;
+import com.maozi.common.constant.SymbolConstants;
 import com.maozi.common.enums.BaseEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Getter;
@@ -54,7 +54,7 @@ public enum StatusEnum implements BaseEnum {
      */
     @Override
     public String toString() {
-        return value + SymbolConstant.DOT + desc;
+        return value + SymbolConstants.DOT + desc;
     }
 
 }

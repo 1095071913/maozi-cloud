@@ -1,6 +1,6 @@
 package com.maozi.common.context;
 
-import com.maozi.common.ObjectUtil;
+import com.maozi.common.ObjectUtils;
 
 /**
  * 测试流量标记上下文
@@ -45,7 +45,7 @@ public final class TestFlowContext extends AbstractRequestContextHolder<Boolean>
     @Override
     public Boolean get() {
         Boolean data = super.get();
-        return ObjectUtil.isNotNull(data) && data;
+        return ObjectUtils.isNotNull(data) && data;
     }
 
 }

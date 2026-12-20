@@ -1,6 +1,6 @@
 package com.maozi.common.properties;
 
-import com.maozi.common.CollectionUtil;
+import com.maozi.common.CollectionUtils;
 import lombok.Data;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -48,11 +48,11 @@ public class ApiWhitelistProperties {
 
         // 未配置自定义白名单时直接返回默认白名单副本
         List<String> customWhitelist = getConfigWhitelist();
-        if (CollectionUtil.isEmpty(customWhitelist)) {
-            return CollectionUtil.newArrayList(DEFAULT_WHITE_LIST);
+        if (CollectionUtils.isEmpty(customWhitelist)) {
+            return CollectionUtils.newArrayList(DEFAULT_WHITE_LIST);
         }
 
-        List<String> whitelist = CollectionUtil.newArrayList(DEFAULT_WHITE_LIST.size() + customWhitelist.size());
+        List<String> whitelist = CollectionUtils.newArrayList(DEFAULT_WHITE_LIST.size() + customWhitelist.size());
         whitelist.addAll(DEFAULT_WHITE_LIST);
         whitelist.addAll(customWhitelist);
 

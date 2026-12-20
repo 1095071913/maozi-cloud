@@ -1,6 +1,6 @@
 package com.maozi.oauth.api.service;
 
-import com.maozi.common.ObjectUtil;
+import com.maozi.common.ObjectUtils;
 import com.maozi.oauth.token.api.OauthTokenService;
 import com.maozi.oauth.token.api.rest.RestOauthTokenService;
 import com.maozi.oauth.token.api.rpc.RpcOauthTokenService;
@@ -71,22 +71,22 @@ public class RemoteOauthTokenServiceImpl implements OauthTokenService {
                 .getResultNotNullDataThrowError(RESOURCE_NAME_INTROSPECT);
 
         Object iatObj = introspectResultData.get(OAuth2TokenIntrospectionClaimNames.IAT);
-        if (ObjectUtil.isNotNull(iatObj)) {
+        if (ObjectUtils.isNotNull(iatObj)) {
             introspectResultData.put(OAuth2TokenIntrospectionClaimNames.IAT, Instant.parse(iatObj.toString()));
         }
 
         Object expObj = introspectResultData.get(OAuth2TokenIntrospectionClaimNames.EXP);
-        if (ObjectUtil.isNotNull(expObj)) {
+        if (ObjectUtils.isNotNull(expObj)) {
             introspectResultData.put(OAuth2TokenIntrospectionClaimNames.EXP, Instant.parse(expObj.toString()));
         }
 
         Object nbfObj = introspectResultData.get(OAuth2TokenIntrospectionClaimNames.NBF);
-        if (ObjectUtil.isNotNull(nbfObj)) {
+        if (ObjectUtils.isNotNull(nbfObj)) {
             introspectResultData.put(OAuth2TokenIntrospectionClaimNames.NBF, Instant.parse(nbfObj.toString()));
         }
 
         Object userIdObj = introspectResultData.get(Oauth2TokenUserClaimConstants.USER_ID);
-        if (ObjectUtil.isNotNull(userIdObj)) {
+        if (ObjectUtils.isNotNull(userIdObj)) {
             introspectResultData.put(Oauth2TokenUserClaimConstants.USER_ID, Long.parseLong(userIdObj.toString()));
         }
 

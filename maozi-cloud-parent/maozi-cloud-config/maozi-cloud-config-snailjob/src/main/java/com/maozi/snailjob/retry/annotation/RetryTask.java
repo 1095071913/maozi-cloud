@@ -6,7 +6,7 @@ import com.aizuda.snailjob.client.core.callback.complete.RetryCompleteCallback;
 import com.aizuda.snailjob.client.core.callback.complete.SimpleRetryCompleteCallback;
 import com.aizuda.snailjob.client.core.generator.SimpleIdempotentIdGenerate;
 import com.aizuda.snailjob.client.core.retryer.RetryType;
-import com.maozi.common.constant.SymbolConstant;
+import com.maozi.common.constant.SymbolConstants;
 
 import java.lang.annotation.Documented;
 import java.lang.annotation.ElementType;
@@ -62,7 +62,7 @@ public @interface RetryTask {
      *
      * @return 业务标识值
      */
-    String bizNo() default SymbolConstant.EMPTY;
+    String bizNo() default SymbolConstants.EMPTY;
 
     /** 默认同步上报超时时间（毫秒）：60 秒 */
     long DEFAULT_TIMEOUT_MILLIS = 60_000L;

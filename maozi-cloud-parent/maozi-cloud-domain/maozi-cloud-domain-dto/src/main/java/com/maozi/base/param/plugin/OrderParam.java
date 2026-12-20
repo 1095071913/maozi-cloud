@@ -2,9 +2,9 @@ package com.maozi.base.param.plugin;
 
 import cn.hutool.core.util.StrUtil;
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.maozi.common.CollectionUtil;
-import com.maozi.common.ObjectUtil;
-import com.maozi.common.constant.SymbolConstant;
+import com.maozi.common.CollectionUtils;
+import com.maozi.common.ObjectUtils;
+import com.maozi.common.constant.SymbolConstants;
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.apache.commons.lang3.StringUtils;
 
@@ -98,13 +98,13 @@ public interface OrderParam {
 
         int orderMainFieldsMapSize = orderMainFieldsMap.size();
 
-        Map<String, List<String>> orderAscFieldsMap = CollectionUtil.newHashMap(orderMainFieldsMapSize);
+        Map<String, List<String>> orderAscFieldsMap = CollectionUtils.newHashMap(orderMainFieldsMapSize);
 
-        Map<String, List<String>> orderDescFieldsMap = CollectionUtil.newHashMap(orderMainFieldsMapSize);
+        Map<String, List<String>> orderDescFieldsMap = CollectionUtils.newHashMap(orderMainFieldsMapSize);
 
         // 前端未传排序规则时以空 Map 兜底，避免循环内判空
         Map<String, Boolean> orderFieldMap = getOrderFieldMap();
-        if (CollectionUtil.isEmpty(orderFieldMap)) {
+        if (CollectionUtils.isEmpty(orderFieldMap)) {
             orderFieldMap = Collections.emptyMap();
         }
 
@@ -116,9 +116,9 @@ public interface OrderParam {
 
             int orderMainFieldsSize = orderMainFields.size();
 
-            List<String> orderAscFields = CollectionUtil.newArrayList(orderMainFieldsSize);
+            List<String> orderAscFields = CollectionUtils.newArrayList(orderMainFieldsSize);
 
-            List<String> orderDescFields = CollectionUtil.newArrayList(orderMainFieldsSize);
+            List<String> orderDescFields = CollectionUtils.newArrayList(orderMainFieldsSize);
 
             // 表别名转下划线，供内层字段拼接复用
             boolean keyEmpty = StringUtils.isEmpty(key);
@@ -132,12 +132,12 @@ public interface OrderParam {
                 Boolean orderMainFieldValue =
                         orderFieldMap.getOrDefault(orderMainField, orderMainFieldEntry.getValue());
 
-                if (ObjectUtil.isNotNull(orderMainFieldValue)) {
+                if (ObjectUtils.isNotNull(orderMainFieldValue)) {
 
                     // 表别名非空时拼接为 "下划线表别名.下划线字段名"，为空时退化为空字符串
                     String field = keyEmpty
                             ? underlineCase
-                            : String.join(SymbolConstant.DOT, underlineCase, StrUtil.toUnderlineCase(orderMainField));
+                            : String.join(SymbolConstants.DOT, underlineCase, StrUtil.toUnderlineCase(orderMainField));
 
                     if (orderMainFieldValue) {
                         orderDescFields.add(field);

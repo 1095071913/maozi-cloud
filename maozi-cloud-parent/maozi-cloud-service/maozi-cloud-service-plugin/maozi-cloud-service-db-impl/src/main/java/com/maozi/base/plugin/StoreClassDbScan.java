@@ -3,9 +3,9 @@ package com.maozi.base.plugin;
 import cn.hutool.core.util.ClassUtil;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.maozi.base.enums.StoreClassTypeEnum;
-import com.maozi.common.CollectionUtil;
-import com.maozi.common.constant.ApplicationNameConstant;
-import com.maozi.common.constant.SymbolConstant;
+import com.maozi.common.CollectionUtils;
+import com.maozi.common.constant.ApplicationNameConstants;
+import com.maozi.common.constant.SymbolConstants;
 import com.maozi.common.context.ApplicationEnvironmentContext;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
@@ -38,13 +38,13 @@ public class StoreClassDbScan implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) {
 
-        Map<String, Class<?>> storeClassDbMap = CollectionUtil.newHashMap(STORE_CLASS_MAP_INITIAL_CAPACITY);
+        Map<String, Class<?>> storeClassDbMap = CollectionUtils.newHashMap(STORE_CLASS_MAP_INITIAL_CAPACITY);
 
         // 聚合服务（maozi-cloud-all-service）扫描全包，普通服务仅扫描自身项目子包
         String subPath =
-                ApplicationNameConstant.MAOZI_CLOUD_ALL_SERVICE.equals(ApplicationEnvironmentContext.serviceName)
-                ? SymbolConstant.EMPTY
-                : SymbolConstant.DOT + ApplicationEnvironmentContext.applicationProjectAbbreviation;
+                ApplicationNameConstants.MAOZI_CLOUD_ALL_SERVICE.equals(ApplicationEnvironmentContext.serviceName)
+                ? SymbolConstants.EMPTY
+                : SymbolConstants.DOT + ApplicationEnvironmentContext.applicationProjectAbbreviation;
         ClassUtil.scanPackage(ApplicationEnvironmentContext.PACKAGE_PREFIX + subPath).forEach(clazz -> {
 
             // 仅收集标注 @TableName 的实体类，建立表名到类类型的映射

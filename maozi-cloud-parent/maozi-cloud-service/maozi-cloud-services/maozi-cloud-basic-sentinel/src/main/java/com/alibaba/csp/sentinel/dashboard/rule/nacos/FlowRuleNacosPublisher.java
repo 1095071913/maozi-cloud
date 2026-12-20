@@ -51,7 +51,7 @@ public class FlowRuleNacosPublisher implements DynamicRulePublisher<List<FlowRul
 
     /**
      * 将实体转换为 {@link FlowRule} 后，把应用的流控规则推送到
-     * 配置分组中的 Nacos 配置 {@code app + }{@link NacosConfigUtil#FLOW_DATA_ID_POSTFIX}；
+     * 配置分组中的 Nacos 配置 {@code app + }{@link NacosConfigUtils#FLOW_DATA_ID_POSTFIX}；
      * {@code rules} 为 {@code null} 时不做任何操作。
      *
      * @param app   应用名
@@ -66,7 +66,7 @@ public class FlowRuleNacosPublisher implements DynamicRulePublisher<List<FlowRul
         List<FlowRule> flowRules = rules.stream()
                 .map(FlowRuleEntity::toRule)
                 .collect(Collectors.toList());
-        NacosConfigUtil.publishJsonConfig(configService, app,
-                NacosConfigUtil.FLOW_DATA_ID_POSTFIX, nacosProperties.getGroup(), flowRules);
+        NacosConfigUtils.publishJsonConfig(configService, app,
+                NacosConfigUtils.FLOW_DATA_ID_POSTFIX, nacosProperties.getGroup(), flowRules);
     }
 }

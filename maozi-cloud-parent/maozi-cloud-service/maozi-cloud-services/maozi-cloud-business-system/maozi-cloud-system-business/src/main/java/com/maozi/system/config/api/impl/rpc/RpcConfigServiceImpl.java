@@ -1,7 +1,7 @@
 package com.maozi.system.config.api.impl.rpc;
 
-import com.maozi.common.ObjectUtil;
-import com.maozi.common.ResultUtil;
+import com.maozi.common.ObjectUtils;
+import com.maozi.common.ResultUtils;
 import com.maozi.common.result.AbstractBaseResult;
 import com.maozi.service.api.annotation.RemoteService;
 import com.maozi.service.api.impl.result.BaseDbServiceResultImpl;
@@ -34,7 +34,7 @@ public class RpcConfigServiceImpl extends BaseDbServiceResultImpl<ConfigServiceI
     @Override
     public AbstractBaseResult<String> getResult(String key) {
         ConfigDropDownResult configResult = service.commonGetConfigByName(key);
-        return ResultUtil.success(ObjectUtil.isNotNull(configResult) ? configResult.getValue() : null);
+        return ResultUtils.success(ObjectUtils.isNotNull(configResult) ? configResult.getValue() : null);
     }
 
 }

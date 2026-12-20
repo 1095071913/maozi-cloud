@@ -8,8 +8,8 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.github.yulichang.wrapper.MPJLambdaWrapper;
 import com.maozi.base.param.PageParam;
 import com.maozi.base.result.PageResult;
-import com.maozi.common.CollectionUtil;
-import com.maozi.common.ObjectUtil;
+import com.maozi.common.CollectionUtils;
+import com.maozi.common.ObjectUtils;
 import com.maozi.common.result.error.exception.BusinessResultException;
 import com.maozi.oauth.client.api.ClientService;
 import com.maozi.oauth.client.domain.ClientDO;
@@ -125,8 +125,8 @@ public class ClientServiceImpl extends BaseServiceImpl<ClientMapper, ClientDO> i
             param.setClientSecret(PASSWORD_ENCODER.encode(clientSecret));
         }
 
-        if (ObjectUtil.isNotNull(accessTokenValiditySeconds)
-                && ObjectUtil.isNotNull(refreshTokenValiditySeconds)) {
+        if (ObjectUtils.isNotNull(accessTokenValiditySeconds)
+                && ObjectUtils.isNotNull(refreshTokenValiditySeconds)) {
 
             TokenSettings.Builder builder = TokenSettings.builder();
 
@@ -232,7 +232,7 @@ public class ClientServiceImpl extends BaseServiceImpl<ClientMapper, ClientDO> i
     public Map<Long, String> getClientIdsMap(Collection<Long> ids) {
 
         // ID 集合为空时不拼接 IN 条件（会生成非法 SQL），直接返回空 Map
-        if (CollectionUtil.isEmpty(ids)) {
+        if (CollectionUtils.isEmpty(ids)) {
             return Collections.emptyMap();
         }
 

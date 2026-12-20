@@ -5,8 +5,8 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.maozi.base.enums.StatusEnum;
 import com.maozi.base.param.RequestParam;
-import com.maozi.common.CollectionUtil;
-import com.maozi.common.ObjectUtil;
+import com.maozi.common.CollectionUtils;
+import com.maozi.common.ObjectUtils;
 import com.maozi.common.context.CurrentUserInfoContext;
 import com.maozi.common.dto.CurrentUserInfoDTO;
 import com.maozi.common.result.error.code.SystemErrorCode;
@@ -16,12 +16,12 @@ import com.maozi.oauth.token.api.rpc.RpcOauthTokenService;
 import com.maozi.oauth.token.param.ClientUserParam;
 import com.maozi.service.api.annotation.RemoteResource;
 import com.maozi.service.api.impl.BaseServiceImpl;
-import com.maozi.system.constant.SystemServiceConstant;
+import com.maozi.system.constant.SystemServiceConstants;
 import com.maozi.system.permission.api.PermissionService;
 import com.maozi.system.permission.api.RolePermissionService;
 import com.maozi.system.permission.api.UserRoleService;
 import com.maozi.system.redirect.enums.RedirectTypeEnum;
-import com.maozi.system.redirect.util.RedirectUtil;
+import com.maozi.system.redirect.util.RedirectUtils;
 import com.maozi.system.user.api.UserService;
 import com.maozi.system.user.domain.UserDO;
 import com.maozi.system.user.mapper.UserMapper;
@@ -92,11 +92,11 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, UserDO> impleme
             PasswordEncoderFactories.createDelegatingPasswordEncoder();
 
     /** 用户角色服务，用于管理用户与角色的关联关系 */
-    @Resource(name = SystemServiceConstant.USER_ROLE_SERVICE)
+    @Resource(name = SystemServiceConstants.USER_ROLE_SERVICE)
     private UserRoleService userRoleService;
 
     /** 权限服务，用于查询权限标识信息 */
-    @Resource(name = SystemServiceConstant.PERMISSION_SERVICE)
+    @Resource(name = SystemServiceConstants.PERMISSION_SERVICE)
     private PermissionService permissionService;
 
     /** 客户端RPC服务，用于远程调用客户端相关接口 */
@@ -108,7 +108,7 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, UserDO> impleme
     private RpcOauthTokenService rpcOauthTokenService;
 
     /** 角色权限服务，用于查询角色关联的权限信息 */
-    @Resource(name = SystemServiceConstant.ROLE_PERMISSION_SERVICE)
+    @Resource(name = SystemServiceConstants.ROLE_PERMISSION_SERVICE)
     private RolePermissionService rolePermissionService;
 
     /**
@@ -153,7 +153,7 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, UserDO> impleme
     @Override
     public List<ClientUserParam> listClientUserByIds(List<Long> ids) {
 
-        CollectionUtil.collectionIsEmptyThrowError(ids, getResourceName() + RESOURCE_SUFFIX_LIST);
+        CollectionUtils.collectionIsEmptyThrowError(ids, getResourceName() + RESOURCE_SUFFIX_LIST);
 
         LambdaQueryWrapper<UserDO> wrapper = Wrappers.lambdaQuery();
 
@@ -183,9 +183,9 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, UserDO> impleme
     public Long adminSaveUpdate(Long id, UserSaveUpdateParam param) {
 
         // 公共方法无法约束调用方传参，先判空防御
-        ObjectUtil.isNullThrowError(param, getResourceName());
+        ObjectUtils.isNullThrowError(param, getResourceName());
 
-        boolean hasId = ObjectUtil.isNotNull(id);
+        boolean hasId = ObjectUtils.isNotNull(id);
         if (hasId) {
 
             // 更新时不允许修改用户名和客户端ID，置空以忽略这两个字段
@@ -199,10 +199,10 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, UserDO> impleme
             String username = param.getUsername();
 
             // 用户名传入为纯空白串时直接拦截，避免绕过唯一性校验后写入数据库
-            ObjectUtil.checkConditionThrowError(ObjectUtil.isNull(username) || StringUtils.isNotBlank(username),
+            ObjectUtils.checkConditionThrowError(ObjectUtils.isNull(username) || StringUtils.isNotBlank(username),
                     SystemErrorCode.PARAM_ERROR, USERNAME_NOT_BLANK_MESSAGE);
 
-            if (ObjectUtil.isNotNull(clientId) && StringUtils.isNotBlank(username)) {
+            if (ObjectUtils.isNotNull(clientId) && StringUtils.isNotBlank(username)) {
 
                 // 校验客户端存在且可用，不可用则抛出异常
                 rpcClientService.checkAvailableResult(clientId).getResultDataThrowError();
@@ -280,9 +280,9 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, UserDO> impleme
     public void adminUpdateStatus(Long id, RequestParam<StatusEnum> param) {
 
         // 参数与目标状态不能为空，否则会执行无意义的更新
-        ObjectUtil.isNullThrowError(param, SystemErrorCode.PARAM_ERROR);
+        ObjectUtils.isNullThrowError(param, SystemErrorCode.PARAM_ERROR);
         StatusEnum status = param.getData();
-        ObjectUtil.isNullThrowError(status, SystemErrorCode.PARAM_ERROR, RESOURCE_SUFFIX_STATUS);
+        ObjectUtils.isNullThrowError(status, SystemErrorCode.PARAM_ERROR, RESOURCE_SUFFIX_STATUS);
 
         UserDO user = super.getByIdThrowError(id, UserDO::getUsername, UserDO::getClientId, UserDO::getStatus);
 
@@ -319,14 +319,14 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, UserDO> impleme
     public void adminIndividualUpdate(UserIndividualUpdateParam param) {
 
         // 公共方法无法约束调用方传参，先判空防御
-        ObjectUtil.isNullThrowError(param, getResourceName());
+        ObjectUtils.isNullThrowError(param, getResourceName());
 
         CurrentUserInfoDTO currentUserInfo = CurrentUserInfoContext.CONTEXT.get();
 
         // 未登录（上下文中无用户信息）时不允许修改
-        ObjectUtil.isNullThrowError(currentUserInfo, SystemErrorCode.USER_AUTH_ERROR);
+        ObjectUtils.isNullThrowError(currentUserInfo, SystemErrorCode.USER_AUTH_ERROR);
         Long userId = currentUserInfo.getUserId();
-        ObjectUtil.isNullThrowError(userId, SystemErrorCode.USER_AUTH_ERROR);
+        ObjectUtils.isNullThrowError(userId, SystemErrorCode.USER_AUTH_ERROR);
 
         String paramPassword = param.getPassword();
         String paramNewPassword = param.getNewPassword();
@@ -335,7 +335,7 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, UserDO> impleme
         boolean hasNewPassword = StringUtils.isNotBlank(paramNewPassword);
 
         // 旧密码与新密码必须成对传入：只传其一会跳过旧密码校验，或导致新密码以明文入库
-        ObjectUtil.checkConditionThrowError(hasOldPassword == hasNewPassword, SystemErrorCode.PARAM_ERROR,
+        ObjectUtils.checkConditionThrowError(hasOldPassword == hasNewPassword, SystemErrorCode.PARAM_ERROR,
                 PASSWORD_NOT_PAIRED_MESSAGE);
 
         // 两者均未传入时不修改密码，置空以便更新时忽略该字段
@@ -366,7 +366,7 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, UserDO> impleme
         // 并指示前端跳转登录页，强制重新登录
         rpcOauthTokenService.destroyByPrincipalResult(currentUserInfo.getClientId(), currentUserInfo.getUsername())
                 .getResultDataThrowError();
-        RedirectUtil.redirect(RedirectTypeEnum.LOGIN);
+        RedirectUtils.redirect(RedirectTypeEnum.LOGIN);
 
     }
 
@@ -398,7 +398,7 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, UserDO> impleme
         UserDO domain = super.getOne(wrapper, false);
 
         // 用户不存在或已被禁用时抛出业务异常
-        ObjectUtil.isNullThrowError(domain, resourceName);
+        ObjectUtils.isNullThrowError(domain, resourceName);
 
         // 查询权限标识并组装返回结果
         Long userId = domain.getId();
@@ -444,7 +444,7 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, UserDO> impleme
 
         // 查询角色关联的权限 ID 集合，未分配任何权限时直接返回空列表，避免冗余集合拷贝
         Collection<Long> permissionIds = rolePermissionService.listPermissionByRoleIds(roleIds);
-        if (CollectionUtil.isEmpty(permissionIds)) {
+        if (CollectionUtils.isEmpty(permissionIds)) {
             return Collections.emptyList();
         }
 

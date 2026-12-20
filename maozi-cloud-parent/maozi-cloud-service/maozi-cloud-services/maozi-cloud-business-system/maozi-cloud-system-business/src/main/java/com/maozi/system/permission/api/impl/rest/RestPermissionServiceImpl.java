@@ -1,7 +1,7 @@
 package com.maozi.system.permission.api.impl.rest;
 
 import com.maozi.base.result.DropDownResult;
-import com.maozi.common.ResultUtil;
+import com.maozi.common.ResultUtils;
 import com.maozi.common.result.AbstractBaseResult;
 import com.maozi.service.api.annotation.RestService;
 import com.maozi.service.api.impl.result.BaseDbServiceResultImpl;
@@ -34,7 +34,7 @@ public class RestPermissionServiceImpl extends BaseDbServiceResultImpl<Permissio
      */
     @Override
     public AbstractBaseResult<List<PermissionListResult>> listResult() {
-        return ResultUtil.success(service.adminList());
+        return ResultUtils.success(service.adminList());
     }
 
     /**
@@ -45,7 +45,7 @@ public class RestPermissionServiceImpl extends BaseDbServiceResultImpl<Permissio
      */
     @Override
     public AbstractBaseResult<Long> saveResult(PermissionSaveUpdateParam param) {
-        return ResultUtil.success(service.saveUpdate(null, param));
+        return ResultUtils.success(service.saveUpdate(null, param));
     }
 
     /**
@@ -59,7 +59,7 @@ public class RestPermissionServiceImpl extends BaseDbServiceResultImpl<Permissio
     public AbstractBaseResult<List<DropDownResult>> dropDownListResult() {
         // 返回类型为基类下拉结果，富字段由运行时的 PermissionDropDownResult 实例携带；
         // 返回标准 ArrayList 以兼容 Dubbo Hessian2 序列化
-        return ResultUtil.success(service.list(PermissionDropDownResult.class).stream()
+        return ResultUtils.success(service.list(PermissionDropDownResult.class).stream()
                 .map(DropDownResult.class::cast)
                 .collect(Collectors.toList()));
     }
@@ -73,7 +73,7 @@ public class RestPermissionServiceImpl extends BaseDbServiceResultImpl<Permissio
      */
     @Override
     public AbstractBaseResult<PermissionInfoResult> getResult(Long id) {
-        return ResultUtil.success(service.getByIdThrowError(id, PermissionInfoResult.class));
+        return ResultUtils.success(service.getByIdThrowError(id, PermissionInfoResult.class));
     }
 
     /**
@@ -86,7 +86,7 @@ public class RestPermissionServiceImpl extends BaseDbServiceResultImpl<Permissio
     @Override
     public AbstractBaseResult<Void> updateResult(Long id, PermissionSaveUpdateParam param) {
         service.saveUpdate(id, param);
-        return ResultUtil.success();
+        return ResultUtils.success();
     }
 
 }

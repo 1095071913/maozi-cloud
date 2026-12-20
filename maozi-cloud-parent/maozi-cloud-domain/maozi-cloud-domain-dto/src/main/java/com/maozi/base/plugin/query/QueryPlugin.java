@@ -1,6 +1,6 @@
 package com.maozi.base.plugin.query;
 
-import com.maozi.common.constant.SymbolConstant;
+import com.maozi.common.constant.SymbolConstants;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
@@ -21,7 +21,7 @@ import java.lang.annotation.Target;
 public @interface QueryPlugin {
 
     /** 查询列名，默认空字符串（为空时使用被注解字段名） */
-    String field() default SymbolConstant.EMPTY;
+    String field() default SymbolConstants.EMPTY;
 
     /** 查询类型（{@code nest} 为 {@code true} 时不参与条件拼接） */
     QueryBaseTypeEnum value();
@@ -30,6 +30,6 @@ public @interface QueryPlugin {
     boolean nest() default false;
 
     /** 关联表别名，默认空字符串（非空时覆盖外层表别名前缀） */
-    String tableName() default SymbolConstant.EMPTY;
+    String tableName() default SymbolConstants.EMPTY;
 
 }

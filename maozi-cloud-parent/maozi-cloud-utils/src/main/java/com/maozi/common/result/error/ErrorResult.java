@@ -1,8 +1,8 @@
 package com.maozi.common.result.error;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.maozi.common.ObjectUtil;
-import com.maozi.common.WebUtil;
+import com.maozi.common.ObjectUtils;
+import com.maozi.common.WebUtils;
 import com.maozi.common.result.AbstractBaseResult;
 import com.maozi.common.result.error.code.ErrorCode;
 import com.maozi.common.result.error.code.SystemErrorCode;
@@ -120,7 +120,7 @@ public class ErrorResult<D> extends AbstractBaseResult<D> {
      */
     @Override
     public Integer getCode() {
-        return ObjectUtil.isNotNull(code) ? code : SystemErrorCode.BUSINESS_ERROR_DEFAULT_CODE;
+        return ObjectUtils.isNotNull(code) ? code : SystemErrorCode.BUSINESS_ERROR_DEFAULT_CODE;
     }
 
     /**
@@ -129,7 +129,7 @@ public class ErrorResult<D> extends AbstractBaseResult<D> {
      * @return HTTP 状态码
      */
     public Integer getHttpCode() {
-        return ObjectUtil.isNotNull(httpCode) ? httpCode : SystemErrorCode.BUSINESS_ERROR_DEFAULT_CODE;
+        return ObjectUtils.isNotNull(httpCode) ? httpCode : SystemErrorCode.BUSINESS_ERROR_DEFAULT_CODE;
     }
 
     /**
@@ -250,8 +250,8 @@ public class ErrorResult<D> extends AbstractBaseResult<D> {
      */
     public ErrorResult<D> autoIdentifyHttpCode() {
 
-        HttpServletResponse response = WebUtil.getResponse();
-        if (ObjectUtil.isNotNull(response)) {
+        HttpServletResponse response = WebUtils.getResponse();
+        if (ObjectUtils.isNotNull(response)) {
             response.setStatus(getHttpCode());
         }
 

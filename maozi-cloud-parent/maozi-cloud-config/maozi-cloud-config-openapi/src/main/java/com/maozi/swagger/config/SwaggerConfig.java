@@ -7,7 +7,7 @@
 
 package com.maozi.swagger.config;
 
-import com.maozi.common.CollectionUtil;
+import com.maozi.common.CollectionUtils;
 import com.maozi.common.context.ApplicationEnvironmentContext;
 import com.maozi.common.properties.ApiWhitelistProperties;
 import io.swagger.v3.oas.models.Components;
@@ -155,7 +155,7 @@ public class SwaggerConfig {
             }
 
             Map<String, Schema> schemas = components.getSchemas();
-            if (CollectionUtil.isEmpty(schemas)) {
+            if (CollectionUtils.isEmpty(schemas)) {
                 return;
             }
 
@@ -168,7 +168,7 @@ public class SwaggerConfig {
                 properties.forEach((fieldName, fieldSchema) -> {
                     // Long 字段在文档中呈现为 int64，改为 string 避免 JS 精度丢失
                     if (FORMAT_INT64.equals(fieldSchema.getFormat())) {
-                        Set<String> types = CollectionUtil.newHashSet(SCHEMA_TYPES_INITIAL_CAPACITY);
+                        Set<String> types = CollectionUtils.newHashSet(SCHEMA_TYPES_INITIAL_CAPACITY);
                         types.add(TYPE_STRING);
                         fieldSchema.setTypes(types);
                         fieldSchema.setFormat(null);

@@ -9,7 +9,7 @@ package com.maozi.common.constant;
  * @author maozi
  * @date 2026/11/08
  */
-public final class LogTag {
+public final class LogTagConstants {
 
     /** 初始化耗时 */
     public static final String INIT_TIME = "InitTime";
@@ -54,6 +54,6 @@ public final class LogTag {
     public static final String RT_UNIT = "ms";
 
     /** 私有构造器，防止常量类被实例化 */
-    private LogTag() {}
+    private LogTagConstants() {}
 
 }

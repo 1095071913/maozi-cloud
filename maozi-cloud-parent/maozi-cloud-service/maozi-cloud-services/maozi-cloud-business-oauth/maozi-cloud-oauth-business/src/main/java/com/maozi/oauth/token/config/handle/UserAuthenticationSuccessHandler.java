@@ -1,8 +1,8 @@
 package com.maozi.oauth.token.config.handle;
 
-import com.maozi.common.ResultUtil;
-import com.maozi.common.WebUtil;
-import com.maozi.common.constant.SymbolConstant;
+import com.maozi.common.ResultUtils;
+import com.maozi.common.WebUtils;
+import com.maozi.common.constant.SymbolConstants;
 import com.maozi.oauth.token.dto.OauthTokenDTO;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -75,14 +75,14 @@ public class UserAuthenticationSuccessHandler implements AuthenticationSuccessHa
 
         }
 
-        oauthToken.setScope(String.join(SymbolConstant.SPACE, accessToken.getScopes()));
+        oauthToken.setScope(String.join(SymbolConstants.SPACE, accessToken.getScopes()));
 
         Object idToken = accessTokenAuthentication.getAdditionalParameters().get(OidcParameterNames.ID_TOKEN);
         if (idToken != null) {
             oauthToken.setIdToken(idToken.toString());
         }
 
-        WebUtil.writeResponseBody(response, ResultUtil.success(oauthToken));
+        WebUtils.writeResponseBody(response, ResultUtils.success(oauthToken));
 
     }
 

@@ -1,9 +1,9 @@
 package com.maozi.mvc.config.rest;
 
-import com.maozi.common.EnvironmentUtil;
-import com.maozi.common.LogUtil;
-import com.maozi.common.ObjectUtil;
-import com.maozi.common.constant.LogTag;
+import com.maozi.common.EnvironmentUtils;
+import com.maozi.common.LogUtils;
+import com.maozi.common.ObjectUtils;
+import com.maozi.common.constant.LogTagConstants;
 import com.maozi.common.context.CurrentUserInfoContext;
 import com.maozi.common.context.SqlLogContext;
 import com.maozi.common.dto.CurrentUserInfoDTO;
@@ -91,9 +91,9 @@ public class RestTemplate extends org.springframework.web.client.RestTemplate {
             request = super.createRequest(url, method);
 
             // 记录请求类型、URI 和 HTTP 方法到日志
-            logs.put(LogTag.TYPE, LogCommonTypeEnum.REST_TEMPLATE.getDesc());
-            logs.put(LogTag.URL, request.getURI().toString());
-            logs.put(LogTag.METHOD, request.getMethod().toString());
+            logs.put(LogTagConstants.TYPE, LogCommonTypeEnum.REST_TEMPLATE.getDesc());
+            logs.put(LogTagConstants.URL, request.getURI().toString());
+            logs.put(LogTagConstants.METHOD, request.getMethod().toString());
 
             // 执行请求回调，设置请求头和请求体
             if (requestCallback != null) {
@@ -110,14 +110,14 @@ public class RestTemplate extends org.springframework.web.client.RestTemplate {
             T data = (responseExtractor != null ? responseExtractor.extractData(response) : null);
 
             // 记录响应状态码和响应数据到日志
-            logs.put(LogTag.CODE, Integer.toString(response.getStatusCode().value()));
-            if (ObjectUtil.isNotNull(data)) {
-                logs.put(LogTag.DATA, data.toString());
+            logs.put(LogTagConstants.CODE, Integer.toString(response.getStatusCode().value()));
+            if (ObjectUtils.isNotNull(data)) {
+                logs.put(LogTagConstants.DATA, data.toString());
             }
 
             // 非生产环境才记录请求参数，避免生产环境敏感信息写入日志；
             // 辅助日志读取失败不得影响已经成功的业务请求结果，单独隔离
-            if (EnvironmentUtil.notEnvironment(EnvironmentTypeEnum.PROD)) {
+            if (EnvironmentUtils.notEnvironment(EnvironmentTypeEnum.PROD)) {
                 try {
                     appendRequestParamLog(request, logs);
                 } catch (Exception e) {
@@ -190,12 +190,12 @@ public class RestTemplate extends org.springframework.web.client.RestTemplate {
 
             // 收集本次请求链路中累积的 SQL 日志
             StringBuilder sqlLog = SqlLogContext.CONTEXT.get();
-            if (ObjectUtil.isNotNull(sqlLog)) {
-                logs.put(LogTag.SQL, sqlLog.toString());
+            if (ObjectUtils.isNotNull(sqlLog)) {
+                logs.put(LogTagConstants.SQL, sqlLog.toString());
             }
 
             // 根据是否有异常，以对应日志级别输出完整的请求日志
-            LogUtil.log(log, error, logs, ex);
+            LogUtils.log(log, error, logs, ex);
 
         } catch (Exception logEx) {
             log.warn("Output rest template log failed", logEx);
@@ -219,11 +219,11 @@ public class RestTemplate extends org.springframework.web.client.RestTemplate {
         OutputStream body = request.getBody();
         // 流式请求实现（如非缓冲请求工厂）的请求体不是 ByteArrayOutputStream，直接强转会抛 ClassCastException
         if (!(body instanceof ByteArrayOutputStream byteArrayOutputStream)) {
-            String bodyType = ObjectUtil.isNull(body) ? "null" : body.getClass().getName();
+            String bodyType = ObjectUtils.isNull(body) ? "null" : body.getClass().getName();
             throw new IllegalStateException(
                     "Request body is not buffered and cannot be read for logging: " + bodyType);
         }
-        logs.put(LogTag.PARAM, byteArrayOutputStream.toString(StandardCharsets.UTF_8));
+        logs.put(LogTagConstants.PARAM, byteArrayOutputStream.toString(StandardCharsets.UTF_8));
     }
 
     /**
@@ -241,12 +241,12 @@ public class RestTemplate extends org.springframework.web.client.RestTemplate {
 
         // 记录异常相关的用户标识
         Long userId = CurrentUserInfoContext.CONTEXT.get(CurrentUserInfoDTO::getUserId);
-        if (ObjectUtil.isNotNull(userId)) {
-            logs.put(LogTag.ERROR_USER, userId.toString());
+        if (ObjectUtils.isNotNull(userId)) {
+            logs.put(LogTagConstants.ERROR_USER, userId.toString());
         }
 
         // 记录请求参数，读取失败时追加为被抑制异常，不覆盖原始异常
-        if (ObjectUtil.isNotNull(request)) {
+        if (ObjectUtils.isNotNull(request)) {
             try {
                 appendRequestParamLog(request, logs);
             } catch (Exception exc) {

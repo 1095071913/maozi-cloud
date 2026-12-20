@@ -1,7 +1,7 @@
 package com.maozi.system.config.api.impl.rpc;
 
 import com.maozi.base.result.DropDownResult;
-import com.maozi.common.ResultUtil;
+import com.maozi.common.ResultUtils;
 import com.maozi.common.result.AbstractBaseResult;
 import com.maozi.service.api.annotation.RemoteService;
 import com.maozi.service.api.impl.result.BaseDbServiceResultImpl;
@@ -31,7 +31,7 @@ public class RpcRegionServiceImpl extends BaseDbServiceResultImpl<RegionServiceI
      */
     @Override
     public AbstractBaseResult<DropDownResult> getResult(Long id) {
-        return ResultUtil.success(service.dropDown(id));
+        return ResultUtils.success(service.dropDown(id));
     }
 
 }

@@ -1,8 +1,8 @@
 package com.maozi.dubbo.config;
 
 import com.maozi.BaseApplication;
-import com.maozi.common.constant.SpringPropertyConstant;
-import com.maozi.common.constant.SymbolConstant;
+import com.maozi.common.constant.SpringPropertyConstants;
+import com.maozi.common.constant.SymbolConstants;
 import com.maozi.common.spi.ConfigInitializer;
 
 import java.util.Properties;
@@ -46,9 +46,9 @@ public class DubboConfigInitializer implements ConfigInitializer {
 
         // 将可选的 Dubbo Nacos 共享配置前插到 spring.config.import
         properties.merge(
-                SpringPropertyConstant.SPRING_CONFIG_IMPORT,
+                SpringPropertyConstants.SPRING_CONFIG_IMPORT,
                 IMPORTS,
-                (existing, incoming) -> incoming + SymbolConstant.COMMA + existing
+                (existing, incoming) -> incoming + SymbolConstants.COMMA + existing
         );
 
         // 关闭 banner 日志记录器，迫使其走标准输出回退路径

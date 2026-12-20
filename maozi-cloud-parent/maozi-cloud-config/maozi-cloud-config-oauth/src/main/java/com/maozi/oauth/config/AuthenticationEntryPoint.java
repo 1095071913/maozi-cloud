@@ -1,8 +1,8 @@
 package com.maozi.oauth.config;
 
-import com.maozi.common.ObjectUtil;
-import com.maozi.common.ResultUtil;
-import com.maozi.common.WebUtil;
+import com.maozi.common.ObjectUtils;
+import com.maozi.common.ResultUtils;
+import com.maozi.common.WebUtils;
 import com.maozi.common.result.error.ErrorResult;
 import com.maozi.common.result.error.code.SystemErrorCode;
 import com.maozi.common.result.error.exception.BusinessResultException;
@@ -39,7 +39,7 @@ public class AuthenticationEntryPoint implements org.springframework.security.we
         // 尝试从异常链第二层提取内省器包装的 BusinessResultException，否则回退默认认证错误
         Throwable causeException = authException.getCause();
         ErrorResult<?> errorResult;
-        Throwable cause = ObjectUtil.isNotNull(causeException) ? causeException.getCause() : null;
+        Throwable cause = ObjectUtils.isNotNull(causeException) ? causeException.getCause() : null;
         if (cause instanceof BusinessResultException businessResultException) {
 
             errorResult = businessResultException.getErrorResult().autoIdentifyHttpCode();
@@ -48,11 +48,11 @@ public class AuthenticationEntryPoint implements org.springframework.security.we
             }
 
         } else {
-            errorResult = ResultUtil.error(SystemErrorCode.USER_AUTH_ERROR)
+            errorResult = ResultUtils.error(SystemErrorCode.USER_AUTH_ERROR)
                     .autoIdentifyHttpCode(SystemErrorCode.USER_AUTH_ERROR_DEFAULT_CODE);
         }
 
-        WebUtil.writeResponseBody(response, errorResult);
+        WebUtils.writeResponseBody(response, errorResult);
 
     }
 

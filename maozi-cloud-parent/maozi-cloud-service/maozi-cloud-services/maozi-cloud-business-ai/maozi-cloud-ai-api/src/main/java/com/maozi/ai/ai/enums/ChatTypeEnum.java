@@ -1,6 +1,6 @@
 package com.maozi.ai.ai.enums;
 
-import com.maozi.common.constant.SymbolConstant;
+import com.maozi.common.constant.SymbolConstants;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Getter;
 
@@ -54,7 +54,7 @@ public enum ChatTypeEnum {
      */
     @Override
     public String toString() {
-        return value + SymbolConstant.DOT + desc;
+        return value + SymbolConstants.DOT + desc;
     }
 
 }

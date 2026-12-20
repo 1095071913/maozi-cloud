@@ -1,7 +1,7 @@
 package com.maozi.config;
 
-import com.maozi.common.ObjectUtil;
-import com.maozi.common.constant.SymbolConstant;
+import com.maozi.common.ObjectUtils;
+import com.maozi.common.constant.SymbolConstants;
 import jakarta.annotation.Nonnull;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -61,20 +61,20 @@ public class CrossOriginFilter extends OncePerRequestFilter {
 
         // 回显 Origin 并设置通用跨域响应头（允许携带凭证时不可使用 *）
         String origin = request.getHeader(HttpHeaders.ORIGIN);
-        if (ObjectUtil.isNotNull(origin)) {
+        if (ObjectUtils.isNotNull(origin)) {
             response.setHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, origin);
         }
         response.setHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_CREDENTIALS, ALLOW_CREDENTIALS_VALUE);
-        response.setHeader(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS, SymbolConstant.ASTERISK);
+        response.setHeader(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS, SymbolConstants.ASTERISK);
 
         // 预检请求补齐预检专用响应头后直接返回 200，避免被认证过滤链拒绝
         if (CorsUtils.isPreFlightRequest(request)) {
             String allowHeaders = request.getHeader(HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS);
-            if (ObjectUtil.isNotNull(allowHeaders)) {
+            if (ObjectUtils.isNotNull(allowHeaders)) {
                 response.setHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_HEADERS, allowHeaders);
             }
             String allowMethods = request.getHeader(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD);
-            if (ObjectUtil.isNotNull(allowMethods)) {
+            if (ObjectUtils.isNotNull(allowMethods)) {
                 response.setHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_METHODS, allowMethods);
             }
             response.setHeader(HttpHeaders.ACCESS_CONTROL_MAX_AGE, MAX_AGE);

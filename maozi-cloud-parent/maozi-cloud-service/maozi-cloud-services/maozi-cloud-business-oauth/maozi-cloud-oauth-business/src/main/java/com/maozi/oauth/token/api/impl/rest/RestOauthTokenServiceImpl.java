@@ -1,6 +1,6 @@
 package com.maozi.oauth.token.api.impl.rest;
 
-import com.maozi.common.ResultUtil;
+import com.maozi.common.ResultUtils;
 import com.maozi.common.result.AbstractBaseResult;
 import com.maozi.oauth.token.api.impl.OauthTokenServiceImpl;
 import com.maozi.oauth.token.api.rest.RestOauthTokenService;
@@ -31,7 +31,7 @@ public class RestOauthTokenServiceImpl extends BaseServiceResultImpl<OauthTokenS
      */
     @Override
     public AbstractBaseResult<Map<String, Object>> introspectResult(String token) {
-        return ResultUtil.success(service.introspect(token));
+        return ResultUtils.success(service.introspect(token));
     }
 
 }

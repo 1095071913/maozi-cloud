@@ -2,8 +2,8 @@ package com.maozi.sentinel.config;
 
 import com.alibaba.csp.sentinel.slots.block.BlockException;
 import com.alibaba.csp.sentinel.slots.block.authority.AuthorityException;
-import com.maozi.common.ResultUtil;
-import com.maozi.common.WebUtil;
+import com.maozi.common.ResultUtils;
+import com.maozi.common.WebUtils;
 import com.maozi.common.result.error.code.ErrorCode;
 import com.maozi.common.result.error.code.SystemErrorCode;
 import jakarta.servlet.http.HttpServletRequest;
@@ -40,7 +40,7 @@ public class BlockExceptionHandler
         ErrorCode errorCode = exception instanceof AuthorityException
                 ? SystemErrorCode.BLACKLIST_ERROR
                 : SystemErrorCode.CURRENT_LIMITING_ERROR;
-        WebUtil.writeResponseBody(response, ResultUtil.error(errorCode).autoIdentifyHttpCode(errorCode.getCode()));
+        WebUtils.writeResponseBody(response, ResultUtils.error(errorCode).autoIdentifyHttpCode(errorCode.getCode()));
     }
 
 }

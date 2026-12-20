@@ -1,7 +1,7 @@
 package com.maozi.service.spi;
 
-import com.maozi.common.constant.SpringPropertyConstant;
-import com.maozi.common.constant.SymbolConstant;
+import com.maozi.common.constant.SpringPropertyConstants;
+import com.maozi.common.constant.SymbolConstants;
 import com.maozi.common.spi.ConfigInitializer;
 
 import java.util.Properties;
@@ -39,9 +39,9 @@ public class NacosConfigInitializer implements ConfigInitializer {
     @Override
     public void initialize(Properties properties) {
         properties.merge(
-                SpringPropertyConstant.SPRING_CONFIG_IMPORT,
+                SpringPropertyConstants.SPRING_CONFIG_IMPORT,
                 NACOS_IMPORTS,
-                (existing, incoming) -> incoming + SymbolConstant.COMMA + existing
+                (existing, incoming) -> incoming + SymbolConstants.COMMA + existing
         );
     }
 

@@ -8,7 +8,7 @@ import com.maozi.ai.ai.result.ChatGenerateImageResult;
 import com.maozi.ai.ai.result.ChatItemResult;
 import com.maozi.ai.ai.result.ChatListResult;
 import com.maozi.ai.ai.result.ChatResult;
-import com.maozi.common.ResultUtil;
+import com.maozi.common.ResultUtils;
 import com.maozi.common.result.AbstractBaseResult;
 import com.maozi.service.api.annotation.RestService;
 import com.maozi.service.api.impl.rest.BaseServiceResultImpl;
@@ -38,7 +38,7 @@ public class RestChatMessageServiceImpl extends BaseServiceResultImpl<ChatServic
      */
     @Override
     public AbstractBaseResult<ChatGenerateImageResult> generateImageResult(ChatGenerateImageParam param) {
-        return ResultUtil.success(service.adminGenerateImage(param));
+        return ResultUtils.success(service.adminGenerateImage(param));
     }
 
     /**
@@ -61,7 +61,7 @@ public class RestChatMessageServiceImpl extends BaseServiceResultImpl<ChatServic
      */
     @Override
     public AbstractBaseResult<ChatListResult> listResult(Long conversationId) {
-        return ResultUtil.success(service.adminList(conversationId));
+        return ResultUtils.success(service.adminList(conversationId));
     }
 
     /**
@@ -73,7 +73,7 @@ public class RestChatMessageServiceImpl extends BaseServiceResultImpl<ChatServic
     @Override
     public AbstractBaseResult<Void> stopResult(Long conversationId) {
         service.adminStop(conversationId);
-        return ResultUtil.success();
+        return ResultUtils.success();
     }
 
     /**
@@ -85,7 +85,7 @@ public class RestChatMessageServiceImpl extends BaseServiceResultImpl<ChatServic
      */
     @Override
     public AbstractBaseResult<List<ChatItemResult>> getAfterMessagesResult(Long conversationId, Long createTime) {
-        return ResultUtil.success(service.adminGetAfterMessages(conversationId, createTime));
+        return ResultUtils.success(service.adminGetAfterMessages(conversationId, createTime));
     }
 
     /**
@@ -98,7 +98,7 @@ public class RestChatMessageServiceImpl extends BaseServiceResultImpl<ChatServic
     @Override
     public AbstractBaseResult<Void> removeMessageResult(Long conversationId, Long messageId) {
         service.adminRemoveMessage(conversationId, messageId);
-        return ResultUtil.success();
+        return ResultUtils.success();
     }
 
 }

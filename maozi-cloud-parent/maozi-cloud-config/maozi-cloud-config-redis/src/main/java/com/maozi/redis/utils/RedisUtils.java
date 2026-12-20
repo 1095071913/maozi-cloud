@@ -1,7 +1,7 @@
 package com.maozi.redis.utils;
 
 import cn.hutool.extra.spring.SpringUtil;
-import com.maozi.common.constant.SymbolConstant;
+import com.maozi.common.constant.SymbolConstants;
 import com.maozi.common.context.ApplicationEnvironmentContext;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
@@ -15,7 +15,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
  * @author pengjinlong
  * @date 2026/5/8
  */
-public final class RedisUtil {
+public final class RedisUtils {
 
     /** Redis 全局键前缀，格式：{@code maozi-cloud:{服务名}:} */
     public static final String REDIS_KEY_PREFIX;
@@ -27,7 +27,7 @@ public final class RedisUtil {
     private static final StringRedisTemplate REDIS_CLIENT;
 
     /** 私有构造器，防止工具类被实例化 */
-    private RedisUtil() {}
+    private RedisUtils() {}
 
     /*
      * 类加载时通过 SpringUtil 获取 StringRedisTemplate Bean，并基于服务名拼接全局键前缀。
@@ -36,8 +36,8 @@ public final class RedisUtil {
     static {
         REDIS_CLIENT = SpringUtil.getBean(StringRedisTemplate.class);
 
-        REDIS_KEY_PREFIX = REDIS_KEY_PROJECT_PREFIX + SymbolConstant.COLON
-                + ApplicationEnvironmentContext.serviceName + SymbolConstant.COLON;
+        REDIS_KEY_PREFIX = REDIS_KEY_PROJECT_PREFIX + SymbolConstants.COLON
+                + ApplicationEnvironmentContext.serviceName + SymbolConstants.COLON;
     }
 
     /**

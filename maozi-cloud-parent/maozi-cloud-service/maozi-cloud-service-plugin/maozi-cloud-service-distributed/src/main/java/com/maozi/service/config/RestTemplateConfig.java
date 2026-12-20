@@ -4,8 +4,8 @@ import com.alibaba.cloud.sentinel.annotation.SentinelRestTemplate;
 import com.alibaba.cloud.sentinel.rest.SentinelClientHttpResponse;
 import com.alibaba.csp.sentinel.slots.block.BlockException;
 import com.alibaba.csp.sentinel.slots.block.authority.AuthorityException;
-import com.maozi.common.JacksonUtil;
-import com.maozi.common.ResultUtil;
+import com.maozi.common.JacksonUtils;
+import com.maozi.common.ResultUtils;
 import com.maozi.common.result.error.code.ErrorCode;
 import com.maozi.common.result.error.code.SystemErrorCode;
 import com.maozi.mvc.config.rest.RestTemplateBuilder;
@@ -57,7 +57,7 @@ public class RestTemplateConfig {
         ErrorCode errorCode = exception instanceof AuthorityException
                 ? SystemErrorCode.BLACKLIST_ERROR
                 : SystemErrorCode.CURRENT_LIMITING_ERROR;
-        return new SentinelClientHttpResponse(JacksonUtil.objectToJson(ResultUtil.error(errorCode)));
+        return new SentinelClientHttpResponse(JacksonUtils.objectToJson(ResultUtils.error(errorCode)));
     }
 
 }

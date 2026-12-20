@@ -1,7 +1,7 @@
 package com.maozi.oauth.token.config.handle;
 
-import com.maozi.common.ResultUtil;
-import com.maozi.common.WebUtil;
+import com.maozi.common.ResultUtils;
+import com.maozi.common.WebUtils;
 import com.maozi.common.result.AbstractBaseResult;
 import com.maozi.common.result.error.code.ErrorCode;
 import jakarta.servlet.http.HttpServletRequest;
@@ -42,10 +42,10 @@ public class ClientAuthenticationEntryPoint implements AuthenticationEntryPoint 
     public void commence(HttpServletRequest request,
             HttpServletResponse response, AuthenticationException authException) {
 
-        AbstractBaseResult<Object> error = ResultUtil.error(NO_AUTHENTICATION_CODE_DATA)
+        AbstractBaseResult<Object> error = ResultUtils.error(NO_AUTHENTICATION_CODE_DATA)
                 .autoIdentifyHttpCode(NO_AUTHENTICATION_CODE);
 
-        WebUtil.writeResponseBody(response, error);
+        WebUtils.writeResponseBody(response, error);
 
     }
 

@@ -2,7 +2,7 @@ package com.maozi.system.config.api.impl.rest;
 
 import com.maozi.base.param.PageParam;
 import com.maozi.base.result.PageResult;
-import com.maozi.common.ResultUtil;
+import com.maozi.common.ResultUtils;
 import com.maozi.common.result.AbstractBaseResult;
 import com.maozi.common.result.error.exception.BusinessResultException;
 import com.maozi.service.api.annotation.RestService;
@@ -38,7 +38,7 @@ public class RestConfigServiceImpl extends BaseDbServiceResultImpl<ConfigService
      */
     @Override
     public AbstractBaseResult<PageResult<ConfigListResult>> listResult(PageParam<ConfigListParam> pageParam) {
-        return ResultUtil.success(service.listRelation(pageParam, ConfigListResult.class));
+        return ResultUtils.success(service.listRelation(pageParam, ConfigListResult.class));
     }
 
     /**
@@ -49,7 +49,7 @@ public class RestConfigServiceImpl extends BaseDbServiceResultImpl<ConfigService
      */
     @Override
     public AbstractBaseResult<Long> saveResult(ConfigSaveUpdateParam param) {
-        return ResultUtil.success(service.commonSaveUpdate(null, param));
+        return ResultUtils.success(service.commonSaveUpdate(null, param));
     }
 
     /**
@@ -64,7 +64,7 @@ public class RestConfigServiceImpl extends BaseDbServiceResultImpl<ConfigService
      */
     @Override
     public AbstractBaseResult<List<ConfigDropDownResult>> dropDownListResult(String type) {
-        return ResultUtil.success(service.commonDropDownList(type));
+        return ResultUtils.success(service.commonDropDownList(type));
     }
 
     /**
@@ -79,7 +79,7 @@ public class RestConfigServiceImpl extends BaseDbServiceResultImpl<ConfigService
      */
     @Override
     public AbstractBaseResult<ConfigDropDownResult> dropDownResult(String name) {
-        return ResultUtil.success(service.commonGetConfigByName(name));
+        return ResultUtils.success(service.commonGetConfigByName(name));
     }
 
     /**
@@ -91,7 +91,7 @@ public class RestConfigServiceImpl extends BaseDbServiceResultImpl<ConfigService
      */
     @Override
     public AbstractBaseResult<ConfigInfoResult> getResult(Long id) {
-        return ResultUtil.success(service.getByIdThrowErrorRelation(id, ConfigInfoResult.class));
+        return ResultUtils.success(service.getByIdThrowErrorRelation(id, ConfigInfoResult.class));
     }
 
     /**
@@ -105,7 +105,7 @@ public class RestConfigServiceImpl extends BaseDbServiceResultImpl<ConfigService
     public AbstractBaseResult<Void> updateResult(Long id, ConfigSaveUpdateParam param) {
         // 与新增接口一致走带名称唯一性校验的保存逻辑（更新时排除自身记录），避免更新后产生重名配置
         service.commonSaveUpdate(id, param);
-        return ResultUtil.success();
+        return ResultUtils.success();
     }
 
 }

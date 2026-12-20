@@ -1,7 +1,7 @@
 package com.maozi.system.config.api.impl.rest;
 
 import com.maozi.base.result.DropDownResult;
-import com.maozi.common.ResultUtil;
+import com.maozi.common.ResultUtils;
 import com.maozi.common.result.AbstractBaseResult;
 import com.maozi.service.api.annotation.RestService;
 import com.maozi.service.api.impl.result.BaseDbServiceResultImpl;
@@ -31,7 +31,7 @@ public class RestRegionServiceImpl extends BaseDbServiceResultImpl<RegionService
      */
     @Override
     public AbstractBaseResult<List<DropDownResult>> listResult(Long parentId) {
-        return ResultUtil.success(service.commonList(parentId));
+        return ResultUtils.success(service.commonList(parentId));
     }
 
 }

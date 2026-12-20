@@ -1,10 +1,10 @@
 package com.maozi.job.config;
 
-import com.maozi.common.EnvironmentUtil;
-import com.maozi.common.LogUtil;
-import com.maozi.common.ObjectUtil;
-import com.maozi.common.constant.LogTag;
-import com.maozi.common.constant.SymbolConstant;
+import com.maozi.common.EnvironmentUtils;
+import com.maozi.common.LogUtils;
+import com.maozi.common.ObjectUtils;
+import com.maozi.common.constant.LogTagConstants;
+import com.maozi.common.constant.SymbolConstants;
 import com.maozi.common.context.AbstractRequestContextHolder;
 import com.maozi.common.context.ApplicationEnvironmentContext;
 import com.maozi.common.context.SqlLogContext;
@@ -68,11 +68,11 @@ public class JobEntranceLogAop {
         Map<String, String> logs = new LinkedHashMap<>(LOG_MAP_INITIAL_CAPACITY);
 
         // 记录日志类型与任务方法
-        logs.put(LogTag.TYPE, LogCommonTypeEnum.JOB.getDesc());
+        logs.put(LogTagConstants.TYPE, LogCommonTypeEnum.JOB.getDesc());
         Signature signature = proceedingJoinPoint.getSignature();
 
-        logs.put(LogTag.FUNCTION, signature.getDeclaringTypeName()
-                + SymbolConstant.COLON + signature.getName());
+        logs.put(LogTagConstants.FUNCTION, signature.getDeclaringTypeName()
+                + SymbolConstants.COLON + signature.getName());
 
         Throwable ex = null;
         try {
@@ -84,8 +84,8 @@ public class JobEntranceLogAop {
             Object result = proceedingJoinPoint.proceed();
 
             // 非生产环境直接记录任务参数；生产环境为避免参数外泄，仅在异常时补充记录
-            if (EnvironmentUtil.notEnvironment(EnvironmentTypeEnum.PROD)) {
-                logs.put(LogTag.PARAM, XxlJobHelper.getJobParam());
+            if (EnvironmentUtils.notEnvironment(EnvironmentTypeEnum.PROD)) {
+                logs.put(LogTagConstants.PARAM, XxlJobHelper.getJobParam());
             }
 
             return result;
@@ -95,7 +95,7 @@ public class JobEntranceLogAop {
             // Exception 与 Error 一并记录，避免 Error 被误记为任务执行成功
             ex = e;
 
-            logs.put(LogTag.PARAM, XxlJobHelper.getJobParam());
+            logs.put(LogTagConstants.PARAM, XxlJobHelper.getJobParam());
 
             // 异常原样上抛，交由 XXL-JOB 框架按任务失败处理
             throw e;
@@ -107,12 +107,12 @@ public class JobEntranceLogAop {
 
                 // 记录任务执行过程中的 SQL 日志
                 StringBuilder sqlLog = SqlLogContext.CONTEXT.get();
-                if (ObjectUtil.isNotNull(sqlLog)) {
-                    logs.put(LogTag.SQL, sqlLog.toString());
+                if (ObjectUtils.isNotNull(sqlLog)) {
+                    logs.put(LogTagConstants.SQL, sqlLog.toString());
                 }
 
                 // 按执行结果以 info/error 级别输出日志
-                LogUtil.log(log, ObjectUtil.isNotNull(ex), logs, ex);
+                LogUtils.log(log, ObjectUtils.isNotNull(ex), logs, ex);
 
             } catch (Exception logEx) {
                 // 日志输出异常不得覆盖原始任务异常，仅降级记录

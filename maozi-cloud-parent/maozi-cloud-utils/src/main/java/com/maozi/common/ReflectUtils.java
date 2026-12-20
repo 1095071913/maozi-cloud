@@ -12,7 +12,7 @@ import cn.hutool.core.util.StrUtil;
  * @author maozi
  * @date 2026/11/08
  */
-public final class ReflectUtil extends cn.hutool.core.util.ReflectUtil {
+public final class ReflectUtils extends cn.hutool.core.util.ReflectUtil {
 
     /** getter 方法前缀 */
     public static final String GET_FUN_PREFIX_NAME = "get";
@@ -24,7 +24,7 @@ public final class ReflectUtil extends cn.hutool.core.util.ReflectUtil {
     public static final String GET_ID_FUN_NAME = "getId";
 
     /** 私有构造器，防止工具类被实例化 */
-    private ReflectUtil() {}
+    private ReflectUtils() {}
 
     /**
      * 通过反射调用对象的 getter 方法获取字段值

@@ -1,7 +1,7 @@
 package com.maozi.db.handler;
 
-import com.maozi.common.CollectionUtil;
-import com.maozi.common.constant.SymbolConstant;
+import com.maozi.common.CollectionUtils;
+import com.maozi.common.constant.SymbolConstants;
 import org.apache.ibatis.type.BaseTypeHandler;
 import org.apache.ibatis.type.JdbcType;
 import org.apache.ibatis.type.MappedJdbcTypes;
@@ -56,7 +56,7 @@ public class CommaSeparatedTypeHandler extends BaseTypeHandler<Collection<String
     @Override
     public void setNonNullParameter(PreparedStatement ps, int i, Collection<String> parameter,
             JdbcType jdbcType) throws SQLException {
-        ps.setString(i, String.join(SymbolConstant.COMMA, parameter));
+        ps.setString(i, String.join(SymbolConstants.COMMA, parameter));
     }
 
     /**
@@ -111,11 +111,11 @@ public class CommaSeparatedTypeHandler extends BaseTypeHandler<Collection<String
     private Collection<String> toCollection(String value) {
         // 空值或空白串返回可变空集合，避免调用方修改时抛 UnsupportedOperationException
         if (value == null || value.isBlank()) {
-            return isSetType() ? CollectionUtil.newHashSet() : CollectionUtil.newArrayList();
+            return isSetType() ? CollectionUtils.newHashSet() : CollectionUtils.newArrayList();
         }
         // 按逗号拆分，去除首尾空格并过滤空元素
-        String[] parts = value.split(SymbolConstant.COMMA);
-        List<String> list = CollectionUtil.newArrayList(parts.length);
+        String[] parts = value.split(SymbolConstants.COMMA);
+        List<String> list = CollectionUtils.newArrayList(parts.length);
         for (String part : parts) {
             String trimmed = part.trim();
             if (!trimmed.isEmpty()) {

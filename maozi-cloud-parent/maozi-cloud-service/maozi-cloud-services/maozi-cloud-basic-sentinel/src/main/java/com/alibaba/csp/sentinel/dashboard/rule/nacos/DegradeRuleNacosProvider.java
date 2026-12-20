@@ -53,7 +53,7 @@ public class DegradeRuleNacosProvider implements DynamicRuleProvider<List<Degrad
     }
 
     /**
-     * 从配置分组中的 Nacos 配置 {@code appName + }{@link NacosConfigUtil#DEGRADE_DATA_ID_POSTFIX}
+     * 从配置分组中的 Nacos 配置 {@code appName + }{@link NacosConfigUtils#DEGRADE_DATA_ID_POSTFIX}
      * 加载应用的熔断规则，解析 JSON 内容并转换为实体（ip 与端口留空）；
      * 配置为空或不存在时返回空列表。
      *
@@ -63,9 +63,9 @@ public class DegradeRuleNacosProvider implements DynamicRuleProvider<List<Degrad
      */
     @Override
     public List<DegradeRuleEntity> getRules(String appName) throws Exception {
-        String rules = NacosConfigUtil.readFreshConfig(configService, appName,
-                NacosConfigUtil.DEGRADE_DATA_ID_POSTFIX, nacosProperties.getGroup(),
-                NacosConfigUtil.READ_TIMEOUT_MS);
+        String rules = NacosConfigUtils.readFreshConfig(configService, appName,
+                NacosConfigUtils.DEGRADE_DATA_ID_POSTFIX, nacosProperties.getGroup(),
+                NacosConfigUtils.READ_TIMEOUT_MS);
         if (StringUtil.isEmpty(rules)) {
             return new ArrayList<>();
         }

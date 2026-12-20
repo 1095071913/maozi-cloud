@@ -10,7 +10,7 @@ package com.maozi.common.constant;
  * @author maozi
  * @date 2026/11/9
  */
-public final class SpringPropertyConstant {
+public final class SpringPropertyConstants {
 
     /** Spring 配置文件导入属性键（多个导入项以逗号分隔，越靠后优先级越高） */
     public static final String SPRING_CONFIG_IMPORT = "spring.config.import";
@@ -25,6 +25,6 @@ public final class SpringPropertyConstant {
     public static final String ALLOW_BEAN_DEFINITION_OVERRIDING = "spring.main.allow-bean-definition-overriding";
 
     /** 私有构造器，防止常量类被实例化 */
-    private SpringPropertyConstant() {}
+    private SpringPropertyConstants() {}
 
 }

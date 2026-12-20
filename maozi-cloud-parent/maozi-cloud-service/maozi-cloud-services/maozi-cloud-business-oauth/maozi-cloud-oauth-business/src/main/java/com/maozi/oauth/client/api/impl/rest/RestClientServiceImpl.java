@@ -2,7 +2,7 @@ package com.maozi.oauth.client.api.impl.rest;
 
 import com.maozi.base.param.PageParam;
 import com.maozi.base.result.PageResult;
-import com.maozi.common.ResultUtil;
+import com.maozi.common.ResultUtils;
 import com.maozi.common.result.AbstractBaseResult;
 import com.maozi.oauth.client.api.impl.ClientServiceImpl;
 import com.maozi.oauth.client.api.rest.RestClientService;
@@ -36,7 +36,7 @@ public class RestClientServiceImpl extends BaseDbDtoServiceResultImpl<ClientServ
      */
     @Override
     public AbstractBaseResult<PageResult<ClientListResult>> listResult(PageParam<ClientListParam> pageParam) {
-        return ResultUtil.success(service.adminList(pageParam));
+        return ResultUtils.success(service.adminList(pageParam));
     }
 
     /**
@@ -47,7 +47,7 @@ public class RestClientServiceImpl extends BaseDbDtoServiceResultImpl<ClientServ
      */
     @Override
     public AbstractBaseResult<Long> saveResult(ClientSaveUpdateParam param) {
-        return ResultUtil.success(service.adminSaveUpdate(null, param));
+        return ResultUtils.success(service.adminSaveUpdate(null, param));
     }
 
     /**
@@ -58,7 +58,7 @@ public class RestClientServiceImpl extends BaseDbDtoServiceResultImpl<ClientServ
      */
     @Override
     public AbstractBaseResult<ClientInfoResult> getResult(Long id) {
-        return ResultUtil.success(service.adminGet(id));
+        return ResultUtils.success(service.adminGet(id));
     }
 
     /**
@@ -71,7 +71,7 @@ public class RestClientServiceImpl extends BaseDbDtoServiceResultImpl<ClientServ
     @Override
     public AbstractBaseResult<Void> updateResult(Long id, ClientSaveUpdateParam param) {
         service.adminSaveUpdate(id, param);
-        return ResultUtil.success();
+        return ResultUtils.success();
     }
 
 }

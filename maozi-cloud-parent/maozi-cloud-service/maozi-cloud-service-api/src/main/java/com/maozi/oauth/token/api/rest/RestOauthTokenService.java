@@ -1,7 +1,7 @@
 package com.maozi.oauth.token.api.rest;
 
-import com.maozi.common.constant.ApplicationNameConstant;
-import com.maozi.common.constant.RemoteConstant;
+import com.maozi.common.constant.ApplicationNameConstants;
+import com.maozi.common.constant.RemoteConstants;
 import com.maozi.common.result.AbstractBaseResult;
 import com.maozi.oauth.token.api.rest.fallback.RestOauthTokenServiceFallBackFactory;
 import com.maozi.service.annotation.http.Get;
@@ -21,12 +21,12 @@ import java.util.Map;
  * @date 2026/11/08
  */
 @Tag(name = "【三方】授权令牌")
-@FeignClient(value = ApplicationNameConstant.MAOZI_CLOUD_OAUTH_SERVICE,
+@FeignClient(value = ApplicationNameConstants.MAOZI_CLOUD_OAUTH_SERVICE,
         fallbackFactory = RestOauthTokenServiceFallBackFactory.class)
 public interface RestOauthTokenService {
 
     /** REST 接口基础路径 */
-    String PATH = RemoteConstant.REMOTE_PREFIX_PATH + "/oauth/token";
+    String PATH = RemoteConstants.REMOTE_PREFIX_PATH + "/oauth/token";
 
     /**
      * 内省令牌

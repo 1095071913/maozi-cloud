@@ -2,7 +2,7 @@ package com.maozi.base.plugin.impl.query;
 
 import com.github.yulichang.wrapper.MPJLambdaWrapper;
 import com.maozi.base.plugin.BaseQueryPlugin;
-import com.maozi.common.ObjectUtil;
+import com.maozi.common.ObjectUtils;
 
 import java.util.Collection;
 
@@ -45,7 +45,7 @@ public class QueryInPlugin extends BaseQueryPlugin {
         }
 
         // 单值按可变参数传递，null 不拼接条件
-        if (ObjectUtil.isNotNull(data)) {
+        if (ObjectUtils.isNotNull(data)) {
             wrapper.in(field, data);
         }
 

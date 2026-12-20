@@ -1,6 +1,6 @@
 package com.maozi.base.plugin.join;
 
-import com.maozi.common.constant.SymbolConstant;
+import com.maozi.common.constant.SymbolConstants;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
@@ -25,12 +25,12 @@ public @interface JoinPlugin {
     JoinBaseTypeEnum value();
 
     /** 关联条件，如 "a.id = b.a_id"（默认空字符串，运行时非空校验） */
-    String on() default SymbolConstant.EMPTY;
+    String on() default SymbolConstants.EMPTY;
 
     /** 关联表名（默认空字符串，运行时非空校验） */
-    String tableName() default SymbolConstant.EMPTY;
+    String tableName() default SymbolConstants.EMPTY;
 
     /** 关联表别名（默认空字符串，非空时拼接 AS 别名） */
-    String tableAlias() default SymbolConstant.EMPTY;
+    String tableAlias() default SymbolConstants.EMPTY;
 
 }

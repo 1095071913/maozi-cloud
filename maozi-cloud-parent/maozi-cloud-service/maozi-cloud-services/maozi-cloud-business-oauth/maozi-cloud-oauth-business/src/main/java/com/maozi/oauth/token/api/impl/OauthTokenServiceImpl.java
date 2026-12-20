@@ -1,6 +1,6 @@
 package com.maozi.oauth.token.api.impl;
 
-import com.maozi.common.CollectionUtil;
+import com.maozi.common.CollectionUtils;
 import com.maozi.oauth.token.api.OauthTokenService;
 import com.maozi.oauth.token.config.service.Oauth2AuthorizationService;
 import jakarta.annotation.Nonnull;
@@ -53,20 +53,20 @@ public class OauthTokenServiceImpl implements OauthTokenService {
         // 通过access_token查找对应的授权记录
         OAuth2Authorization authorization = authorizationService.findByToken(token, OAuth2TokenType.ACCESS_TOKEN);
         if (authorization == null) {
-            return CollectionUtil.newHashMap(OAuth2TokenIntrospectionClaimNames.ACTIVE, false);
+            return CollectionUtils.newHashMap(OAuth2TokenIntrospectionClaimNames.ACTIVE, false);
         }
 
         // 校验授权记录中的AccessToken是否有效
         OAuth2Authorization.Token<OAuth2AccessToken> accessToken = authorization.getAccessToken();
         if (accessToken == null || !accessToken.isActive()) {
-            return CollectionUtil.newHashMap(OAuth2TokenIntrospectionClaimNames.ACTIVE, false);
+            return CollectionUtils.newHashMap(OAuth2TokenIntrospectionClaimNames.ACTIVE, false);
         }
 
         // 校验授权记录对应的客户端是否仍已注册
         RegisteredClient authorizedClient = this.registeredClientRepository.findById(
                 authorization.getRegisteredClientId());
         if (Objects.isNull(authorizedClient)) {
-            return CollectionUtil.newHashMap(OAuth2TokenIntrospectionClaimNames.ACTIVE, false);
+            return CollectionUtils.newHashMap(OAuth2TokenIntrospectionClaimNames.ACTIVE, false);
         }
 
         // 构建内省响应
@@ -90,7 +90,7 @@ public class OauthTokenServiceImpl implements OauthTokenService {
         Map<String, Object> oldClaims = accessToken.getClaims();
 
         // 固定写入基础声明并合并原有 claims，按此预估容量
-        Map<String, Object> claims = CollectionUtil.newHashMap(
+        Map<String, Object> claims = CollectionUtils.newHashMap(
                 BASIC_CLAIM_COUNT + (oldClaims == null ? 0 : oldClaims.size()));
 
         claims.put(OAuth2TokenIntrospectionClaimNames.ACTIVE, true);

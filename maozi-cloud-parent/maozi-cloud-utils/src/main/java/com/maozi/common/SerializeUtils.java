@@ -10,7 +10,7 @@ package com.maozi.common;
  * @author pengjinlong
  * @date 2026/4/29
  */
-public final class SerializeUtil {
+public final class SerializeUtils {
 
     /** 序列化版本号字段名 */
     public static final String SERIAL_VERSION_UID_FIELD_NAME = "serialVersionUID";
@@ -19,6 +19,6 @@ public final class SerializeUtil {
     public static final String WRITE_REPLACE_FIELD_NAME = "writeReplace";
 
     /** 私有构造器，防止工具类被实例化 */
-    private SerializeUtil() {}
+    private SerializeUtils() {}
 
 }

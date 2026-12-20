@@ -1,7 +1,7 @@
 package com.maozi.oauth.token.config.handle;
 
-import com.maozi.common.ResultUtil;
-import com.maozi.common.WebUtil;
+import com.maozi.common.ResultUtils;
+import com.maozi.common.WebUtils;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -36,7 +36,7 @@ public class TokenRevocationSuccessHandler implements AuthenticationSuccessHandl
     @Override
     public void onAuthenticationSuccess(HttpServletRequest request, HttpServletResponse response,
             Authentication authentication) throws IOException, ServletException {
-        WebUtil.writeResponseBody(response, ResultUtil.success());
+        WebUtils.writeResponseBody(response, ResultUtils.success());
     }
 
 }

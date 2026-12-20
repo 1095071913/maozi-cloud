@@ -1,6 +1,6 @@
 package com.maozi.common.context;
 
-import com.maozi.common.JacksonUtil;
+import com.maozi.common.JacksonUtils;
 import com.maozi.common.dto.CurrentUserInfoDTO;
 import org.apache.commons.lang3.StringUtils;
 
@@ -40,7 +40,7 @@ public final class CurrentUserInfoContext extends AbstractRequestContextHolder<C
      */
     public void set(String currentUserInfoJson) {
         if (StringUtils.isNotEmpty(currentUserInfoJson)) {
-            super.set(JacksonUtil.jsonToObject(currentUserInfoJson, CurrentUserInfoDTO.class));
+            super.set(JacksonUtils.jsonToObject(currentUserInfoJson, CurrentUserInfoDTO.class));
         }
     }
 
@@ -69,7 +69,7 @@ public final class CurrentUserInfoContext extends AbstractRequestContextHolder<C
         if (Objects.isNull(currentUserInfo)) {
             return null;
         }
-        return JacksonUtil.objectToJson(currentUserInfo);
+        return JacksonUtils.objectToJson(currentUserInfo);
     }
 
 }

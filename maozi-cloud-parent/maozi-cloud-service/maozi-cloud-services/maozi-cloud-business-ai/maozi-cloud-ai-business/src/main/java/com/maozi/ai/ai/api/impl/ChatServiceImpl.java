@@ -6,7 +6,7 @@ import com.alibaba.cloud.ai.dashscope.common.DashScopeApiConstants;
 import com.maozi.ai.ai.api.ChatConversationService;
 import com.maozi.ai.ai.api.ChatService;
 import com.maozi.ai.ai.config.ChatMemoryRepository;
-import com.maozi.ai.ai.constant.ChatMessageConstant;
+import com.maozi.ai.ai.constant.ChatMessageConstants;
 import com.maozi.ai.ai.enums.ChatMessageTypeEnum;
 import com.maozi.ai.ai.enums.ChatTypeEnum;
 import com.maozi.ai.ai.param.ChatGenerateImageParam;
@@ -15,15 +15,15 @@ import com.maozi.ai.ai.result.ChatGenerateImageResult;
 import com.maozi.ai.ai.result.ChatItemResult;
 import com.maozi.ai.ai.result.ChatListResult;
 import com.maozi.ai.ai.result.ChatResult;
-import com.maozi.common.CollectionUtil;
-import com.maozi.common.ObjectUtil;
-import com.maozi.common.ResultUtil;
-import com.maozi.common.constant.SymbolConstant;
+import com.maozi.common.CollectionUtils;
+import com.maozi.common.ObjectUtils;
+import com.maozi.common.ResultUtils;
+import com.maozi.common.constant.SymbolConstants;
 import com.maozi.common.result.AbstractBaseResult;
 import com.maozi.common.result.error.code.ErrorCode;
 import com.maozi.common.result.error.code.SystemErrorCode;
 import com.maozi.common.result.error.exception.BusinessResultException;
-import com.maozi.redis.utils.RedisUtil;
+import com.maozi.redis.utils.RedisUtils;
 import com.maozi.service.api.annotation.RemoteResource;
 import com.maozi.system.config.api.rpc.RpcConfigService;
 import jakarta.annotation.Resource;
@@ -117,10 +117,10 @@ public class ChatServiceImpl implements ChatService {
     private static final long CHAT_STOP_KEY_EXPIRE_SECONDS = 60L;
 
     /** 对话进行中标记 key 前缀：key 存在表示该会话正在对话，删除即停止对话 */
-    private static final String AI_CHAT_STOP_KEY = RedisUtil.REDIS_KEY_PREFIX + "chat:status:";
+    private static final String AI_CHAT_STOP_KEY = RedisUtils.REDIS_KEY_PREFIX + "chat:status:";
 
     /** 文生图进行中标记 key 前缀：key 被删除表示文生图请求已被停止 */
-    private static final String AI_CHAT_GENERATE_IMAGE_STOP_KEY = RedisUtil.REDIS_KEY_PREFIX
+    private static final String AI_CHAT_GENERATE_IMAGE_STOP_KEY = RedisUtils.REDIS_KEY_PREFIX
             + "chat:generate:image:status:";
 
     /** 文生图完成后的默认回复文案，会写入会话记忆并返回给用户 */
@@ -184,10 +184,10 @@ public class ChatServiceImpl implements ChatService {
         UserMessage userMessage = buildUserMessage(param);
 
         ChatClient.ChatClientRequestSpec chatClientRequest =
-                buildChatClientRequest(userMessage, CollectionUtil.isNotEmpty(param.getImages()), param);
+                buildChatClientRequest(userMessage, CollectionUtils.isNotEmpty(param.getImages()), param);
 
         String chatStopLockKey = AI_CHAT_STOP_KEY + conversationId;
-        StringRedisTemplate redisClient = RedisUtil.getRedisClient();
+        StringRedisTemplate redisClient = RedisUtils.getRedisClient();
         ValueOperations<String, String> stringValueOperations = redisClient.opsForValue();
 
         // 累积 AI 已输出的内容，用于客户端断开时保存部分回复；
@@ -225,22 +225,22 @@ public class ChatServiceImpl implements ChatService {
                 .map(chatResponse -> {
 
                     Generation result = chatResponse.getResult();
-                    AssistantMessage output = ObjectUtil.isNull(result) ? null : result.getOutput();
+                    AssistantMessage output = ObjectUtils.isNull(result) ? null : result.getOutput();
 
                     // 模型仅返回工具调用等场景下文本为 null，按空串处理，
                     // 避免把字面量 "null" 写入回复
-                    String outputText = ObjectUtil.isNull(output) ? null : output.getText();
-                    String aiChat = StringUtils.isEmpty(outputText) ? SymbolConstant.EMPTY : outputText;
+                    String outputText = ObjectUtils.isNull(output) ? null : output.getText();
+                    String aiChat = StringUtils.isEmpty(outputText) ? SymbolConstants.EMPTY : outputText;
 
                     aiChatOutputMessage.append(aiChat);
 
-                    return (AbstractBaseResult<ChatResult>) ResultUtil.success(
+                    return (AbstractBaseResult<ChatResult>) ResultUtils.success(
                             new ChatResult(ChatTypeEnum.OUTPUT, aiChat));
 
                 })
 
                 // 追加完成消息，告知前端对话流已结束，可关闭连接
-                .concatWith(Flux.just(ResultUtil.success(ChatResult.builder().type(ChatTypeEnum.FINISH).build())));
+                .concatWith(Flux.just(ResultUtils.success(ChatResult.builder().type(ChatTypeEnum.FINISH).build())));
 
     }
 
@@ -259,8 +259,8 @@ public class ChatServiceImpl implements ChatService {
 
         // 携带图片时构建多模态消息
         List<String> images = param.getImages();
-        if (CollectionUtil.isNotEmpty(images)) {
-            List<Media> medias = CollectionUtil.newArrayList(images.size());
+        if (CollectionUtils.isNotEmpty(images)) {
+            List<Media> medias = CollectionUtils.newArrayList(images.size());
             Set<Map.Entry<String, MimeType>> imageMimeTypeEntries = IMAGE_MIME_TYPE_MAP.entrySet();
             for (String image : images) {
                 // 根据图片后缀解析对应的 MIME 类型
@@ -360,8 +360,8 @@ public class ChatServiceImpl implements ChatService {
                     Map<String, Object> metadata = message.getMetadata();
 
                     // 元数据缺失 ID 或写入时间的脏数据直接跳过，避免 NPE
-                    Object idValue = metadata.get(ChatMessageConstant.ID);
-                    Object createTimeValue = metadata.get(ChatMessageConstant.CREATE_TIME);
+                    Object idValue = metadata.get(ChatMessageConstants.ID);
+                    Object createTimeValue = metadata.get(ChatMessageConstants.CREATE_TIME);
                     if (idValue == null || createTimeValue == null) {
                         return null;
                     }
@@ -371,7 +371,7 @@ public class ChatServiceImpl implements ChatService {
                             .atZone(systemZoneId)
                             .toLocalDateTime();
 
-                    List<String> images = CollectionUtil.newArrayList();
+                    List<String> images = CollectionUtils.newArrayList();
                     if (message instanceof UserMessage userMessage) {
                         appendMediaUrls(userMessage.getMedia(), images);
                     }
@@ -400,7 +400,7 @@ public class ChatServiceImpl implements ChatService {
      * @param images 目标图片地址列表
      */
     private static void appendMediaUrls(List<Media> mediaList, List<String> images) {
-        if (CollectionUtil.isEmpty(mediaList)) {
+        if (CollectionUtils.isEmpty(mediaList)) {
             return;
         }
         for (Media media : mediaList) {
@@ -431,14 +431,14 @@ public class ChatServiceImpl implements ChatService {
 
         // 生成数量：未传时取默认值
         Integer countParam = param.getCount();
-        int count = ObjectUtil.isNotNull(countParam) ? countParam : DEFAULT_IMAGE_COUNT;
+        int count = ObjectUtils.isNotNull(countParam) ? countParam : DEFAULT_IMAGE_COUNT;
 
         // 生成数量与图片尺寸来自请求参数，不可信任，先做有效性校验
         Integer height = param.getHeight();
         Integer width = param.getWidth();
         validateGenerateImageParam(count, height, width);
 
-        StringRedisTemplate redisClient = RedisUtil.getRedisClient();
+        StringRedisTemplate redisClient = RedisUtils.getRedisClient();
         ValueOperations<String, String> stringValueOperations = redisClient.opsForValue();
 
         String conversationId = conversationIdParam.toString();
@@ -461,22 +461,22 @@ public class ChatServiceImpl implements ChatService {
 
             // 构建图片生成参数，未指定时使用默认值
             ImageOptions options = ImageOptionsBuilder.builder()
-                    .height(ObjectUtil.isNotNull(height) ? height : DEFAULT_IMAGE_SIZE)
-                    .width(ObjectUtil.isNotNull(width) ? width : DEFAULT_IMAGE_SIZE)
+                    .height(ObjectUtils.isNotNull(height) ? height : DEFAULT_IMAGE_SIZE)
+                    .width(ObjectUtils.isNotNull(width) ? width : DEFAULT_IMAGE_SIZE)
                     .N(count)
                     .build();
 
             // 调用图片模型生成图片，并收集有效的图片地址（远程调用返回结果逐级判空）
             ImageResponse response = imageModel.call(new ImagePrompt(message, options));
-            Set<String> images = collectImageUrls(ObjectUtil.isNull(response) ? null : response.getResults());
+            Set<String> images = collectImageUrls(ObjectUtils.isNull(response) ? null : response.getResults());
 
             // 模型未返回任何有效图片，视为生成失败
-            if (CollectionUtil.isEmpty(images)) {
+            if (CollectionUtils.isEmpty(images)) {
                 throw new BusinessResultException(SystemErrorCode.SYSTEM_ERROR)
                         .setExceptionMessage(IMAGE_GENERATE_FAILED_MESSAGE);
             }
 
-            List<Media> medias = CollectionUtil.newArrayList(images.size());
+            List<Media> medias = CollectionUtils.newArrayList(images.size());
             for (String image : images) {
                 medias.add(new Media(MimeTypeUtils.IMAGE_PNG, parseImageUri(image)));
             }
@@ -517,7 +517,7 @@ public class ChatServiceImpl implements ChatService {
      */
     private static Set<String> collectImageUrls(List<ImageGeneration> imageGenerations) {
 
-        if (CollectionUtil.isEmpty(imageGenerations)) {
+        if (CollectionUtils.isEmpty(imageGenerations)) {
             return Collections.emptySet();
         }
 
@@ -549,11 +549,11 @@ public class ChatServiceImpl implements ChatService {
             throw new BusinessResultException(IMAGE_COUNT_INVALID_MESSAGE);
         }
 
-        if (ObjectUtil.isNotNull(height) && height <= 0) {
+        if (ObjectUtils.isNotNull(height) && height <= 0) {
             throw new BusinessResultException(IMAGE_HEIGHT_INVALID_MESSAGE);
         }
 
-        if (ObjectUtil.isNotNull(width) && width <= 0) {
+        if (ObjectUtils.isNotNull(width) && width <= 0) {
             throw new BusinessResultException(IMAGE_WIDTH_INVALID_MESSAGE);
         }
 
@@ -572,10 +572,10 @@ public class ChatServiceImpl implements ChatService {
         chatConversationService.checkExist(conversationId);
 
         // 是否对话中：对话进行中标记存在即正在对话
-        boolean isLocked = Boolean.TRUE.equals(RedisUtil.getRedisClient().hasKey(AI_CHAT_STOP_KEY + conversationId));
+        boolean isLocked = Boolean.TRUE.equals(RedisUtils.getRedisClient().hasKey(AI_CHAT_STOP_KEY + conversationId));
 
         List<Message> messages = chatMemoryRepository.findRecordByConversationId(conversationId.toString());
-        if (CollectionUtil.isEmpty(messages)) {
+        if (CollectionUtils.isEmpty(messages)) {
             return new ChatListResult(isLocked, Collections.emptyList());
         }
 
@@ -597,7 +597,7 @@ public class ChatServiceImpl implements ChatService {
         // 校验会话是否存在且归属于当前登录用户
         chatConversationService.checkExist(conversationId);
 
-        RedisUtil.getRedisClient().delete(List.of(
+        RedisUtils.getRedisClient().delete(List.of(
                 AI_CHAT_STOP_KEY + conversationId,
                 AI_CHAT_GENERATE_IMAGE_STOP_KEY + conversationId
         ));
@@ -617,7 +617,7 @@ public class ChatServiceImpl implements ChatService {
         chatConversationService.checkExist(conversationId);
 
         List<Message> messages = chatMemoryRepository.findRecordAfterTimestamp(conversationId.toString(), createTime);
-        if (CollectionUtil.isEmpty(messages)) {
+        if (CollectionUtils.isEmpty(messages)) {
             return Collections.emptyList();
         }
 

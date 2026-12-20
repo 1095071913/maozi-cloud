@@ -3,7 +3,7 @@ package com.maozi.mvc.config.json;
 import cn.hutool.core.util.ClassUtil;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.maozi.common.JacksonUtil;
+import com.maozi.common.JacksonUtils;
 import com.maozi.common.context.ApplicationEnvironmentContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -36,7 +36,7 @@ public class JacksonConfig {
         ObjectMapper objectMapper = builder.createXmlMapper(false).build();
 
         // 初始化自定义的序列化/反序列化配置（如日期格式、空值处理等）
-        return JacksonUtil.initObjectMapperConfig(objectMapper);
+        return JacksonUtils.initObjectMapperConfig(objectMapper);
 
     }
 

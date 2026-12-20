@@ -1,6 +1,6 @@
 package com.maozi.ai.ai.config;
 
-import com.maozi.common.CollectionUtil;
+import com.maozi.common.CollectionUtils;
 import com.maozi.common.context.CurrentUserInfoContext;
 import com.maozi.common.dto.CurrentUserInfoDTO;
 import com.maozi.common.result.error.code.SystemErrorCode;
@@ -106,8 +106,8 @@ public class FunctionCallSecurityAop {
         }
 
         List<String> permissions = currentUserInfo.getPermissions();
-        List<GrantedAuthority> authorities = CollectionUtil.isEmpty(permissions)
-                ? CollectionUtil.newArrayList()
+        List<GrantedAuthority> authorities = CollectionUtils.isEmpty(permissions)
+                ? CollectionUtils.newArrayList()
                 : permissions.stream().map(SimpleGrantedAuthority::new).collect(Collectors.toList());
 
         return new UsernamePasswordAuthenticationToken(currentUserInfo.getUsername(), null, authorities);

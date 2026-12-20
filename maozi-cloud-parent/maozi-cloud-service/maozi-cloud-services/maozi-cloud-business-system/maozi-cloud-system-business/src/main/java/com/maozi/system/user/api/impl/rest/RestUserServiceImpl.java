@@ -4,8 +4,8 @@ import com.maozi.base.enums.StatusEnum;
 import com.maozi.base.param.PageParam;
 import com.maozi.base.param.RequestParam;
 import com.maozi.base.result.PageResult;
-import com.maozi.common.ObjectUtil;
-import com.maozi.common.ResultUtil;
+import com.maozi.common.ObjectUtils;
+import com.maozi.common.ResultUtils;
 import com.maozi.common.context.CurrentUserInfoContext;
 import com.maozi.common.dto.CurrentUserInfoDTO;
 import com.maozi.common.result.AbstractBaseResult;
@@ -42,7 +42,7 @@ public class RestUserServiceImpl extends BaseDbServiceResultImpl<UserServiceImpl
      */
     @Override
     public AbstractBaseResult<PageResult<UserListResult>> listResult(PageParam<UserListParam> pageParam) {
-        return ResultUtil.success(service.listRelation(pageParam, UserListResult.class));
+        return ResultUtils.success(service.listRelation(pageParam, UserListResult.class));
     }
 
     /**
@@ -53,7 +53,7 @@ public class RestUserServiceImpl extends BaseDbServiceResultImpl<UserServiceImpl
      */
     @Override
     public AbstractBaseResult<Long> saveResult(UserSaveUpdateParam param) {
-        return ResultUtil.success(service.adminSaveUpdate(null, param));
+        return ResultUtils.success(service.adminSaveUpdate(null, param));
     }
 
     /**
@@ -67,7 +67,7 @@ public class RestUserServiceImpl extends BaseDbServiceResultImpl<UserServiceImpl
     @Override
     public AbstractBaseResult<Void> removeByIdResult(Long id) {
         service.adminRemove(id);
-        return ResultUtil.success();
+        return ResultUtils.success();
     }
 
     /**
@@ -82,7 +82,7 @@ public class RestUserServiceImpl extends BaseDbServiceResultImpl<UserServiceImpl
     @Override
     public AbstractBaseResult<Void> updateStatusResult(Long id, RequestParam<StatusEnum> param) {
         service.adminUpdateStatus(id, param);
-        return ResultUtil.success();
+        return ResultUtils.success();
     }
 
     /**
@@ -95,7 +95,7 @@ public class RestUserServiceImpl extends BaseDbServiceResultImpl<UserServiceImpl
      */
     @Override
     public AbstractBaseResult<UserInfoResult> getResult(Long id) {
-        return ResultUtil.success(service.getByIdThrowErrorRelation(id, UserInfoResult.class));
+        return ResultUtils.success(service.getByIdThrowErrorRelation(id, UserInfoResult.class));
     }
 
     /**
@@ -110,7 +110,7 @@ public class RestUserServiceImpl extends BaseDbServiceResultImpl<UserServiceImpl
     @Override
     public AbstractBaseResult<Void> updateResult(Long id, UserSaveUpdateParam param) {
         service.adminSaveUpdate(id, param);
-        return ResultUtil.success();
+        return ResultUtils.success();
     }
 
     /**
@@ -123,8 +123,8 @@ public class RestUserServiceImpl extends BaseDbServiceResultImpl<UserServiceImpl
     public AbstractBaseResult<UserIndividualInfoResult> individualGetResult() {
         Long userId = CurrentUserInfoContext.CONTEXT.get(CurrentUserInfoDTO::getUserId);
         // 缺失登录上下文时返回未认证错误码，与个人信息修改接口保持语义一致
-        ObjectUtil.isNullThrowError(userId, SystemErrorCode.USER_AUTH_ERROR);
-        return ResultUtil.success(service.getByIdThrowErrorRelation(userId, UserIndividualInfoResult.class));
+        ObjectUtils.isNullThrowError(userId, SystemErrorCode.USER_AUTH_ERROR);
+        return ResultUtils.success(service.getByIdThrowErrorRelation(userId, UserIndividualInfoResult.class));
     }
 
     /**
@@ -139,7 +139,7 @@ public class RestUserServiceImpl extends BaseDbServiceResultImpl<UserServiceImpl
     @Override
     public AbstractBaseResult<Void> individualUpdateResult(UserIndividualUpdateParam param) {
         service.adminIndividualUpdate(param);
-        return ResultUtil.success();
+        return ResultUtils.success();
     }
 
 }

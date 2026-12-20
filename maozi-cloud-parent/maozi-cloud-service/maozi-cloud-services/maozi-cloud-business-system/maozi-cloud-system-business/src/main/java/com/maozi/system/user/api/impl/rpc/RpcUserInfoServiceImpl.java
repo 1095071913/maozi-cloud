@@ -1,6 +1,6 @@
 package com.maozi.system.user.api.impl.rpc;
 
-import com.maozi.common.ResultUtil;
+import com.maozi.common.ResultUtils;
 import com.maozi.common.result.AbstractBaseResult;
 import com.maozi.service.api.annotation.RemoteService;
 import com.maozi.service.api.impl.result.BaseDbServiceResultImpl;
@@ -32,7 +32,7 @@ public class RpcUserInfoServiceImpl extends BaseDbServiceResultImpl<UserServiceI
      */
     @Override
     public AbstractBaseResult<SystemUserDTO> getResult(Long id, String... columns) {
-        return ResultUtil.success(service.getByIdThrowErrorRelation(id, SystemUserDTO.class));
+        return ResultUtils.success(service.getByIdThrowErrorRelation(id, SystemUserDTO.class));
     }
 
 }

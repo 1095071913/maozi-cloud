@@ -1,9 +1,9 @@
 package com.maozi.feign.config;
 
-import com.maozi.common.CollectionUtil;
-import com.maozi.common.JacksonUtil;
-import com.maozi.common.ObjectUtil;
-import com.maozi.common.constant.SymbolConstant;
+import com.maozi.common.CollectionUtils;
+import com.maozi.common.JacksonUtils;
+import com.maozi.common.ObjectUtils;
+import com.maozi.common.constant.SymbolConstants;
 import com.maozi.common.result.AbstractBaseResult;
 import com.maozi.common.result.success.SuccessResult;
 import feign.FeignException;
@@ -88,7 +88,7 @@ public class ResultDecoder implements Decoder {
 
             // 直接强转在消息转换器返回非 Map 类型时会抛 ClassCastException，先做类型判断
             if (!(extracted instanceof LinkedHashMap<?, ?> linkedHashMap)) {
-                String actualType = ObjectUtil.isNull(extracted) ? "empty" : extracted.getClass().getName();
+                String actualType = ObjectUtils.isNull(extracted) ? "empty" : extracted.getClass().getName();
                 throw new DecodeException(response.status(),
                         "Feign 响应体不是 JSON 对象: " + actualType, response.request());
             }
@@ -98,8 +98,8 @@ public class ResultDecoder implements Decoder {
 
         // 返回类型包含 AbstractBaseResult 时封装为 SuccessResult，否则按实际数据类型转换
         return type.getTypeName().contains(AbstractBaseResult.class.getName())
-                ? JacksonUtil.mapToObject(extractData, SuccessResult.class)
-                : JacksonUtil.mapToObject(extractData, dataType);
+                ? JacksonUtils.mapToObject(extractData, SuccessResult.class)
+                : JacksonUtils.mapToObject(extractData, dataType);
 
     }
 
@@ -145,7 +145,7 @@ public class ResultDecoder implements Decoder {
         @NonNull
         @Override
         public String getStatusText() throws IOException {
-            return Objects.requireNonNullElse(this.response.reason(), SymbolConstant.EMPTY);
+            return Objects.requireNonNullElse(this.response.reason(), SymbolConstants.EMPTY);
         }
 
         /**
@@ -156,7 +156,7 @@ public class ResultDecoder implements Decoder {
 
             // 无响应体时 body 为 null，无需关闭
             Response.Body body = this.response.body();
-            if (ObjectUtil.isNull(body)) {
+            if (ObjectUtils.isNull(body)) {
                 return;
             }
 
@@ -182,7 +182,7 @@ public class ResultDecoder implements Decoder {
         public InputStream getBody() throws IOException {
             // 无响应体（如 204）时 body 为 null，返回空流避免解引用抛 NPE
             Response.Body body = this.response.body();
-            return ObjectUtil.isNull(body) ? InputStream.nullInputStream() : body.asInputStream();
+            return ObjectUtils.isNull(body) ? InputStream.nullInputStream() : body.asInputStream();
         }
 
         /**
@@ -208,7 +208,7 @@ public class ResultDecoder implements Decoder {
         HttpHeaders httpHeaders = new HttpHeaders();
         // 逐项复制 Feign 响应头到 Spring HttpHeaders
         for (Map.Entry<String, Collection<String>> entry : headers.entrySet()) {
-            httpHeaders.put(entry.getKey(), CollectionUtil.newArrayList(entry.getValue()));
+            httpHeaders.put(entry.getKey(), CollectionUtils.newArrayList(entry.getValue()));
         }
         return httpHeaders;
     }

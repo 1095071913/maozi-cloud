@@ -1,8 +1,8 @@
 package com.maozi.lock.config;
 
 import cn.hutool.core.collection.CollUtil;
-import com.maozi.common.CollectionUtil;
-import com.maozi.common.constant.SymbolConstant;
+import com.maozi.common.CollectionUtils;
+import com.maozi.common.constant.SymbolConstants;
 import com.maozi.lock.annotation.Lock;
 import com.maozi.lock.annotation.LockKey;
 import com.maozi.lock.error.strategy.impl.UnLockTimeoutStrategyEnum;
@@ -84,7 +84,7 @@ public class LockAop {
         // 注解未指定锁名称时，默认使用 "类全限定名.方法名"
         String annotationName = annotation.name();
         String lockName = StringUtils.isNotEmpty(annotationName) ? annotationName
-                : signature.getDeclaringTypeName() + SymbolConstant.DOT + signature.getName();
+                : signature.getDeclaringTypeName() + SymbolConstants.DOT + signature.getName();
 
         // 拼接业务键（无业务键时为空串；全局前缀与 lock 前缀由 LockTypeEnum 统一追加）
         lockName = lockName + businessKeyName;
@@ -181,12 +181,12 @@ public class LockAop {
         // 合并 SpEL 锁键与 @LockKey 参数锁键
         List<String> spelKeys = getSpelDefinitionKey(target, lock.keys(), method, args);
         List<String> parameterKeys = getParameterKey(method.getParameters(), args);
-        List<String> keyList = CollectionUtil.newArrayList(spelKeys.size() + parameterKeys.size());
+        List<String> keyList = CollectionUtils.newArrayList(spelKeys.size() + parameterKeys.size());
         keyList.addAll(spelKeys);
         keyList.addAll(parameterKeys);
 
         // 每个业务键前后各拼接 "_"（键间无额外分隔符），形如 "_key1__key2_"
-        return CollUtil.join(keyList, SymbolConstant.EMPTY, SymbolConstant.UNDERLINE, SymbolConstant.UNDERLINE);
+        return CollUtil.join(keyList, SymbolConstants.EMPTY, SymbolConstants.UNDERLINE, SymbolConstants.UNDERLINE);
 
     }
 
@@ -207,7 +207,7 @@ public class LockAop {
             return Collections.emptyList();
         }
 
-        List<String> definitionKeyList = CollectionUtil.newArrayList(definitionKeys.length);
+        List<String> definitionKeyList = CollectionUtils.newArrayList(definitionKeys.length);
 
         EvaluationContext context = new MethodBasedEvaluationContext(rootObject, method,
                 parameterValues, nameDiscoverer);
@@ -237,7 +237,7 @@ public class LockAop {
      */
     private List<String> getParameterKey(Parameter[] parameters, Object[] parameterValues) {
 
-        List<String> parameterKeys = CollectionUtil.newArrayList(parameters.length);
+        List<String> parameterKeys = CollectionUtils.newArrayList(parameters.length);
         for (int i = 0; i < parameters.length; i++) {
 
             Parameter parameter = parameters[i];

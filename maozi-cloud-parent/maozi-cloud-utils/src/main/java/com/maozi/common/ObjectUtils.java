@@ -15,10 +15,10 @@ import java.util.Objects;
  * @author pengjinlong
  * @date 2026/4/29
  */
-public final class ObjectUtil {
+public final class ObjectUtils {
 
     /** 私有构造器，防止工具类被实例化 */
-    private ObjectUtil() {}
+    private ObjectUtils() {}
 
     /**
      * 判断两个对象是否相等

@@ -10,7 +10,7 @@ package com.maozi.common.constant;
  * @author pengjinlong
  * @date 2026/7/8
  */
-public final class ApplicationNameConstant {
+public final class ApplicationNameConstants {
 
     /** 单体全量服务名（所有服务合并为单个应用部署） */
     public static final String MAOZI_CLOUD_ALL_SERVICE = "maozi-cloud-all-service";
@@ -22,6 +22,6 @@ public final class ApplicationNameConstant {
     public static final String MAOZI_CLOUD_OAUTH_SERVICE = "maozi-cloud-oauth-service";
 
     /** 私有构造器，防止常量类被实例化 */
-    private ApplicationNameConstant() {}
+    private ApplicationNameConstants() {}
 
 }

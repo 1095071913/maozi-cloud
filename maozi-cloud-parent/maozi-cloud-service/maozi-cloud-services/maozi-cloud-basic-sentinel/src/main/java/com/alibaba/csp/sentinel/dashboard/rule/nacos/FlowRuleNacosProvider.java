@@ -53,7 +53,7 @@ public class FlowRuleNacosProvider implements DynamicRuleProvider<List<FlowRuleE
     }
 
     /**
-     * 从配置分组中的 Nacos 配置 {@code appName + }{@link NacosConfigUtil#FLOW_DATA_ID_POSTFIX}
+     * 从配置分组中的 Nacos 配置 {@code appName + }{@link NacosConfigUtils#FLOW_DATA_ID_POSTFIX}
      * 加载应用的流控规则，解析 JSON 内容并转换为实体（ip 与端口留空）；
      * 配置为空或不存在时返回空列表。
      *
@@ -63,9 +63,9 @@ public class FlowRuleNacosProvider implements DynamicRuleProvider<List<FlowRuleE
      */
     @Override
     public List<FlowRuleEntity> getRules(String appName) throws Exception {
-        String rules = NacosConfigUtil.readFreshConfig(configService, appName,
-                NacosConfigUtil.FLOW_DATA_ID_POSTFIX, nacosProperties.getGroup(),
-                NacosConfigUtil.READ_TIMEOUT_MS);
+        String rules = NacosConfigUtils.readFreshConfig(configService, appName,
+                NacosConfigUtils.FLOW_DATA_ID_POSTFIX, nacosProperties.getGroup(),
+                NacosConfigUtils.READ_TIMEOUT_MS);
         if (StringUtil.isEmpty(rules)) {
             return new ArrayList<>();
         }

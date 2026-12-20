@@ -1,9 +1,9 @@
 package com.maozi.dubbo.aop;
 
-import com.maozi.common.LogUtil;
-import com.maozi.common.ResultUtil;
-import com.maozi.common.constant.LogTag;
-import com.maozi.common.constant.SymbolConstant;
+import com.maozi.common.LogUtils;
+import com.maozi.common.ResultUtils;
+import com.maozi.common.constant.LogTagConstants;
+import com.maozi.common.constant.SymbolConstants;
 import com.maozi.common.context.ApplicationEnvironmentContext;
 import com.maozi.common.enums.LogCommonTypeEnum;
 import com.maozi.common.result.error.code.ErrorCode;
@@ -87,16 +87,16 @@ public class DubboInvokeErrorAop {
             // 组装并输出结构化 RPC 错误日志
             Map<String, String> logs = new LinkedHashMap<>(LOG_MAP_INITIAL_CAPACITY);
 
-            logs.put(LogTag.TYPE, LogCommonTypeEnum.RPC.getDesc());
-            logs.put(LogTag.SERVICE_NAME, serviceName);
-            logs.put(LogTag.FUNCTION, declaringTypeName + SymbolConstant.COLON + signature.getName());
-            logs.put(LogTag.PARAM, Arrays.toString(proceedingJoinPoint.getArgs()));
+            logs.put(LogTagConstants.TYPE, LogCommonTypeEnum.RPC.getDesc());
+            logs.put(LogTagConstants.SERVICE_NAME, serviceName);
+            logs.put(LogTagConstants.FUNCTION, declaringTypeName + SymbolConstants.COLON + signature.getName());
+            logs.put(LogTagConstants.PARAM, Arrays.toString(proceedingJoinPoint.getArgs()));
 
-            LogUtil.error(log, logs, e);
+            LogUtils.error(log, logs, e);
 
             // 封装统一 RPC 调用错误响应并设置系统错误 HTTP 状态码
             ErrorCode errorCode = SystemErrorCode.SYSTEM_ERROR;
-            return ResultUtil.error(errorCode)
+            return ResultUtils.error(errorCode)
                     .setExceptionMessage(EXCEPTION_MESSAGE)
                     .setHttpCode(SystemErrorCode.SYSTEM_ERROR_DEFAULT_CODE);
 

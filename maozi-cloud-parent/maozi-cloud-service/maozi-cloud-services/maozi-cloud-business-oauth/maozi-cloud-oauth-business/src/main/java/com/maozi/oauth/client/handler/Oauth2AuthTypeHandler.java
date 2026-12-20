@@ -1,7 +1,7 @@
 package com.maozi.oauth.client.handler;
 
-import com.maozi.common.ObjectUtil;
-import com.maozi.common.constant.SymbolConstant;
+import com.maozi.common.ObjectUtils;
+import com.maozi.common.constant.SymbolConstants;
 import com.maozi.db.handler.JacksonTypeHandler;
 import com.maozi.oauth.client.enums.AuthTypeEnum;
 
@@ -56,10 +56,10 @@ public class Oauth2AuthTypeHandler extends JacksonTypeHandler {
     @Override
     public Object parse(String json) {
         // 按逗号分割并去除空格（容错），转换为枚举后过滤无效值
-        return Arrays.stream(json.split(SymbolConstant.COMMA))
+        return Arrays.stream(json.split(SymbolConstants.COMMA))
                 .map(String::trim)
                 .map(AuthTypeEnum::getByAuth)
-                .filter(ObjectUtil::isNotNull)
+                .filter(ObjectUtils::isNotNull)
                 .collect(Collectors.toSet());
     }
 
@@ -87,7 +87,7 @@ public class Oauth2AuthTypeHandler extends JacksonTypeHandler {
                 .map(AuthTypeEnum.class::cast)
                 .map(AuthTypeEnum::getAuth)
                 .filter(Objects::nonNull)
-                .collect(Collectors.joining(SymbolConstant.COMMA));
+                .collect(Collectors.joining(SymbolConstants.COMMA));
 
     }
 

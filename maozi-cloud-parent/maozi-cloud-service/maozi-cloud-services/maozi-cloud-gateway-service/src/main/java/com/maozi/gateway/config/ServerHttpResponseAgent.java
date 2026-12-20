@@ -1,13 +1,13 @@
 package com.maozi.gateway.config;
 
-import com.maozi.common.CollectionUtil;
-import com.maozi.common.JacksonUtil;
-import com.maozi.common.LogUtil;
+import com.maozi.common.CollectionUtils;
+import com.maozi.common.JacksonUtils;
+import com.maozi.common.LogUtils;
 import com.maozi.common.context.TraceIdContext;
 import com.maozi.common.result.error.code.SystemErrorCode;
 import com.maozi.common.result.error.exception.BusinessResultException;
 import com.maozi.common.result.success.SuccessResult;
-import com.maozi.gateway.utils.WebUtil;
+import com.maozi.gateway.utils.WebUtils;
 import jakarta.annotation.Nonnull;
 import lombok.extern.slf4j.Slf4j;
 import org.reactivestreams.Publisher;
@@ -123,10 +123,10 @@ public class ServerHttpResponseAgent extends ServerHttpResponseDecorator {
         String responseBody = outputStream.toString(StandardCharsets.UTF_8);
 
         // 尝试按 JSON 解析响应体以提取业务码
-        Map<?, ?> result = JacksonUtil.jsonToObject(responseBody, Map.class);
+        Map<?, ?> result = JacksonUtils.jsonToObject(responseBody, Map.class);
 
         // OpenTelemetry 未生成有效 traceId 时写入自定义 traceId 到 MDC，避免覆盖 OTel 托管值
-        String traceId = WebUtil.resolveTraceId(request);
+        String traceId = WebUtils.resolveTraceId(request);
         if (Objects.nonNull(traceId)) {
             MDC.put(TraceIdContext.MDC_TRACE_ID_KEY, traceId);
         }
@@ -139,13 +139,13 @@ public class ServerHttpResponseAgent extends ServerHttpResponseDecorator {
 
             Object resultCode = Objects.isNull(result) ? null : result.get(RESULT_CODE_KEY);
 
-            boolean businessSuccess = CollectionUtil.isEmpty(result) || Objects.isNull(resultCode)
+            boolean businessSuccess = CollectionUtils.isEmpty(result) || Objects.isNull(resultCode)
                     || String.valueOf(SuccessResult.RESULT_SUCCESS_DEFAULT_CODE).equals(String.valueOf(resultCode));
 
             if (httpOk && businessSuccess) {
-                LogUtil.info(log, logs);
+                LogUtils.info(log, logs);
             } else {
-                LogUtil.error(log, logs);
+                LogUtils.error(log, logs);
             }
 
             DataBuffer buffer;

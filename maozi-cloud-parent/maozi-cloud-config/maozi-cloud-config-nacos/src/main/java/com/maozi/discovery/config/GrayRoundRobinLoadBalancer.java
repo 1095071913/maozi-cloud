@@ -1,7 +1,7 @@
 package com.maozi.discovery.config;
 
-import com.maozi.common.CollectionUtil;
-import com.maozi.common.constant.SymbolConstant;
+import com.maozi.common.CollectionUtils;
+import com.maozi.common.constant.SymbolConstants;
 import com.maozi.common.context.VersionContext;
 import com.maozi.common.result.error.code.SystemErrorCode;
 import com.maozi.common.result.error.exception.BusinessResultException;
@@ -106,7 +106,7 @@ public class GrayRoundRobinLoadBalancer implements ReactorServiceInstanceLoadBal
     private Response<ServiceInstance> getInstanceResponse(List<ServiceInstance> instances, HttpHeaders headers) {
 
         // 无可用服务实例时直接抛出服务不存在异常
-        if (CollectionUtil.isEmpty(instances)) {
+        if (CollectionUtils.isEmpty(instances)) {
             throw new BusinessResultException(SystemErrorCode.SERVICE_NOT_EXIST_ERROR)
                     .setHttpCode(SystemErrorCode.SYSTEM_ERROR_DEFAULT_CODE);
         }
@@ -117,10 +117,10 @@ public class GrayRoundRobinLoadBalancer implements ReactorServiceInstanceLoadBal
         int instanceSize = instances.size();
 
         // 主版本（main）实例分组
-        List<ServiceInstance> mainApplicationClients = CollectionUtil.newArrayList(instanceSize);
+        List<ServiceInstance> mainApplicationClients = CollectionUtils.newArrayList(instanceSize);
 
         // 匹配请求版本的灰度实例分组
-        List<ServiceInstance> grayApplicationClients = CollectionUtil.newArrayList(instanceSize);
+        List<ServiceInstance> grayApplicationClients = CollectionUtils.newArrayList(instanceSize);
 
         boolean hasVersion = StringUtils.isNotBlank(version);
 
@@ -128,7 +128,7 @@ public class GrayRoundRobinLoadBalancer implements ReactorServiceInstanceLoadBal
 
             // 实例元数据缺失时跳过
             Map<String, String> metadata = instance.getMetadata();
-            if (CollectionUtil.isEmpty(metadata)) {
+            if (CollectionUtils.isEmpty(metadata)) {
                 return;
             }
 
@@ -138,7 +138,7 @@ public class GrayRoundRobinLoadBalancer implements ReactorServiceInstanceLoadBal
                 return;
             }
 
-            String[] clientApplicationVersionSplit = versionMetadata.split(SymbolConstant.HYPHEN);
+            String[] clientApplicationVersionSplit = versionMetadata.split(SymbolConstants.HYPHEN);
 
             // 防御元数据仅含 "-" 导致 split 结果为空数组
             if (clientApplicationVersionSplit.length == 0) {
@@ -161,12 +161,12 @@ public class GrayRoundRobinLoadBalancer implements ReactorServiceInstanceLoadBal
 
         // 优先使用灰度节点，若无匹配的灰度节点则回退到主版本节点
         List<ServiceInstance> applicationClients =
-                CollectionUtil.isNotEmpty(grayApplicationClients)
+                CollectionUtils.isNotEmpty(grayApplicationClients)
                         ? grayApplicationClients
                         : mainApplicationClients;
 
         // 灰度分组与主版本分组均为空时，抛出服务不存在异常
-        if (CollectionUtil.isEmpty(applicationClients)) {
+        if (CollectionUtils.isEmpty(applicationClients)) {
             throw new BusinessResultException(SystemErrorCode.SERVICE_NOT_EXIST_ERROR)
                     .setHttpCode(SystemErrorCode.SYSTEM_ERROR_DEFAULT_CODE);
         }

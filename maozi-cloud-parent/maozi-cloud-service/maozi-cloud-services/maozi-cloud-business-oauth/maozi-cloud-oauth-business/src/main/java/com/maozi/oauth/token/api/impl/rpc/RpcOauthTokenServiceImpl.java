@@ -1,6 +1,6 @@
 package com.maozi.oauth.token.api.impl.rpc;
 
-import com.maozi.common.ResultUtil;
+import com.maozi.common.ResultUtils;
 import com.maozi.common.result.AbstractBaseResult;
 import com.maozi.oauth.token.api.impl.OauthTokenServiceImpl;
 import com.maozi.oauth.token.api.rpc.RpcOauthTokenService;
@@ -40,7 +40,7 @@ public class RpcOauthTokenServiceImpl extends BaseServiceResultImpl<OauthTokenSe
      */
     @Override
     public AbstractBaseResult<Map<String, Object>> introspectResult(String token) {
-        return ResultUtil.success(service.introspect(token));
+        return ResultUtils.success(service.introspect(token));
     }
 
     /**
@@ -53,7 +53,7 @@ public class RpcOauthTokenServiceImpl extends BaseServiceResultImpl<OauthTokenSe
     @Override
     public AbstractBaseResult<Void> destroyByPrincipalResult(Long registeredClientId, String principalName) {
         authorizationService.removeAllByPrincipal(registeredClientId, principalName);
-        return ResultUtil.success();
+        return ResultUtils.success();
     }
 
     /**
@@ -65,7 +65,7 @@ public class RpcOauthTokenServiceImpl extends BaseServiceResultImpl<OauthTokenSe
     @Override
     public AbstractBaseResult<Void> destroyByPrincipalsResult(List<ClientUserParam> clientUserParams) {
         authorizationService.removeAllByPrincipals(clientUserParams);
-        return ResultUtil.success();
+        return ResultUtils.success();
     }
 
 }

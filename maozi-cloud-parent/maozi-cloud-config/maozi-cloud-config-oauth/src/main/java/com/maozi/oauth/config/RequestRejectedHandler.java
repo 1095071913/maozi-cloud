@@ -1,7 +1,7 @@
 package com.maozi.oauth.config;
 
-import com.maozi.common.ResultUtil;
-import com.maozi.common.WebUtil;
+import com.maozi.common.ResultUtils;
+import com.maozi.common.WebUtils;
 import com.maozi.common.result.error.code.ErrorCode;
 import com.maozi.common.result.error.code.SystemErrorCode;
 import jakarta.servlet.http.HttpServletRequest;
@@ -33,7 +33,7 @@ public class RequestRejectedHandler implements org.springframework.security.web.
     public void handle(HttpServletRequest request, HttpServletResponse response, RequestRejectedException ex) {
         ErrorCode errorCode = SystemErrorCode.MALICE_REQUEST_ERROR;
         // 写入恶意请求统一错误响应，并按错误码设置 HTTP 状态码
-        WebUtil.writeResponseBody(response, ResultUtil.error(errorCode).autoIdentifyHttpCode(errorCode.getCode()));
+        WebUtils.writeResponseBody(response, ResultUtils.error(errorCode).autoIdentifyHttpCode(errorCode.getCode()));
     }
 
 }

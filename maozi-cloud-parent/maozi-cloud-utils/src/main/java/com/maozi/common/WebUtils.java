@@ -24,7 +24,7 @@ import java.util.Objects;
  * @date 2026/4/24 14:11
  */
 @Slf4j
-public final class WebUtil {
+public final class WebUtils {
 
     /** 本地 IP 地址 */
     public static final String LOCAL_IP = "127.0.0.1";
@@ -36,7 +36,7 @@ public final class WebUtil {
     public static final String UNKNOWN = "unknown";
 
     /** 私有构造器，防止工具类被实例化 */
-    private WebUtil() {}
+    private WebUtils() {}
 
     /**
      * 判断当前线程是否处于 HTTP 请求上下文
@@ -44,7 +44,7 @@ public final class WebUtil {
      * @return 在 Web 请求线程中返回 true，否则返回 false
      */
     public static boolean isHttpRequest() {
-        return ObjectUtil.isNotNull(getRequest());
+        return ObjectUtils.isNotNull(getRequest());
     }
 
     /**
@@ -102,7 +102,7 @@ public final class WebUtil {
         response.setHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE);
 
         try {
-            JacksonUtil.getObjectMapper().writeValue(response.getOutputStream(), data);
+            JacksonUtils.getObjectMapper().writeValue(response.getOutputStream(), data);
         } catch (IOException e) {
             log.error("write response body json error, data: {}", data, e);
         }

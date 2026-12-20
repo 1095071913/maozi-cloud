@@ -7,12 +7,12 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
 import com.fasterxml.jackson.databind.jsontype.PolymorphicTypeValidator;
 import com.fasterxml.jackson.databind.jsontype.TypeResolverBuilder;
-import com.maozi.common.CollectionUtil;
-import com.maozi.common.constant.SymbolConstant;
+import com.maozi.common.CollectionUtils;
+import com.maozi.common.constant.SymbolConstants;
 import com.maozi.oauth.client.enums.AuthTypeEnum;
 import com.maozi.oauth.token.config.service.Oauth2AuthorizationService;
 import com.maozi.oauth.token.param.ClientUserParam;
-import com.maozi.redis.utils.RedisUtil;
+import com.maozi.redis.utils.RedisUtils;
 import org.springframework.data.redis.core.SetOperations;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
@@ -57,7 +57,7 @@ import java.util.Set;
  * authorization:{id} 键存储完整授权数据，
  * authorization:index:{tokenType}:{tokenValue} 键作为state和令牌值的辅助查找索引，
  * authorization:principal:{clientId}:{principalName} 键作为用户主体索引（以上键均带
- * {@code RedisUtil.REDIS_KEY_PREFIX} 前缀）。支持按ID或按令牌（可选令牌类型）查找，
+ * {@code RedisUtils.REDIS_KEY_PREFIX} 前缀）。支持按ID或按令牌（可选令牌类型）查找，
  * 并实现{@link Oauth2AuthorizationService}扩展的按用户单个/批量注销授权能力。
  * </p>
  *
@@ -68,13 +68,13 @@ import java.util.Set;
 public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationService {
 
     /** 授权数据的Redis键前缀 */
-    private static final String AUTHORIZATION_KEY_PREFIX = RedisUtil.REDIS_KEY_PREFIX + "authorization:";
+    private static final String AUTHORIZATION_KEY_PREFIX = RedisUtils.REDIS_KEY_PREFIX + "authorization:";
 
     /** 令牌索引的Redis键前缀 */
-    private static final String INDEX_KEY_PREFIX = RedisUtil.REDIS_KEY_PREFIX + "authorization:index:";
+    private static final String INDEX_KEY_PREFIX = RedisUtils.REDIS_KEY_PREFIX + "authorization:index:";
 
     /** 用户主体索引的Redis键前缀，用于按客户端和用户名查找授权 */
-    private static final String PRINCIPAL_INDEX_KEY_PREFIX = RedisUtil.REDIS_KEY_PREFIX + "authorization:principal:";
+    private static final String PRINCIPAL_INDEX_KEY_PREFIX = RedisUtils.REDIS_KEY_PREFIX + "authorization:principal:";
 
     /** state类型的标识常量 */
     private static final String STATE_TYPE = "state";
@@ -238,7 +238,7 @@ public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationS
         AuthorizationData data = read(payload);
         List<TokenIndex> indexes = data.indexes();
         // 列表大小已知：主键 1 个 + 全部令牌索引，按此指定初始容量避免扩容
-        List<String> keys = CollectionUtil.newArrayList(indexes.size() + 1);
+        List<String> keys = CollectionUtils.newArrayList(indexes.size() + 1);
         keys.add(authorizationKey(id));
         for (TokenIndex index : indexes) {
             keys.add(indexKey(index.type(), index.value()));
@@ -315,7 +315,7 @@ public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationS
     @Nullable
     private OAuth2Authorization findByTokenIndex(String type, String token, String... fallbackTypes) {
         // 列表大小已知：首选类型 1 个 + 全部备用类型，按此指定初始容量避免扩容
-        List<String> types = CollectionUtil.newArrayList(fallbackTypes.length + 1);
+        List<String> types = CollectionUtils.newArrayList(fallbackTypes.length + 1);
         types.add(type);
         Collections.addAll(types, fallbackTypes);
         ValueOperations<String, String> valueOperations = this.redisTemplate.opsForValue();
@@ -564,7 +564,7 @@ public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationS
      * @return 令牌索引的Redis键
      */
     private String indexKeyOfType(String type, String encodedValue) {
-        return INDEX_KEY_PREFIX + type + SymbolConstant.COLON + encodedValue;
+        return INDEX_KEY_PREFIX + type + SymbolConstants.COLON + encodedValue;
     }
 
     /**
@@ -575,7 +575,7 @@ public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationS
      * @return 用户主体索引的Redis键（各部分经过Base64编码）
      */
     private String principalIndexKey(String registeredClientId, String principalName) {
-        return PRINCIPAL_INDEX_KEY_PREFIX + encode(registeredClientId) + SymbolConstant.COLON + encode(principalName);
+        return PRINCIPAL_INDEX_KEY_PREFIX + encode(registeredClientId) + SymbolConstants.COLON + encode(principalName);
     }
 
     /**
@@ -592,7 +592,7 @@ public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationS
     private void removeExistingAuthorizations(String registeredClientId, String principalName,
             String currentAuthorizationId) {
         Set<String> ids = this.redisTemplate.opsForSet().members(principalIndexKey(registeredClientId, principalName));
-        if (CollectionUtil.isEmpty(ids)) {
+        if (CollectionUtils.isEmpty(ids)) {
             return;
         }
         for (String id : ids) {
@@ -636,16 +636,16 @@ public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationS
      */
     @Override
     public void removeAllByPrincipals(List<ClientUserParam> clientUsers) {
-        if (CollectionUtil.isEmpty(clientUsers)) {
+        if (CollectionUtils.isEmpty(clientUsers)) {
             return;
         }
 
         // 1. 根据每个用户的clientId和username计算主体索引键，SMEMBERS获取其全部授权ID
         int clientUserSize = clientUsers.size();
 
-        List<String> principalIndexKeys = CollectionUtil.newArrayList(clientUserSize);
+        List<String> principalIndexKeys = CollectionUtils.newArrayList(clientUserSize);
         // 预估容量：每个用户可能持有多个授权 ID，按用户数放大预分配减少扩容 rehash
-        Set<String> allAuthIds = CollectionUtil.newHashSet(
+        Set<String> allAuthIds = CollectionUtils.newHashSet(
                 Math.max(AUTH_ID_MIN_CAPACITY, clientUserSize * AUTH_IDS_PER_USER));
         SetOperations<String, String> setOperations = this.redisTemplate.opsForSet();
         for (ClientUserParam clientUser : clientUsers) {
@@ -680,7 +680,7 @@ public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationS
         /* 3. 反序列化授权数据，提取令牌索引键（access_token、refresh_token等），
          *    与授权主键、主体索引键合并为待删除列表
          *    （按 主体索引 + 主键 + 每个授权最多 7 个令牌索引 预分配容量，避免多次扩容拷贝） */
-        List<String> keysToDelete = CollectionUtil.newArrayList(
+        List<String> keysToDelete = CollectionUtils.newArrayList(
                 principalIndexKeys.size() + authKeys.size() + allAuthIds.size() * AuthorizationData.MAX_INDEX_COUNT);
         keysToDelete.addAll(principalIndexKeys);
         keysToDelete.addAll(authKeys);
@@ -830,7 +830,7 @@ public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationS
          * @return 转换后的AuthorizationData记录
          */
         private static AuthorizationData from(OAuth2Authorization authorization) {
-            Map<String, Object> attributes = CollectionUtil.newHashMap(authorization.getAttributes());
+            Map<String, Object> attributes = CollectionUtils.newHashMap(authorization.getAttributes());
             String state = authorization.getAttribute(OAuth2ParameterNames.STATE);
             Set<String> authorizedScopes = authorization.getAuthorizedScopes();
             return new AuthorizationData(
@@ -862,7 +862,7 @@ public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationS
          */
         private List<TokenIndex> indexes() {
             // 索引上限固定（state + 6 种令牌），按此指定初始容量避免扩容
-            List<TokenIndex> indexes = CollectionUtil.newArrayList(MAX_INDEX_COUNT);
+            List<TokenIndex> indexes = CollectionUtils.newArrayList(MAX_INDEX_COUNT);
             if (StringUtils.hasText(this.state)) {
                 indexes.add(new TokenIndex(STATE_TYPE, this.state));
             }
@@ -882,7 +882,7 @@ public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationS
          */
         private List<TokenData> tokens() {
             // 令牌数据上限固定为令牌种类数，按此指定初始容量避免扩容
-            List<TokenData> tokens = CollectionUtil.newArrayList(TOKEN_KIND_COUNT);
+            List<TokenData> tokens = CollectionUtils.newArrayList(TOKEN_KIND_COUNT);
             if (this.authorizationCode != null) {
                 tokens.add(this.authorizationCode);
             }
@@ -939,7 +939,7 @@ public class RedisOauth2AuthorizationServiceImpl implements Oauth2AuthorizationS
                     authToken.getTokenValue(),
                     authToken.getIssuedAt(),
                     authToken.getExpiresAt(),
-                    CollectionUtil.newHashMap(token.getMetadata()),
+                    CollectionUtils.newHashMap(token.getMetadata()),
                     scopes != null ? new HashSet<>(scopes) : null);
         }
     }

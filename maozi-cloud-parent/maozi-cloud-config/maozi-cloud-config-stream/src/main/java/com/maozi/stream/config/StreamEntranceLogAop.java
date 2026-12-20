@@ -1,10 +1,10 @@
 package com.maozi.stream.config;
 
-import com.maozi.common.EnvironmentUtil;
-import com.maozi.common.LogUtil;
-import com.maozi.common.ObjectUtil;
-import com.maozi.common.constant.LogTag;
-import com.maozi.common.constant.SymbolConstant;
+import com.maozi.common.EnvironmentUtils;
+import com.maozi.common.LogUtils;
+import com.maozi.common.ObjectUtils;
+import com.maozi.common.constant.LogTagConstants;
+import com.maozi.common.constant.SymbolConstants;
 import com.maozi.common.context.AbstractRequestContextHolder;
 import com.maozi.common.context.CurrentUserInfoContext;
 import com.maozi.common.context.SqlLogContext;
@@ -124,8 +124,8 @@ public class StreamEntranceLogAop {
             resultData.accept(message);
 
             // 非生产环境直接记录消息参数；生产环境为避免参数外泄，仅在异常时补充记录
-            if (EnvironmentUtil.notEnvironment(EnvironmentTypeEnum.PROD)) {
-                logs.put(LogTag.PARAM, Objects.toString(message.getPayload(), null));
+            if (EnvironmentUtils.notEnvironment(EnvironmentTypeEnum.PROD)) {
+                logs.put(LogTagConstants.PARAM, Objects.toString(message.getPayload(), null));
             }
 
         } catch (Throwable e) {
@@ -133,7 +133,7 @@ public class StreamEntranceLogAop {
             ex = e;
 
             // 生产环境异常时补充记录消息参数
-            logs.put(LogTag.PARAM, Objects.toString(message.getPayload(), null));
+            logs.put(LogTagConstants.PARAM, Objects.toString(message.getPayload(), null));
 
             // 异常原样上抛，交由消息容器按消费失败处理（含 Error，避免被误记为消费成功）
             throw e;
@@ -144,12 +144,12 @@ public class StreamEntranceLogAop {
 
                 // 记录消息处理过程中的 SQL 日志
                 StringBuilder sqlLog = SqlLogContext.CONTEXT.get();
-                if (ObjectUtil.isNotNull(sqlLog)) {
-                    logs.put(LogTag.SQL, sqlLog.toString());
+                if (ObjectUtils.isNotNull(sqlLog)) {
+                    logs.put(LogTagConstants.SQL, sqlLog.toString());
                 }
 
                 // 按处理结果以 info/error 级别输出日志
-                LogUtil.log(log, ObjectUtil.isNotNull(ex), logs, ex);
+                LogUtils.log(log, ObjectUtils.isNotNull(ex), logs, ex);
 
             } catch (Exception logEx) {
                 // 日志输出异常不得覆盖原始消费异常，仅降级记录
@@ -175,7 +175,7 @@ public class StreamEntranceLogAop {
      */
     private void fillMessageLogs(MessageHeaders headers, Map<String, String> logs, Signature signature) {
 
-        logs.put(LogTag.TYPE, LogCommonTypeEnum.MQ.getDesc());
+        logs.put(LogTagConstants.TYPE, LogCommonTypeEnum.MQ.getDesc());
 
         // 非 RocketMQ 绑定器传输时消息头不存在，判空后按需记录，避免消费前置逻辑 NPE
         Object messageId = headers.get(HEADER_ROCKET_MQ_MESSAGE_ID);
@@ -188,8 +188,8 @@ public class StreamEntranceLogAop {
             logs.put(LOG_TAG_TOPIC, topic.toString());
         }
 
-        logs.put(LogTag.FUNCTION, signature.getDeclaringTypeName()
-                + SymbolConstant.COLON + signature.getName());
+        logs.put(LogTagConstants.FUNCTION, signature.getDeclaringTypeName()
+                + SymbolConstants.COLON + signature.getName());
 
     }
 
@@ -206,19 +206,19 @@ public class StreamEntranceLogAop {
 
         // 从消息头中提取版本号设置到链路上下文
         Object versionObj = headers.get(VersionContext.KEY);
-        if (ObjectUtil.isNotNull(versionObj)) {
+        if (ObjectUtils.isNotNull(versionObj)) {
             VersionContext.CONTEXT.set(versionObj.toString());
         }
 
         // 从消息头中提取测试流量标记设置到链路上下文
         Object testFlowObj = headers.get(TestFlowContext.KEY);
-        if (ObjectUtil.isNotNull(testFlowObj)) {
+        if (ObjectUtils.isNotNull(testFlowObj)) {
             TestFlowContext.CONTEXT.set(testFlowObj.toString());
         }
 
         // 从消息头中提取当前登录用户信息设置到链路上下文
         Object currentUserInfoObj = headers.get(CurrentUserInfoContext.KEY);
-        if (ObjectUtil.isNotNull(currentUserInfoObj)) {
+        if (ObjectUtils.isNotNull(currentUserInfoObj)) {
             CurrentUserInfoContext.CONTEXT.set(currentUserInfoObj.toString());
         }
 

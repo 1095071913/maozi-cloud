@@ -1,6 +1,6 @@
 package com.maozi.system.image.api.impl.rest;
 
-import com.maozi.common.ResultUtil;
+import com.maozi.common.ResultUtils;
 import com.maozi.common.result.AbstractBaseResult;
 import com.maozi.service.api.annotation.RestService;
 import com.maozi.service.api.impl.rest.BaseServiceResultImpl;
@@ -31,7 +31,7 @@ public class RestImageServiceImpl extends BaseServiceResultImpl<ImageServiceImpl
      */
     @Override
     public AbstractBaseResult<List<ImageUploadResult>> uploadResult(ImageUploadParam param) {
-        return ResultUtil.success(service.upload(param));
+        return ResultUtils.success(service.upload(param));
     }
 
 }

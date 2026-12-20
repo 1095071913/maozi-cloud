@@ -1,6 +1,6 @@
 package com.maozi.feign.config;
 
-import com.maozi.common.ObjectUtil;
+import com.maozi.common.ObjectUtils;
 import com.maozi.common.result.error.exception.BusinessResultException;
 import feign.Response;
 import feign.Util;
@@ -40,7 +40,7 @@ public class ErrorDecoderImpl implements ErrorDecoder {
         Response.Body body = response.body();
 
         try {
-            String message = ObjectUtil.isNull(body) ? response.reason()
+            String message = ObjectUtils.isNull(body) ? response.reason()
                     : Util.toString(body.asReader(StandardCharsets.UTF_8));
             return new BusinessResultException(status, message).setHttpCode(status);
         } catch (IOException e) {

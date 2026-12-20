@@ -2,7 +2,7 @@ package com.maozi.base.plugin;
 
 import com.github.yulichang.wrapper.MPJLambdaWrapper;
 import com.maozi.base.plugin.join.JoinPlugin;
-import com.maozi.common.ObjectUtil;
+import com.maozi.common.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 
 /**
@@ -43,11 +43,11 @@ public abstract class BaseJoinPlugin {
         String joinName = joinName();
 
         String tableName = joinPlugin.tableName();
-        ObjectUtil.checkConditionThrowError(StringUtils.isNotEmpty(tableName),
+        ObjectUtils.checkConditionThrowError(StringUtils.isNotEmpty(tableName),
                 abbreviationModelName + joinName + JOIN_TARGET_ERROR);
 
         String on = joinPlugin.on();
-        ObjectUtil.checkConditionThrowError(StringUtils.isNotEmpty(on),
+        ObjectUtils.checkConditionThrowError(StringUtils.isNotEmpty(on),
                 abbreviationModelName + joinName + JOIN_CONDITION_ERROR);
 
         // 配置了表别名时拼接为 "表名 AS 别名"

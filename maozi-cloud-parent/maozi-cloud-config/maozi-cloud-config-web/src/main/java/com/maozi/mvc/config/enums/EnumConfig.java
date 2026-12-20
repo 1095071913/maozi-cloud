@@ -1,8 +1,8 @@
 package com.maozi.mvc.config.enums;
 
 import cn.hutool.core.util.ClassUtil;
-import com.maozi.common.constant.ApplicationNameConstant;
-import com.maozi.common.constant.SymbolConstant;
+import com.maozi.common.constant.ApplicationNameConstants;
+import com.maozi.common.constant.SymbolConstants;
 import com.maozi.common.context.ApplicationEnvironmentContext;
 import com.maozi.common.enums.BaseEnum;
 import jakarta.annotation.PostConstruct;
@@ -49,7 +49,7 @@ public class EnumConfig {
         String packagePrefix = ApplicationEnvironmentContext.PACKAGE_PREFIX;
 
         // 聚合服务（maozi-cloud-all-service）时扫描整个基础包（已包含基础枚举包，避免重复扫描）
-        if (ApplicationNameConstant.MAOZI_CLOUD_ALL_SERVICE.equals(ApplicationEnvironmentContext.serviceName)) {
+        if (ApplicationNameConstants.MAOZI_CLOUD_ALL_SERVICE.equals(ApplicationEnvironmentContext.serviceName)) {
             initEnum(packagePrefix);
             return;
         }
@@ -58,7 +58,7 @@ public class EnumConfig {
         initEnum(packagePrefix + BASE_ENUM_PACKAGE_SUFFIX);
 
         // 再加载当前项目缩写对应的业务枚举包
-        initEnum(packagePrefix + SymbolConstant.DOT + ApplicationEnvironmentContext.applicationProjectAbbreviation);
+        initEnum(packagePrefix + SymbolConstants.DOT + ApplicationEnvironmentContext.applicationProjectAbbreviation);
 
     }
 

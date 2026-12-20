@@ -9,7 +9,7 @@ import com.aizuda.snailjob.client.core.retryer.RetryType;
 import com.aizuda.snailjob.client.core.retryer.RetryerInfo;
 import com.aizuda.snailjob.client.core.strategy.ExecutorMethod;
 import com.aizuda.snailjob.common.log.SnailJobLog;
-import com.maozi.common.CollectionUtil;
+import com.maozi.common.CollectionUtils;
 import com.maozi.snailjob.retry.annotation.RetryTask;
 import com.maozi.snailjob.retry.executor.RetryExecutorTask;
 import org.springframework.aop.support.AopUtils;
@@ -70,7 +70,7 @@ public class ExecutorMethodScanner implements Scanner, ApplicationContextAware {
      */
     @Override
     public List<RetryerInfo> doScan() {
-        List<RetryerInfo> retryerInfoList = CollectionUtil.newArrayList(DEFAULT_RETRYER_CAPACITY);
+        List<RetryerInfo> retryerInfoList = CollectionUtils.newArrayList(DEFAULT_RETRYER_CAPACITY);
         String[] beanDefinitionNames = applicationContext.getBeanNamesForType(Object.class, false, true);
 
         String retryExecutorTaskClassName = RetryExecutorTask.class.getName();

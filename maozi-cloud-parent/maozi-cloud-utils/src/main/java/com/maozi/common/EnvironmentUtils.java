@@ -17,10 +17,10 @@ import java.util.Objects;
  * @see EnvironmentTypeEnum 环境类型枚举
  * @see ApplicationEnvironmentContext 应用环境上下文
  */
-public final class EnvironmentUtil {
+public final class EnvironmentUtils {
 
     /** 私有构造器，防止工具类被实例化 */
-    private EnvironmentUtil() {}
+    private EnvironmentUtils() {}
 
     /**
      * 判断当前环境是否为指定类型

@@ -1,8 +1,8 @@
 package com.maozi.sentinel.config;
 
 import com.maozi.BaseApplication;
-import com.maozi.common.constant.SpringPropertyConstant;
-import com.maozi.common.constant.SymbolConstant;
+import com.maozi.common.constant.SpringPropertyConstants;
+import com.maozi.common.constant.SymbolConstants;
 import com.maozi.common.spi.ConfigInitializer;
 
 import java.util.Properties;
@@ -48,9 +48,9 @@ public class SentinelConfigInitializer implements ConfigInitializer {
         // 设置 Sentinel 客户端向控制台上报心跳的接口路径
         properties.setProperty(HEARTBEAT_API_PATH_KEY, HEARTBEAT_API_PATH_VALUE);
         properties.merge(
-                SpringPropertyConstant.SPRING_CONFIG_IMPORT,
+                SpringPropertyConstants.SPRING_CONFIG_IMPORT,
                 IMPORTS,
-                (existing, incoming) -> incoming + SymbolConstant.COMMA + existing
+                (existing, incoming) -> incoming + SymbolConstants.COMMA + existing
         );
         BaseApplication.addBannerFilter(BANNER_FLAG);
     }

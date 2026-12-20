@@ -1,6 +1,6 @@
 package com.maozi.ai.ai.function.call;
 
-import com.maozi.common.ObjectUtil;
+import com.maozi.common.ObjectUtils;
 import com.maozi.common.context.CurrentUserInfoContext;
 import com.maozi.common.dto.CurrentUserInfoDTO;
 import com.maozi.common.result.AbstractBaseResult;
@@ -41,7 +41,7 @@ public class SystemFunctionCall {
         Long userId = CurrentUserInfoContext.CONTEXT.get(CurrentUserInfoDTO::getUserId);
 
         // 未登录（上下文中无用户信息）时禁止查询，避免以 null 用户 ID 发起 RPC
-        ObjectUtil.isNullThrowError(userId, SystemErrorCode.PERMISSION_ERROR);
+        ObjectUtils.isNullThrowError(userId, SystemErrorCode.PERMISSION_ERROR);
 
         return rpcUserService.aiGetUserInfoResult(userId);
 

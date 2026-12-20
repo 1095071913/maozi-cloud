@@ -9,7 +9,7 @@ package com.maozi.ai.ai.constant;
  * @author pengjinlong
  * @date 2026/8/23
  */
-public final class ChatMessageConstant {
+public final class ChatMessageConstants {
 
     /** 消息 ID（雪花 ID）在消息元数据中的 key */
     public static final String ID = "messageId";
@@ -18,6 +18,6 @@ public final class ChatMessageConstant {
     public static final String CREATE_TIME = "createTime";
 
     /** 常量类私有构造，禁止实例化 */
-    private ChatMessageConstant() {}
+    private ChatMessageConstants() {}
 
 }

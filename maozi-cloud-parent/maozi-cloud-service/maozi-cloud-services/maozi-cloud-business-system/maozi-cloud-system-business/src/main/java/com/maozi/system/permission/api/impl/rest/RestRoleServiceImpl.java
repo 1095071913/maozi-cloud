@@ -1,6 +1,6 @@
 package com.maozi.system.permission.api.impl.rest;
 
-import com.maozi.common.ResultUtil;
+import com.maozi.common.ResultUtils;
 import com.maozi.common.result.AbstractBaseResult;
 import com.maozi.service.api.annotation.RestService;
 import com.maozi.service.api.impl.result.BaseDbServiceResultImpl;
@@ -30,7 +30,7 @@ public class RestRoleServiceImpl extends BaseDbServiceResultImpl<RoleServiceImpl
      */
     @Override
     public AbstractBaseResult<List<RoleListResult>> listResult() {
-        return ResultUtil.success(service.list(RoleListResult.class));
+        return ResultUtils.success(service.list(RoleListResult.class));
     }
 
     /**
@@ -42,7 +42,7 @@ public class RestRoleServiceImpl extends BaseDbServiceResultImpl<RoleServiceImpl
      */
     @Override
     public AbstractBaseResult<Long> saveResult(RoleSaveUpdateParam param) {
-        return ResultUtil.success(service.adminSaveUpdate(null, param));
+        return ResultUtils.success(service.adminSaveUpdate(null, param));
     }
 
     /**
@@ -55,7 +55,7 @@ public class RestRoleServiceImpl extends BaseDbServiceResultImpl<RoleServiceImpl
      */
     @Override
     public AbstractBaseResult<RoleInfoResult> getResult(Long id) {
-        return ResultUtil.success(service.getByIdThrowErrorRelation(id, RoleInfoResult.class));
+        return ResultUtils.success(service.getByIdThrowErrorRelation(id, RoleInfoResult.class));
     }
 
     /**
@@ -69,7 +69,7 @@ public class RestRoleServiceImpl extends BaseDbServiceResultImpl<RoleServiceImpl
     @Override
     public AbstractBaseResult<Void> updateResult(Long id, RoleSaveUpdateParam param) {
         service.adminSaveUpdate(id, param);
-        return ResultUtil.success();
+        return ResultUtils.success();
     }
 
 }

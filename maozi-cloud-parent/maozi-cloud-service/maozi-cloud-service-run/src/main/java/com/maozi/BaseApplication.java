@@ -1,10 +1,10 @@
 package com.maozi;
 
 import cn.hutool.extra.spring.SpringUtil;
-import com.maozi.common.LogUtil;
-import com.maozi.common.constant.LogTag;
-import com.maozi.common.constant.SpringPropertyConstant;
-import com.maozi.common.constant.SymbolConstant;
+import com.maozi.common.LogUtils;
+import com.maozi.common.constant.LogTagConstants;
+import com.maozi.common.constant.SpringPropertyConstants;
+import com.maozi.common.constant.SymbolConstants;
 import com.maozi.common.context.ApplicationEnvironmentContext;
 import com.maozi.common.context.VersionContext;
 import com.maozi.common.enums.EnvironmentTypeEnum;
@@ -157,20 +157,20 @@ public class BaseApplication {
 
             // 启动应用并记录初始化耗时
             ConfigurableApplicationContext context = builder.bannerMode(Mode.OFF).run(args);
-            logs.put(LogTag.INIT_TIME, (System.currentTimeMillis() - begin) + LogTag.RT_UNIT);
+            logs.put(LogTagConstants.INIT_TIME, (System.currentTimeMillis() - begin) + LogTagConstants.RT_UNIT);
 
             // Web 应用记录实际服务端口
             if (context instanceof WebServerApplicationContext webServerContext) {
                 int actualPort = webServerContext.getWebServer().getPort();
-                logs.put(LogTag.SERVICE_PORT, Integer.toString(actualPort));
+                logs.put(LogTagConstants.SERVICE_PORT, Integer.toString(actualPort));
             }
 
-            LogUtil.info(log, logs);
+            LogUtils.info(log, logs);
 
         } catch (Exception e) {
 
             // 记录错误日志并退出进程
-            LogUtil.error(log, logs, e);
+            LogUtils.error(log, logs, e);
 
             System.exit(1);
 
@@ -231,13 +231,13 @@ public class BaseApplication {
         String localEnvironment = EnvironmentTypeEnum.LOCAL.getDesc();
 
         // 解析运行环境：系统属性 > 环境变量 > 默认本地环境
-        String environment = properties.getProperty(SpringPropertyConstant.APPLICATION_ENVIRONMENT);
+        String environment = properties.getProperty(SpringPropertyConstants.APPLICATION_ENVIRONMENT);
         if (StringUtils.isEmpty(environment)) {
             environment = System.getenv(APPLICATION_ENVIRONMENT_ENV);
             if (StringUtils.isEmpty(environment)) {
                 environment = localEnvironment;
             }
-            properties.setProperty(SpringPropertyConstant.APPLICATION_ENVIRONMENT, environment);
+            properties.setProperty(SpringPropertyConstants.APPLICATION_ENVIRONMENT, environment);
         }
 
         // 解析应用版本：系统属性 > 环境变量 > 默认版本号
@@ -255,7 +255,7 @@ public class BaseApplication {
         if (StringUtils.isEmpty(applicationName)) {
             throw new ApplicationBootstrapException("服务名读取失败");
         }
-        String applicationProjectAbbreviation = applicationName.replace(PROJECT_PREFIX, SymbolConstant.EMPTY);
+        String applicationProjectAbbreviation = applicationName.replace(PROJECT_PREFIX, SymbolConstants.EMPTY);
 
         // 截取前先校验长度：服务名须形如 maozi-cloud-{项目简称}-service，否则截取项目简称会越界
         int abbreviationLength = applicationProjectAbbreviation.length();
@@ -268,7 +268,7 @@ public class BaseApplication {
                 abbreviationLength - PROJECT_NAME_SUFFIX_LENGTH);
 
         // 设置应用名、项目简称及基础启动参数（统一通过 setProperty 写入字符串值，遵循 Properties 契约）
-        properties.setProperty(SpringPropertyConstant.SPRING_APPLICATION_NAME, applicationName);
+        properties.setProperty(SpringPropertyConstants.SPRING_APPLICATION_NAME, applicationName);
         properties.setProperty(PROJECT_ABBREVIATION_KEY, applicationProjectAbbreviation);
 
         properties.setProperty(LOG_STARTUP_INFO_KEY, Boolean.FALSE.toString());
@@ -446,12 +446,12 @@ public class BaseApplication {
             // 截取 URL 开头至 .jar 结束（含 .jar）的部分
             String beforeJar = urlStr.substring(0, jarEndIndex + JAR_SUFFIX.length());
             // 找到最后一个冒号的位置，跳过协议前缀
-            int colonIndex = beforeJar.lastIndexOf(SymbolConstant.COLON_CHAR);
+            int colonIndex = beforeJar.lastIndexOf(SymbolConstants.COLON_CHAR);
             if (colonIndex != -1) {
                 String path = beforeJar.substring(colonIndex + 1);
                 // 处理 Windows 路径可能出现的前导 /
-                if (path.startsWith(SymbolConstant.SLASH) && path.length() > WINDOWS_DRIVE_SEPARATOR_INDEX
-                        && path.charAt(WINDOWS_DRIVE_SEPARATOR_INDEX) == SymbolConstant.COLON_CHAR) {
+                if (path.startsWith(SymbolConstants.SLASH) && path.length() > WINDOWS_DRIVE_SEPARATOR_INDEX
+                        && path.charAt(WINDOWS_DRIVE_SEPARATOR_INDEX) == SymbolConstants.COLON_CHAR) {
                     path = path.substring(1);
                 }
                 return new File(path);

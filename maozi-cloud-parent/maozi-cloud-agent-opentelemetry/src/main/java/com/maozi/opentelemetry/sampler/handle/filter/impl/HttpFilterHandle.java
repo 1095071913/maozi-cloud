@@ -1,6 +1,6 @@
 package com.maozi.opentelemetry.sampler.handle.filter.impl;
 
-import com.maozi.common.constant.SymbolConstant;
+import com.maozi.common.constant.SymbolConstants;
 import com.maozi.opentelemetry.sampler.handle.filter.BaseFilterHandle;
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.common.Attributes;
@@ -92,14 +92,14 @@ public class HttpFilterHandle extends BaseFilterHandle {
             httpPath = urlSegments[1];
 
             // 定位域名后的首个 "/"，截取路径部分
-            int index = httpPath.indexOf(SymbolConstant.SLASH);
+            int index = httpPath.indexOf(SymbolConstants.SLASH);
 
             if (index != -1) {
 
                 httpPath = httpPath.substring(index);
 
                 // 去除查询参数（使用 indexOf 避免 split 遇到纯 "?" 返回空数组引发越界）
-                int queryIndex = httpPath.indexOf(SymbolConstant.QUESTION_MARK);
+                int queryIndex = httpPath.indexOf(SymbolConstants.QUESTION_MARK);
                 if (queryIndex != -1) {
                     httpPath = httpPath.substring(0, queryIndex);
                 }

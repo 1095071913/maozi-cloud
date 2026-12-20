@@ -1,6 +1,6 @@
 package com.maozi.oauth.config;
 
-import com.maozi.common.WebUtil;
+import com.maozi.common.WebUtils;
 import com.maozi.common.result.error.code.SystemErrorCode;
 import com.maozi.common.result.error.exception.BusinessResultException;
 import com.maozi.oauth.token.api.OauthTokenService;
@@ -101,7 +101,7 @@ public class OpaqueTokenIntrospector
 
         // 主体名称取 sub 声明，缺省为 unknown；非字符串值统一转为字符串，避免强转异常
         Object sub = claims.get(OAuth2TokenIntrospectionClaimNames.SUB);
-        String principalName = Objects.isNull(sub) ? WebUtil.UNKNOWN : String.valueOf(sub);
+        String principalName = Objects.isNull(sub) ? WebUtils.UNKNOWN : String.valueOf(sub);
 
         return new DefaultOAuth2AuthenticatedPrincipal(principalName, claims, authorities);
     }

@@ -1,8 +1,8 @@
 package com.maozi.ai.ai.function.call;
 
 import cn.hutool.core.util.RandomUtil;
-import com.maozi.common.CollectionUtil;
-import com.maozi.common.ObjectUtil;
+import com.maozi.common.CollectionUtils;
+import com.maozi.common.ObjectUtils;
 import com.maozi.common.result.AbstractBaseResult;
 import com.maozi.common.result.error.exception.BusinessResultException;
 import com.maozi.oauth.client.api.rpc.RpcClientService;
@@ -60,17 +60,17 @@ public class OauthFunctionCall {
         if (StringUtils.isBlank(name)) {
             throw new BusinessResultException("客户端名称不能为空");
         }
-        if (ObjectUtil.isNotNull(accessTokenValiditySeconds) && accessTokenValiditySeconds <= 0) {
+        if (ObjectUtils.isNotNull(accessTokenValiditySeconds) && accessTokenValiditySeconds <= 0) {
             throw new BusinessResultException("授权令牌有效期必须大于 0");
         }
-        if (ObjectUtil.isNotNull(refreshTokenValiditySeconds) && refreshTokenValiditySeconds <= 0) {
+        if (ObjectUtils.isNotNull(refreshTokenValiditySeconds) && refreshTokenValiditySeconds <= 0) {
             throw new BusinessResultException("刷新令牌有效期必须大于 0");
         }
 
         ClientSaveUpdateParam param = new ClientSaveUpdateParam();
         param.setName(name);
         param.setClientSecret(RandomUtil.randomString(CLIENT_SECRET_LENGTH));
-        param.setAuthorizationGrantTypes(CollectionUtil.newHashSet(AuthTypeEnum.PASSWORD,
+        param.setAuthorizationGrantTypes(CollectionUtils.newHashSet(AuthTypeEnum.PASSWORD,
                 AuthTypeEnum.REFRESH_TOKEN, AuthTypeEnum.CLIENT_CREDENTIALS));
         param.setAccessTokenValiditySeconds(accessTokenValiditySeconds);
         param.setRefreshTokenValiditySeconds(refreshTokenValiditySeconds);
@@ -78,7 +78,7 @@ public class OauthFunctionCall {
         // 远程调用返回的数据可能为 null，判空防御
         AbstractBaseResult<ClientDTO> result = rpcClientService.aiSaveResult(param);
         ClientDTO clientData = result.getData();
-        if (result.isSuccess() && ObjectUtil.isNotNull(clientData)) {
+        if (result.isSuccess() && ObjectUtils.isNotNull(clientData)) {
             // 保存成功后回填明文客户端密钥供返回展示
             clientData.setClientSecret(param.getClientSecret());
         }

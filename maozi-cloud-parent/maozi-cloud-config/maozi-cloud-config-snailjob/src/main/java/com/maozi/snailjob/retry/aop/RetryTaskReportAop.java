@@ -5,7 +5,7 @@ import com.aizuda.snailjob.client.core.RetryCondition;
 import com.aizuda.snailjob.client.core.retryer.RetryTaskTemplateBuilder;
 import com.aizuda.snailjob.client.core.retryer.RetryType;
 import com.aizuda.snailjob.client.core.retryer.SnailJobTemplate;
-import com.maozi.common.ObjectUtil;
+import com.maozi.common.ObjectUtils;
 import com.maozi.common.context.TestFlowContext;
 import com.maozi.common.context.TraceIdContext;
 import com.maozi.common.context.VersionContext;
@@ -68,7 +68,7 @@ public class RetryTaskReportAop {
         // 先换算到最具体方法，再通过 AnnotationUtils.findAnnotation 兼容继承与接口标注
         Method method = signature.getMethod();
         Object target = proceedingJoinPoint.getTarget();
-        if (ObjectUtil.isNotNull(target)) {
+        if (ObjectUtils.isNotNull(target)) {
             method = AopUtils.getMostSpecificMethod(method, target.getClass());
         }
         RetryTask retryTask = AnnotationUtils.findAnnotation(method, RetryTask.class);

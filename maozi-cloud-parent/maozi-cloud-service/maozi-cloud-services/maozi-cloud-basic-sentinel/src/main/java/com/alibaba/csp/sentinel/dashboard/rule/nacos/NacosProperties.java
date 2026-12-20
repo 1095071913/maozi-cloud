@@ -44,7 +44,7 @@ public class NacosProperties {
     @Value("${nacos.password:}")
     private String password;
 
-    /** Sentinel 规则配置所在分组，默认 {@link NacosConfigUtil#GROUP_ID}（{@code SENTINEL_GROUP}）。 */
+    /** Sentinel 规则配置所在分组，默认 {@link NacosConfigUtils#GROUP_ID}（{@code SENTINEL_GROUP}）。 */
     @Value("${nacos.group:SENTINEL_GROUP}")
     private String group;
 
@@ -85,12 +85,12 @@ public class NacosProperties {
     }
 
     /**
-     * 返回配置的 Nacos 分组，未配置或为空白时回退到 {@link NacosConfigUtil#GROUP_ID}。
+     * 返回配置的 Nacos 分组，未配置或为空白时回退到 {@link NacosConfigUtils#GROUP_ID}。
      *
      * @return Nacos 配置分组
      */
     public String getGroup() {
         // 配置缺失或为空时回退到 SENTINEL_GROUP，避免规则被意外发布到空分组/默认分组
-        return StringUtil.isBlank(group) ? NacosConfigUtil.GROUP_ID : group;
+        return StringUtil.isBlank(group) ? NacosConfigUtils.GROUP_ID : group;
     }
 }

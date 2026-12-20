@@ -1,7 +1,7 @@
 package com.maozi.oauth.config;
 
-import com.maozi.common.ResultUtil;
-import com.maozi.common.WebUtil;
+import com.maozi.common.ResultUtils;
+import com.maozi.common.WebUtils;
 import com.maozi.common.result.error.code.ErrorCode;
 import com.maozi.common.result.error.code.SystemErrorCode;
 import jakarta.servlet.http.HttpServletRequest;
@@ -32,7 +32,7 @@ public class AccessDeniedHandler implements org.springframework.security.web.acc
             AccessDeniedException accessDeniedException) {
         ErrorCode errorCode = SystemErrorCode.PERMISSION_ERROR;
         // 写入权限不足统一错误响应，默认 HTTP 状态码 403
-        WebUtil.writeResponseBody(response, ResultUtil.error(errorCode)
+        WebUtils.writeResponseBody(response, ResultUtils.error(errorCode)
                 .autoIdentifyHttpCode(SystemErrorCode.PERMISSION_ERROR_DEFAULT_CODE));
     }
 

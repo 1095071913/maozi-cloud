@@ -1,8 +1,8 @@
 package com.maozi.gateway.filter;
 
-import com.maozi.common.ObjectUtil;
+import com.maozi.common.ObjectUtils;
 import com.maozi.common.context.TraceIdContext;
-import com.maozi.gateway.utils.WebUtil;
+import com.maozi.gateway.utils.WebUtils;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
@@ -37,8 +37,8 @@ public class TraceIdFilter implements GlobalFilter, Ordered {
 
         // OpenTelemetry 已接管时返回 null，直接放行
         ServerHttpRequest request = exchange.getRequest();
-        String traceId = WebUtil.resolveTraceId(request);
-        if (ObjectUtil.isNull(traceId)) {
+        String traceId = WebUtils.resolveTraceId(request);
+        if (ObjectUtils.isNull(traceId)) {
             return chain.filter(exchange);
         }
 

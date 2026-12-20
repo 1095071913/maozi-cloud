@@ -1,6 +1,6 @@
 package com.maozi.config;
 
-import com.maozi.common.ObjectUtil;
+import com.maozi.common.ObjectUtils;
 import com.maozi.common.context.CurrentUserInfoContext;
 import jakarta.annotation.Nonnull;
 import jakarta.servlet.FilterChain;
@@ -120,7 +120,7 @@ public class StripUserInfoHeaderFilter extends OncePerRequestFilter {
         public Enumeration<String> getHeaderNames() {
             // 容器不允许访问请求头时 getHeaderNames 返回 null，直接返回空枚举避免多余集合分配
             Enumeration<String> original = super.getHeaderNames();
-            if (ObjectUtil.isNull(original)) {
+            if (ObjectUtils.isNull(original)) {
                 return Collections.emptyEnumeration();
             }
 

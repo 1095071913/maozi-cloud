@@ -1,6 +1,6 @@
 package com.maozi.db.config;
 
-import com.maozi.common.constant.SymbolConstant;
+import com.maozi.common.constant.SymbolConstants;
 import jakarta.annotation.Nonnull;
 import org.springframework.beans.BeansException;
 import org.springframework.beans.factory.config.BeanFactoryPostProcessor;
@@ -75,7 +75,7 @@ public class DatabaseInitBeanFactoryPostProcessor implements BeanFactoryPostProc
 
         String url = environment.getProperty(DATASOURCE_URL);
         String username = environment.getProperty(DATASOURCE_USERNAME);
-        String password = environment.getProperty(DATASOURCE_PASSWORD, SymbolConstant.EMPTY);
+        String password = environment.getProperty(DATASOURCE_PASSWORD, SymbolConstants.EMPTY);
 
         // 非 MySQL 数据源或未配置时跳过
         if (url == null || !url.startsWith(JDBC_MYSQL_PREFIX) || username == null) {
@@ -145,11 +145,11 @@ public class DatabaseInitBeanFactoryPostProcessor implements BeanFactoryPostProc
      * @return 数据库名称；URL 中未找到路径分隔符时返回 {@code null}
      */
     private String extractDatabaseName(String url) {
-        int dbStart = url.indexOf(SymbolConstant.SLASH_CHAR, JDBC_MYSQL_PREFIX.length());
+        int dbStart = url.indexOf(SymbolConstants.SLASH_CHAR, JDBC_MYSQL_PREFIX.length());
         if (dbStart < 0) {
             return null;
         }
-        int paramStart = url.indexOf(SymbolConstant.QUESTION_MARK_CHAR, dbStart);
+        int paramStart = url.indexOf(SymbolConstants.QUESTION_MARK_CHAR, dbStart);
         if (paramStart > 0) {
             return url.substring(dbStart + 1, paramStart);
         }
@@ -167,8 +167,8 @@ public class DatabaseInitBeanFactoryPostProcessor implements BeanFactoryPostProc
      * @return 服务器级别连接 URL
      */
     private String buildServerUrl(String url) {
-        int dbStart = url.indexOf(SymbolConstant.SLASH_CHAR, JDBC_MYSQL_PREFIX.length());
-        int paramStart = url.indexOf(SymbolConstant.QUESTION_MARK_CHAR, dbStart);
+        int dbStart = url.indexOf(SymbolConstants.SLASH_CHAR, JDBC_MYSQL_PREFIX.length());
+        int paramStart = url.indexOf(SymbolConstants.QUESTION_MARK_CHAR, dbStart);
         if (paramStart > 0) {
             return url.substring(0, dbStart + 1) + url.substring(paramStart);
         }

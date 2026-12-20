@@ -1,7 +1,7 @@
 package com.maozi.stream.config;
 
-import com.maozi.common.CollectionUtil;
-import com.maozi.common.ObjectUtil;
+import com.maozi.common.CollectionUtils;
+import com.maozi.common.ObjectUtils;
 import com.maozi.common.context.ApplicationEnvironmentContext;
 import com.maozi.common.context.CurrentUserInfoContext;
 import com.maozi.common.context.TestFlowContext;
@@ -115,7 +115,7 @@ public class MessageSendStream {
             return false;
         }
         List<ServiceInstance> instances = discoveryClient.getInstances(ApplicationEnvironmentContext.serviceName);
-        if (CollectionUtil.isEmpty(instances)) {
+        if (CollectionUtils.isEmpty(instances)) {
             return false;
         }
         return instances.stream().anyMatch(instance -> {
@@ -171,7 +171,7 @@ public class MessageSendStream {
     public <D> Boolean sendMessage(String bindingName, D data, DelayMessageLevelEnum level) {
 
         // 延迟消息级别必填：为空时直接给出明确的参数异常，避免取值时抛 NPE
-        ObjectUtil.isNullThrowError(level, SystemErrorCode.PARAM_ERROR, RESOURCE_NAME_DELAY_LEVEL);
+        ObjectUtils.isNullThrowError(level, SystemErrorCode.PARAM_ERROR, RESOURCE_NAME_DELAY_LEVEL);
 
         MessageBuilder<D> messageBuilder = MessageBuilder.withPayload(data);
 
@@ -196,7 +196,7 @@ public class MessageSendStream {
     public <D> Boolean sendMessage(String bindingName, D data, String tags, DelayMessageLevelEnum level) {
 
         // 延迟消息级别必填：为空时直接给出明确的参数异常，避免取值时抛 NPE
-        ObjectUtil.isNullThrowError(level, SystemErrorCode.PARAM_ERROR, RESOURCE_NAME_DELAY_LEVEL);
+        ObjectUtils.isNullThrowError(level, SystemErrorCode.PARAM_ERROR, RESOURCE_NAME_DELAY_LEVEL);
 
         MessageBuilder<D> messageBuilder = MessageBuilder.withPayload(data);
 

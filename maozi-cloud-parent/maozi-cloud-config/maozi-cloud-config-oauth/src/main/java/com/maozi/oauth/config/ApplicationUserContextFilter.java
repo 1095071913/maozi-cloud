@@ -1,6 +1,6 @@
 package com.maozi.oauth.config;
 
-import com.maozi.common.ObjectUtil;
+import com.maozi.common.ObjectUtils;
 import com.maozi.common.context.CurrentUserInfoContext;
 import com.maozi.common.dto.CurrentUserInfoDTO;
 import com.maozi.oauth.token.constant.Oauth2TokenUserClaimConstants;
@@ -50,7 +50,7 @@ public class ApplicationUserContextFilter implements HandlerInterceptor {
 
         // 获取当前认证信息（OAuth2 认证时主体为 DefaultOAuth2AuthenticatedPrincipal）
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (ObjectUtil.isNotNull(authentication) && authentication.isAuthenticated()
+        if (ObjectUtils.isNotNull(authentication) && authentication.isAuthenticated()
                 && authentication.getPrincipal() instanceof DefaultOAuth2AuthenticatedPrincipal principal) {
 
             Long userId = principal.getAttribute(Oauth2TokenUserClaimConstants.USER_ID);

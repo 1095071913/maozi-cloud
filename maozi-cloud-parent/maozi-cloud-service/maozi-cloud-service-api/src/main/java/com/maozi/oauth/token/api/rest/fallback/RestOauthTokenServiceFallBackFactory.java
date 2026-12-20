@@ -1,7 +1,7 @@
 package com.maozi.oauth.token.api.rest.fallback;
 
-import com.maozi.common.JacksonUtil;
-import com.maozi.common.ResultUtil;
+import com.maozi.common.JacksonUtils;
+import com.maozi.common.ResultUtils;
 import com.maozi.common.result.error.ErrorResult;
 import com.maozi.common.result.error.code.SystemErrorCode;
 import com.maozi.common.result.error.exception.BusinessResultException;
@@ -35,14 +35,14 @@ public class RestOauthTokenServiceFallBackFactory implements FallbackFactory<Res
 
         // 尝试将异常消息按服务端返回的 ErrorResult JSON 解析
         // 解析结果为空且原异常为业务异常时，回退使用业务异常携带的结果
-        ErrorResult result = JacksonUtil.jsonToObject(e.getLocalizedMessage(), ErrorResult.class);
+        ErrorResult result = JacksonUtils.jsonToObject(e.getLocalizedMessage(), ErrorResult.class);
         if (Objects.isNull(result) && e instanceof BusinessResultException businessResultException) {
             result = businessResultException.getErrorResult();
         }
 
         // 仍无法取得错误结果（如连接超时等非业务异常）时返回统一系统错误
         if (Objects.isNull(result)) {
-            result = ResultUtil.error(SystemErrorCode.SYSTEM_ERROR);
+            result = ResultUtils.error(SystemErrorCode.SYSTEM_ERROR);
         }
 
         // Lambda 引用需为最终变量，降级时直接返回解析出的错误结果

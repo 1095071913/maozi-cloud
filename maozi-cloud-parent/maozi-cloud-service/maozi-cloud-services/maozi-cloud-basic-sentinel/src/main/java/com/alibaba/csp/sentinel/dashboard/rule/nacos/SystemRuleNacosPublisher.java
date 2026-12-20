@@ -51,7 +51,7 @@ public class SystemRuleNacosPublisher implements DynamicRulePublisher<List<Syste
 
     /**
      * 将实体转换为 {@link SystemRule} 后，把应用的系统规则推送到
-     * 配置分组中的 Nacos 配置 {@code app + }{@link NacosConfigUtil#SYSTEM_DATA_ID_POSTFIX}；
+     * 配置分组中的 Nacos 配置 {@code app + }{@link NacosConfigUtils#SYSTEM_DATA_ID_POSTFIX}；
      * {@code rules} 为 {@code null} 时不做任何操作。
      *
      * @param app   应用名
@@ -66,7 +66,7 @@ public class SystemRuleNacosPublisher implements DynamicRulePublisher<List<Syste
         List<SystemRule> systemRules = rules.stream()
                 .map(SystemRuleEntity::toRule)
                 .collect(Collectors.toList());
-        NacosConfigUtil.publishJsonConfig(configService, app,
-                NacosConfigUtil.SYSTEM_DATA_ID_POSTFIX, nacosProperties.getGroup(), systemRules);
+        NacosConfigUtils.publishJsonConfig(configService, app,
+                NacosConfigUtils.SYSTEM_DATA_ID_POSTFIX, nacosProperties.getGroup(), systemRules);
     }
 }

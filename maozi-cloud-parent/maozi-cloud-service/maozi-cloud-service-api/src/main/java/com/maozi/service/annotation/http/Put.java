@@ -1,6 +1,6 @@
 package com.maozi.service.annotation.http;
 
-import com.maozi.common.constant.SymbolConstant;
+import com.maozi.common.constant.SymbolConstants;
 import com.maozi.service.constant.HttpMappingAnnotationConstants;
 import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.core.annotation.AliasFor;
@@ -36,7 +36,7 @@ public @interface Put {
 
     /** 接口描述，同时作为 Swagger 文档的 summary */
     @AliasFor(value = HttpMappingAnnotationConstants.OPERATION_SUMMARY, annotation = Operation.class)
-    String description() default SymbolConstant.EMPTY;
+    String description() default SymbolConstants.EMPTY;
 
     /** 响应内容类型（Produces），透传给 {@link RequestMapping#produces} */
     @AliasFor(value = HttpMappingAnnotationConstants.REQUEST_MAPPING_PRODUCES, annotation = RequestMapping.class)

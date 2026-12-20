@@ -2,8 +2,8 @@ package com.maozi.config.spi;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.LoggerContext;
-import com.maozi.common.constant.SpringPropertyConstant;
-import com.maozi.common.constant.SymbolConstant;
+import com.maozi.common.constant.SpringPropertyConstants;
+import com.maozi.common.constant.SymbolConstants;
 import com.maozi.common.spi.ConfigInitializer;
 import org.slf4j.LoggerFactory;
 
@@ -72,10 +72,10 @@ public class NacosConfigInitializer implements ConfigInitializer {
 
         // 后插应用自身配置文件至导入列表末尾，确保优先级高于共享配置（optional 避免缺失时阻断启动）
         properties.merge(
-                SpringPropertyConstant.SPRING_CONFIG_IMPORT,
-                NACOS_IMPORT_PREFIX + properties.getProperty(SpringPropertyConstant.SPRING_APPLICATION_NAME)
+                SpringPropertyConstants.SPRING_CONFIG_IMPORT,
+                NACOS_IMPORT_PREFIX + properties.getProperty(SpringPropertyConstants.SPRING_APPLICATION_NAME)
                         + CONFIG_FILE_SUFFIX,
-                (existing, incoming) -> existing + SymbolConstant.COMMA + incoming
+                (existing, incoming) -> existing + SymbolConstants.COMMA + incoming
         );
 
         // 已定义项目级 nacos.server 时以占位符引用，否则回退默认地址占位符

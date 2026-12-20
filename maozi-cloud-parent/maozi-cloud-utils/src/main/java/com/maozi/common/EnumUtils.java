@@ -16,10 +16,10 @@ import java.util.Objects;
  * @author pengjinlong
  * @date 2026/4/26
  */
-public final class EnumUtil {
+public final class EnumUtils {
 
     /** 私有构造器，防止工具类被实例化 */
-    private EnumUtil() {}
+    private EnumUtils() {}
 
     /**
      * 根据整型值获取对应的枚举实例

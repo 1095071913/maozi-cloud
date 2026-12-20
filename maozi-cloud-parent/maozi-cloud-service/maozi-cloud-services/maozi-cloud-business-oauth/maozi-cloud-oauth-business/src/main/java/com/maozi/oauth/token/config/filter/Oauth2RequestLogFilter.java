@@ -1,8 +1,8 @@
 package com.maozi.oauth.token.config.filter;
 
-import com.maozi.common.LogUtil;
-import com.maozi.common.WebUtil;
-import com.maozi.common.constant.LogTag;
+import com.maozi.common.LogUtils;
+import com.maozi.common.WebUtils;
+import com.maozi.common.constant.LogTagConstants;
 import com.maozi.common.enums.LogCommonTypeEnum;
 import jakarta.annotation.Nonnull;
 import jakarta.servlet.FilterChain;
@@ -103,18 +103,18 @@ public class Oauth2RequestLogFilter extends OncePerRequestFilter {
 
         // 记录请求的类型、URL、方法、IP、响应状态码及参数
         Map<String, String> logs = new LinkedHashMap<>(LOG_MAP_INITIAL_CAPACITY);
-        logs.put(LogTag.TYPE, LogCommonTypeEnum.WEB.getDesc());
-        logs.put(LogTag.URL, request.getRequestURL().toString());
-        logs.put(LogTag.METHOD, request.getMethod());
-        logs.put(LogTag.IP, WebUtil.getRequestHost(request));
-        logs.put(LogTag.CODE, String.valueOf(responseStatus));
-        logs.put(LogTag.PARAM, param.toString());
+        logs.put(LogTagConstants.TYPE, LogCommonTypeEnum.WEB.getDesc());
+        logs.put(LogTagConstants.URL, request.getRequestURL().toString());
+        logs.put(LogTagConstants.METHOD, request.getMethod());
+        logs.put(LogTagConstants.IP, WebUtils.getRequestHost(request));
+        logs.put(LogTagConstants.CODE, String.valueOf(responseStatus));
+        logs.put(LogTagConstants.PARAM, param.toString());
 
         // 响应 200 输出 info，非 200 且非 500 时输出 warn
         if (HttpServletResponse.SC_OK == responseStatus) {
-            LogUtil.info(log, logs);
+            LogUtils.info(log, logs);
         } else if (responseStatus != HttpServletResponse.SC_INTERNAL_SERVER_ERROR) {
-            LogUtil.warn(log, logs);
+            LogUtils.warn(log, logs);
         }
 
     }

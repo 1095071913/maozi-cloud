@@ -1,9 +1,9 @@
 package com.maozi.gateway.filter;
 
-import com.maozi.common.constant.LogTag;
+import com.maozi.common.constant.LogTagConstants;
 import com.maozi.common.enums.LogCommonTypeEnum;
 import com.maozi.gateway.config.ServerHttpResponseAgent;
-import com.maozi.gateway.utils.WebUtil;
+import com.maozi.gateway.utils.WebUtils;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
@@ -47,10 +47,10 @@ public class RequestLogFilter implements GlobalFilter, Ordered {
         ServerHttpRequest request = exchange.getRequest();
 
         // 收集请求基本信息，交由 ServerHttpResponseAgent 在响应阶段统一输出日志
-        logs.put(LogTag.IP, WebUtil.getRequestHost(request));
-        logs.put(LogTag.TYPE, LogCommonTypeEnum.GATEWAY.getDesc());
-        logs.put(LogTag.URL, request.getURI().toString());
-        logs.put(LogTag.METHOD, Objects.requireNonNull(request.getMethod()).toString());
+        logs.put(LogTagConstants.IP, WebUtils.getRequestHost(request));
+        logs.put(LogTagConstants.TYPE, LogCommonTypeEnum.GATEWAY.getDesc());
+        logs.put(LogTagConstants.URL, request.getURI().toString());
+        logs.put(LogTagConstants.METHOD, Objects.requireNonNull(request.getMethod()).toString());
 
         return chain.filter(exchange.mutate()
                 .response(new ServerHttpResponseAgent(logs, exchange.getResponse(), request))

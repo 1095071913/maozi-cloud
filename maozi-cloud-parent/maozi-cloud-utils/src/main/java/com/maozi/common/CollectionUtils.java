@@ -23,7 +23,7 @@ import java.util.Set;
  * @date 2026/11/08
  */
 @SuppressWarnings("unchecked")
-public final class CollectionUtil {
+public final class CollectionUtils {
 
     /** HashMap/HashSet 默认负载因子，用于按预期元素个数换算初始容量 */
     private static final float DEFAULT_LOAD_FACTOR = 0.75F;
@@ -32,7 +32,7 @@ public final class CollectionUtil {
     private static final int DEFAULT_INITIAL_CAPACITY = 16;
 
     /** 私有构造器，防止工具类被实例化 */
-    private CollectionUtil() {}
+    private CollectionUtils() {}
 
     /**
      * 创建空的 ArrayList
@@ -52,7 +52,7 @@ public final class CollectionUtil {
      * @return 包含指定元素的 ArrayList
      */
     public static <T> List<T> newArrayList(T... array) {
-        List<T> list = CollectionUtil.newArrayList(array.length);
+        List<T> list = CollectionUtils.newArrayList(array.length);
         Collections.addAll(list, array);
         return list;
     }
@@ -218,7 +218,7 @@ public final class CollectionUtil {
      */
     public static <T> Collection<T> collectionIsEmptyThrowError(Collection<T> collection, String resourceName) {
 
-        if (CollectionUtil.isEmpty(collection)) {
+        if (CollectionUtils.isEmpty(collection)) {
             throw new BusinessResultException(SystemErrorCode.DATA_NOT_EXIST_ERROR)
                     .setResource(resourceName);
         }
@@ -239,7 +239,7 @@ public final class CollectionUtil {
      */
     public static <K, V> Map<K, V> collectionIsEmptyThrowError(Map<K, V> map, String resourceName) {
 
-        if (CollectionUtil.isEmpty(map)) {
+        if (CollectionUtils.isEmpty(map)) {
             throw new BusinessResultException(SystemErrorCode.DATA_NOT_EXIST_ERROR)
                     .setResource(resourceName);
         }

@@ -1,6 +1,6 @@
 package com.maozi.monitor.config;
 
-import com.maozi.common.constant.SymbolConstant;
+import com.maozi.common.constant.SymbolConstants;
 import de.codecentric.boot.admin.server.config.AdminServerProperties;
 import jakarta.servlet.DispatcherType;
 import org.springframework.boot.autoconfigure.security.SecurityProperties;
@@ -117,9 +117,9 @@ public class SecuritySecureConfig {
         SavedRequestAwareAuthenticationSuccessHandler successHandler =
                 new SavedRequestAwareAuthenticationSuccessHandler();
         successHandler.setTargetUrlParameter(REDIRECT_TO_PARAMETER);
-        String defaultTargetUrl = this.adminServer.path(SymbolConstant.SLASH);
-        if (!SymbolConstant.SLASH.equals(defaultTargetUrl)) {
-            defaultTargetUrl = StringUtils.trimTrailingCharacter(defaultTargetUrl, SymbolConstant.SLASH_CHAR);
+        String defaultTargetUrl = this.adminServer.path(SymbolConstants.SLASH);
+        if (!SymbolConstants.SLASH.equals(defaultTargetUrl)) {
+            defaultTargetUrl = StringUtils.trimTrailingCharacter(defaultTargetUrl, SymbolConstants.SLASH_CHAR);
         }
         successHandler.setDefaultTargetUrl(defaultTargetUrl);
 

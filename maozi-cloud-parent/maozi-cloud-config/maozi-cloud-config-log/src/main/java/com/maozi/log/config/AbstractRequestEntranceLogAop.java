@@ -1,11 +1,11 @@
 package com.maozi.log.config;
 
-import com.maozi.common.EnvironmentUtil;
-import com.maozi.common.LogUtil;
-import com.maozi.common.ObjectUtil;
-import com.maozi.common.ResultUtil;
-import com.maozi.common.constant.LogTag;
-import com.maozi.common.constant.SymbolConstant;
+import com.maozi.common.EnvironmentUtils;
+import com.maozi.common.LogUtils;
+import com.maozi.common.ObjectUtils;
+import com.maozi.common.ResultUtils;
+import com.maozi.common.constant.LogTagConstants;
+import com.maozi.common.constant.SymbolConstants;
 import com.maozi.common.context.CurrentUserInfoContext;
 import com.maozi.common.context.PassThroughExceptionContainer;
 import com.maozi.common.context.SqlLogContext;
@@ -69,7 +69,7 @@ public abstract class AbstractRequestEntranceLogAop {
         boolean loggedInCatch = false;
 
         String param = null;
-        if (EnvironmentUtil.notEnvironment(EnvironmentTypeEnum.PROD)) {
+        if (EnvironmentUtils.notEnvironment(EnvironmentTypeEnum.PROD)) {
             param = Arrays.toString(proceedingJoinPoint.getArgs());
         }
         
@@ -78,8 +78,8 @@ public abstract class AbstractRequestEntranceLogAop {
             resultData = proceedingJoinPoint.proceed();
 
             // 非生产环境记录入参，便于排查问题
-            if (ObjectUtil.isNotNull(param)) {
-                logs.put(LogTag.PARAM, param);
+            if (ObjectUtils.isNotNull(param)) {
+                logs.put(LogTagConstants.PARAM, param);
             }
 
         } catch (BusinessResultException businessResultException) {
@@ -90,18 +90,18 @@ public abstract class AbstractRequestEntranceLogAop {
 
             // 虚拟机级 Error：记录请求参数与异常后原样上抛，不转换为错误结果
             if (e instanceof Error) {
-                if(ObjectUtil.isNull(param)) {
+                if(ObjectUtils.isNull(param)) {
                     param = Arrays.toString(proceedingJoinPoint.getArgs());
                 }
-                logs.put(LogTag.PARAM, param);
-                LogUtil.error(log, logs, e);
+                logs.put(LogTagConstants.PARAM, param);
+                LogUtils.error(log, logs, e);
                 loggedInCatch = true;
                 throw e;
             }
 
             // 透传异常（如权限拒绝异常）：记录 warn 日志后原样上抛，交由对应框架处理
             if (PassThroughExceptionContainer.contains(e)) {
-                log.warn(LogUtil.convertLog(logs), e);
+                log.warn(LogUtils.convertLog(logs), e);
                 loggedInCatch = true;
                 throw e;
             }
@@ -110,26 +110,26 @@ public abstract class AbstractRequestEntranceLogAop {
             ex = e;
 
             // 构建系统级错误响应并补充入参及当前用户 ID
-            resultData = ResultUtil.error(SystemErrorCode.SYSTEM_ERROR)
+            resultData = ResultUtils.error(SystemErrorCode.SYSTEM_ERROR)
                     .setHttpCode(SystemErrorCode.SYSTEM_ERROR_DEFAULT_CODE);
 
             // 系统异常无论环境均记录入参；非生产环境复用前置计算结果，避免重复调用
-            if (ObjectUtil.isNull(param)) {
+            if (ObjectUtils.isNull(param)) {
                 param = Arrays.toString(proceedingJoinPoint.getArgs());
             }
-            logs.put(LogTag.PARAM, param);
+            logs.put(LogTagConstants.PARAM, param);
 
             Long userId = CurrentUserInfoContext.CONTEXT.get(CurrentUserInfoDTO::getUserId);
-            if (ObjectUtil.isNotNull(userId)) {
-                logs.put(LogTag.ERROR_USER, userId.toString());
+            if (ObjectUtils.isNotNull(userId)) {
+                logs.put(LogTagConstants.ERROR_USER, userId.toString());
             }
 
         } finally {
 
             // 采集并清理本次请求的 SQL 日志，避免线程复用时污染后续请求
             StringBuilder sqlLog = SqlLogContext.CONTEXT.get();
-            if (ObjectUtil.isNotNull(sqlLog)) {
-                logs.put(LogTag.SQL, sqlLog.toString());
+            if (ObjectUtils.isNotNull(sqlLog)) {
+                logs.put(LogTagConstants.SQL, sqlLog.toString());
                 SqlLogContext.CONTEXT.remove();
             }
 
@@ -163,15 +163,15 @@ public abstract class AbstractRequestEntranceLogAop {
             // 判空防御：非 ErrorResult 子类可能返回 null
             ErrorResult<?> errorResult = result.getErrorResult();
             // 业务错误使用 warn 级别，系统错误（含缺少错误详情的场景）使用 error 级别
-            if (ObjectUtil.isNotNull(errorResult) && errorResult.autoIdentifyHttpCode().isBusinessError()) {
-                LogUtil.warn(log, logs);
+            if (ObjectUtils.isNotNull(errorResult) && errorResult.autoIdentifyHttpCode().isBusinessError()) {
+                LogUtils.warn(log, logs);
             } else {
-                LogUtil.error(log, logs, ex);
+                LogUtils.error(log, logs, ex);
             }
 
         } else {
             // 请求成功，记录 info 级别日志
-            LogUtil.info(log, logs);
+            LogUtils.info(log, logs);
         }
 
     }
@@ -187,10 +187,10 @@ public abstract class AbstractRequestEntranceLogAop {
         Map<String, String> logs = new LinkedHashMap<>(LOG_MAP_INITIAL_CAPACITY);
 
         // 记录请求类型标识（WEB 或 RPC）
-        logs.put(LogTag.TYPE, getType().getDesc());
+        logs.put(LogTagConstants.TYPE, getType().getDesc());
 
         // 记录来源地址：HTTP 请求取客户端真实 IP，RPC 调用取当前服务地址
-        logs.put(LogTag.IP, getLocalHost());
+        logs.put(LogTagConstants.IP, getLocalHost());
 
         // 子类追加的专属日志字段（如 HTTP 请求的完整 URL）
         requestLog(logs);
@@ -198,8 +198,8 @@ public abstract class AbstractRequestEntranceLogAop {
         Signature signature = proceedingJoinPoint.getSignature();
 
         // 记录被调用的方法全路径，格式为 "类全限定名:方法名"
-        logs.put(LogTag.FUNCTION, signature.getDeclaringTypeName()
-                + SymbolConstant.COLON + signature.getName());
+        logs.put(LogTagConstants.FUNCTION, signature.getDeclaringTypeName()
+                + SymbolConstants.COLON + signature.getName());
 
         return logs;
 

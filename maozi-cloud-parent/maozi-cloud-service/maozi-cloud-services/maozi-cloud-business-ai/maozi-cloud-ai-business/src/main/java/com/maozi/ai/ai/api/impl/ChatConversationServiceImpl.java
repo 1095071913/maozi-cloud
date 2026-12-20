@@ -14,7 +14,7 @@ import com.maozi.ai.ai.result.ChatConversationListResult;
 import com.maozi.base.param.PageParam;
 import com.maozi.base.param.RequestParam;
 import com.maozi.base.result.PageResult;
-import com.maozi.common.ObjectUtil;
+import com.maozi.common.ObjectUtils;
 import com.maozi.common.context.CurrentUserInfoContext;
 import com.maozi.common.dto.CurrentUserInfoDTO;
 import com.maozi.common.result.error.code.ErrorCode;
@@ -168,7 +168,7 @@ public class ChatConversationServiceImpl
 
         // 会话不存在或不属于当前登录用户时更新行数为 0
         ErrorCode errorCode = SystemErrorCode.DATA_NOT_EXIST_ERROR;
-        ObjectUtil.checkConditionThrowError(super.update(domain, wrapper), errorCode,
+        ObjectUtils.checkConditionThrowError(super.update(domain, wrapper), errorCode,
                 getResourceName() + errorCode.getMessage());
 
     }

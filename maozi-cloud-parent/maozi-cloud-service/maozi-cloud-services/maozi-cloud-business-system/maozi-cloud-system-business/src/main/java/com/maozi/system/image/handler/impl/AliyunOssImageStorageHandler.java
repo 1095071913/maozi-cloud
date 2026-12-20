@@ -5,8 +5,8 @@ import com.aliyun.sdk.service.oss2.OSSClientBuilder;
 import com.aliyun.sdk.service.oss2.credentials.StaticCredentialsProvider;
 import com.aliyun.sdk.service.oss2.models.PutObjectRequest;
 import com.aliyun.sdk.service.oss2.transport.BinaryData;
-import com.maozi.common.ObjectUtil;
-import com.maozi.common.constant.SymbolConstant;
+import com.maozi.common.ObjectUtils;
+import com.maozi.common.constant.SymbolConstants;
 import com.maozi.common.result.error.code.ErrorCode;
 import com.maozi.common.result.error.code.SystemErrorCode;
 import com.maozi.common.result.error.exception.BusinessResultException;
@@ -201,7 +201,7 @@ public class AliyunOssImageStorageHandler implements ImageStorageHandler {
 
             // 对象存储路径统一补上前导斜杠后返回
             return new ImageUploadResult(originalFilename,
-                    SymbolConstant.SLASH + fileKey, buildAccessUrl(fileKey), fileSize);
+                    SymbolConstants.SLASH + fileKey, buildAccessUrl(fileKey), fileSize);
 
         } catch (BusinessResultException e) {
             throw e;
@@ -229,28 +229,28 @@ public class AliyunOssImageStorageHandler implements ImageStorageHandler {
     private String buildObjectKey(String path, String originalFilename) {
 
         String directory = StringUtils.defaultIfBlank(
-                StringUtils.strip(StringUtils.trim(path), SymbolConstant.SLASH), DEFAULT_DIRECTORY);
+                StringUtils.strip(StringUtils.trim(path), SymbolConstants.SLASH), DEFAULT_DIRECTORY);
 
         // 保存路径来自请求参数：禁止路径穿越符与反斜杠，防止对象键越出预期目录
-        ObjectUtil.checkConditionThrowError(
-                !directory.contains(PARENT_DIRECTORY_SEGMENT) && !directory.contains(SymbolConstant.BACKSLASH),
+        ObjectUtils.checkConditionThrowError(
+                !directory.contains(PARENT_DIRECTORY_SEGMENT) && !directory.contains(SymbolConstants.BACKSLASH),
                 SystemErrorCode.PARAM_ERROR, INVALID_PATH_MESSAGE);
 
-        String extension = StringUtils.substringAfterLast(originalFilename, SymbolConstant.DOT);
+        String extension = StringUtils.substringAfterLast(originalFilename, SymbolConstants.DOT);
         if (StringUtils.isNotEmpty(extension)) {
             // 纵深防御：仅允许字母数字扩展名，防止直接调用处理器时借扩展名注入路径分隔符
-            ObjectUtil.checkConditionThrowError(EXTENSION_PATTERN.matcher(extension).matches(),
+            ObjectUtils.checkConditionThrowError(EXTENSION_PATTERN.matcher(extension).matches(),
                     SystemErrorCode.PARAM_ERROR, INVALID_EXTENSION_MESSAGE);
         }
 
         String datePath = LocalDate.now().format(DATE_PATH_FORMATTER);
 
-        String fileName = UUID.randomUUID().toString().replace(SymbolConstant.HYPHEN, SymbolConstant.EMPTY);
+        String fileName = UUID.randomUUID().toString().replace(SymbolConstants.HYPHEN, SymbolConstants.EMPTY);
 
-        return directory + SymbolConstant.SLASH + datePath + SymbolConstant.SLASH + fileName
+        return directory + SymbolConstants.SLASH + datePath + SymbolConstants.SLASH + fileName
                 + (StringUtils.isNotEmpty(extension)
-                        ? SymbolConstant.DOT + extension.toLowerCase(Locale.ROOT)
-                        : SymbolConstant.EMPTY);
+                        ? SymbolConstants.DOT + extension.toLowerCase(Locale.ROOT)
+                        : SymbolConstants.EMPTY);
 
     }
 
@@ -274,7 +274,7 @@ public class AliyunOssImageStorageHandler implements ImageStorageHandler {
         String domain = aliyun.getDomain();
 
         if (StringUtils.isNotEmpty(domain)) {
-            return StringUtils.removeEnd(domain, SymbolConstant.SLASH) + SymbolConstant.SLASH + fileKey;
+            return StringUtils.removeEnd(domain, SymbolConstants.SLASH) + SymbolConstants.SLASH + fileKey;
         }
 
         String endpoint = aliyun.getEndpoint();
@@ -289,7 +289,7 @@ public class AliyunOssImageStorageHandler implements ImageStorageHandler {
                 // 域名格式非法解析不出主机时，回退为按地域生成的默认公网域名
                 if (StringUtils.isNotEmpty(endpointHost)) {
                     return endpointUri.getScheme() + PROTOCOL_SEPARATOR + bucket
-                            + SymbolConstant.DOT + endpointHost + SymbolConstant.SLASH + fileKey;
+                            + SymbolConstants.DOT + endpointHost + SymbolConstants.SLASH + fileKey;
                 }
             } catch (URISyntaxException e) {
                 // 配置域名存在非法字符时安全回退为默认公网域名，避免文件已上传后抛出异常留下孤儿对象
@@ -299,7 +299,7 @@ public class AliyunOssImageStorageHandler implements ImageStorageHandler {
         }
 
         return HTTPS_SCHEME_PREFIX + bucket + OSS_REGION_PREFIX + aliyun.getRegion()
-                + SymbolConstant.DOT + ALIYUN_PUBLIC_DOMAIN_SUFFIX + SymbolConstant.SLASH + fileKey;
+                + SymbolConstants.DOT + ALIYUN_PUBLIC_DOMAIN_SUFFIX + SymbolConstants.SLASH + fileKey;
 
     }
 

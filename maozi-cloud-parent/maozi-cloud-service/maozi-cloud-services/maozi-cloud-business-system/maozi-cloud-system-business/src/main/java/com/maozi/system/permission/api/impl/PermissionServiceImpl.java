@@ -3,11 +3,11 @@ package com.maozi.system.permission.api.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.maozi.common.CollectionUtil;
-import com.maozi.common.ObjectUtil;
+import com.maozi.common.CollectionUtils;
+import com.maozi.common.ObjectUtils;
 import com.maozi.common.result.error.code.SystemErrorCode;
 import com.maozi.service.api.impl.BaseServiceImpl;
-import com.maozi.system.constant.SystemServiceConstant;
+import com.maozi.system.constant.SystemServiceConstants;
 import com.maozi.system.permission.api.PermissionService;
 import com.maozi.system.permission.api.RolePermissionService;
 import com.maozi.system.permission.domain.PermissionDO;
@@ -41,7 +41,7 @@ public class PermissionServiceImpl extends BaseServiceImpl<PermissionMapper, Per
     private static final String DELETE_FORBIDDEN_BY_CHILDREN_MESSAGE = "存在子权限，不允许删除";
 
     /** 角色权限关系服务，用于校验权限是否被角色绑定 */
-    @Resource(name = SystemServiceConstant.ROLE_PERMISSION_SERVICE)
+    @Resource(name = SystemServiceConstants.ROLE_PERMISSION_SERVICE)
     private RolePermissionService rolePermissionService;
 
     /**
@@ -70,7 +70,7 @@ public class PermissionServiceImpl extends BaseServiceImpl<PermissionMapper, Per
         // 2.存在子权限则禁止删除
         LambdaQueryWrapper<PermissionDO> wrapper = Wrappers.<PermissionDO>lambdaQuery()
                 .eq(PermissionDO::getParentId, id);
-        ObjectUtil.checkConditionThrowError(super.count(wrapper) < 1,
+        ObjectUtils.checkConditionThrowError(super.count(wrapper) < 1,
                 SystemErrorCode.BUSINESS_ERROR_DEFAULT_CODE,
                 getResourceName() + DELETE_FORBIDDEN_BY_CHILDREN_MESSAGE);
 
@@ -96,7 +96,7 @@ public class PermissionServiceImpl extends BaseServiceImpl<PermissionMapper, Per
     @Override
     public Set<Long> listExistingIds(Collection<Long> ids) {
 
-        if (CollectionUtil.isEmpty(ids)) {
+        if (CollectionUtils.isEmpty(ids)) {
             return Collections.emptySet();
         }
 
@@ -121,7 +121,7 @@ public class PermissionServiceImpl extends BaseServiceImpl<PermissionMapper, Per
          * ID 集合为空时不拼接 IN 条件，避免生成非法 SQL；
          * 返回 Collections.emptyList() / ArrayList，避免 ImmutableCollections 在 JDK 17 下导致 Dubbo Hessian2 序列化失败
          */
-        if (CollectionUtil.isEmpty(ids)) {
+        if (CollectionUtils.isEmpty(ids)) {
             return Collections.emptyList();
         }
 
@@ -147,7 +147,7 @@ public class PermissionServiceImpl extends BaseServiceImpl<PermissionMapper, Per
         // 仅查询列表视图对象所需的字段列
         wrapper.select(super.getColumns(PermissionListResult.class, false));
 
-        wrapper.orderByDesc(CollectionUtil.newArrayList(
+        wrapper.orderByDesc(CollectionUtils.newArrayList(
                 super.getColumns(PermissionDO::getLevel, PermissionDO::getSort)));
 
         return super.list(wrapper, PermissionListResult::new);

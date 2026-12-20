@@ -14,7 +14,7 @@ import java.util.Map;
  * @author pengjinlong
  * @date 2026/4/25
  */
-public final class LogUtil {
+public final class LogUtils {
 
     /** 日志条目前缀 */
     private static final String ENTRY_PREFIX = "[ ";
@@ -32,7 +32,7 @@ public final class LogUtil {
     private static final int ENTRY_SUFFIX_LENGTH = ENTRY_SUFFIX.length();
 
     /** 私有构造器，防止工具类被实例化 */
-    private LogUtil() {}
+    private LogUtils() {}
 
     /**
      * 输出 info 级别日志
@@ -55,7 +55,7 @@ public final class LogUtil {
      */
     public static void info(Logger log, Map<String, String> content) {
         if (log.isInfoEnabled()) {
-            log.info(LogUtil.convertLog(content));
+            log.info(LogUtils.convertLog(content));
         }
     }
 
@@ -70,7 +70,7 @@ public final class LogUtil {
      */
     public static void warn(Logger log, Map<String, String> content) {
         if (log.isWarnEnabled()) {
-            log.warn(LogUtil.convertLog(content));
+            log.warn(LogUtils.convertLog(content));
         }
     }
 
@@ -102,7 +102,7 @@ public final class LogUtil {
      * @param content 日志内容键值对
      */
     public static void error(Logger log, Map<String, String> content) {
-        log.error(LogUtil.convertLog(content));
+        log.error(LogUtils.convertLog(content));
     }
 
     /**
@@ -113,7 +113,7 @@ public final class LogUtil {
      * @param e 异常对象
      */
     public static void error(Logger log, Map<String, String> content, Throwable e) {
-        log.error(LogUtil.convertLog(content), e);
+        log.error(LogUtils.convertLog(content), e);
     }
 
     /**
@@ -129,7 +129,7 @@ public final class LogUtil {
      */
     public static void log(Logger log, boolean isException, Map<String, String> content, Throwable e) {
         if (isException) {
-            log.error(LogUtil.convertLog(content), e);
+            log.error(LogUtils.convertLog(content), e);
             return;
         }
         info(log, content);
@@ -147,7 +147,7 @@ public final class LogUtil {
      */
     public static String convertLog(Map<String, String> content) {
 
-        if (CollectionUtil.isEmpty(content)) {
+        if (CollectionUtils.isEmpty(content)) {
             return null;
         }
 

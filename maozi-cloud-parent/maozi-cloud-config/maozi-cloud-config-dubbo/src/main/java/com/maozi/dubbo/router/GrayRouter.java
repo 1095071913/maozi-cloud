@@ -1,6 +1,6 @@
 package com.maozi.dubbo.router;
 
-import com.maozi.common.CollectionUtil;
+import com.maozi.common.CollectionUtils;
 import com.maozi.common.context.VersionContext;
 import com.maozi.dubbo.provider.ProviderFirstParams;
 import org.apache.commons.lang3.StringUtils;
@@ -47,7 +47,7 @@ public class GrayRouter extends AbstractRouter {
             boolean needToPrintMessage) throws RpcException {
 
         // 无可用实例时直接返回空路由结果，避免空指针及无效分组分配
-        if (CollectionUtil.isEmpty(invokers)) {
+        if (CollectionUtils.isEmpty(invokers)) {
             return new RouterResult<>(Collections.emptyList());
         }
 
@@ -55,8 +55,8 @@ public class GrayRouter extends AbstractRouter {
 
         // 按实例数预分配容量，分别收集主版本兜底节点与灰度匹配节点
         int invokerSize = invokers.size();
-        List<Invoker<T>> mainApplicationClients = CollectionUtil.newArrayList(invokerSize);
-        List<Invoker<T>> grayApplicationClients = CollectionUtil.newArrayList(invokerSize);
+        List<Invoker<T>> mainApplicationClients = CollectionUtils.newArrayList(invokerSize);
+        List<Invoker<T>> grayApplicationClients = CollectionUtils.newArrayList(invokerSize);
 
         boolean hasVersion = StringUtils.isNotBlank(version);
 
@@ -79,7 +79,7 @@ public class GrayRouter extends AbstractRouter {
         });
 
         // 优先返回灰度节点，无匹配节点时回退主版本节点
-        return new RouterResult<>(CollectionUtil.isNotEmpty(grayApplicationClients)
+        return new RouterResult<>(CollectionUtils.isNotEmpty(grayApplicationClients)
                 ? grayApplicationClients : mainApplicationClients);
 
     }

@@ -11,7 +11,7 @@ package com.maozi.system.constant;
  * @author maozi
  * @date 2026/11/16
  */
-public final class SystemServiceConstant {
+public final class SystemServiceConstants {
 
     /** 用户角色关系服务实现类 Bean 名称 */
     public static final String USER_ROLE_SERVICE = "userRoleServiceImpl";
@@ -32,6 +32,6 @@ public final class SystemServiceConstant {
     public static final String RPC_CLIENT_SERVICE = "rpcClientService";
 
     /** 工具类屏蔽公共构造器 */
-    private SystemServiceConstant() {}
+    private SystemServiceConstants() {}
 
 }

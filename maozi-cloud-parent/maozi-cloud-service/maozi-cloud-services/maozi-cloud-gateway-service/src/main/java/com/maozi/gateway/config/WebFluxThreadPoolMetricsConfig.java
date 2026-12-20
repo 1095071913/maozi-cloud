@@ -1,6 +1,6 @@
 package com.maozi.gateway.config;
 
-import com.maozi.common.constant.SymbolConstant;
+import com.maozi.common.constant.SymbolConstants;
 import jakarta.annotation.PostConstruct;
 import org.springframework.boot.web.embedded.netty.NettyReactiveWebServerFactory;
 import org.springframework.boot.web.server.WebServerFactoryCustomizer;
@@ -82,10 +82,10 @@ public class WebFluxThreadPoolMetricsConfig {
             return UNKNOWN;
         }
 
-        String[] pathSection = uri.split(SymbolConstant.SLASH);
+        String[] pathSection = uri.split(SymbolConstants.SLASH);
 
         return pathSection.length >= PATH_TEMPLATE_MIN_SECTION_COUNT
-                ? SymbolConstant.SLASH + pathSection[1] + SymbolConstant.SLASH + pathSection[2] + PATH_WILDCARD_SUFFIX
+                ? SymbolConstants.SLASH + pathSection[1] + SymbolConstants.SLASH + pathSection[2] + PATH_WILDCARD_SUFFIX
                 : uri;
     }
 

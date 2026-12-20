@@ -1,6 +1,6 @@
 package com.maozi.db.config;
 
-import com.maozi.common.constant.SymbolConstant;
+import com.maozi.common.constant.SymbolConstants;
 import com.maozi.common.context.SqlLogContext;
 import com.maozi.common.context.SqlTemplateContext;
 import lombok.extern.slf4j.Slf4j;
@@ -119,7 +119,7 @@ public class MybatisPlusLog implements Log {
 
         // 准备语句：提取含 ? 占位符的 SQL 模板并暂存，供批处理重复参数行重建完整 SQL
         if (preparing) {
-            String preparingSql = s.replace(PREPARING_PREFIX, SymbolConstant.EMPTY);
+            String preparingSql = s.replace(PREPARING_PREFIX, SymbolConstants.EMPTY);
             SqlTemplateContext.CONTEXT.set(preparingSql);
             sqlLog.append(preparingSql);
 
@@ -130,7 +130,7 @@ public class MybatisPlusLog implements Log {
             // 参数行不再输出准备语句，此时占位符已全部替换完毕；重新追加暂存模板以重建
             // 本行完整 SQL，保证批量执行的每一行都被记录（无模板可复用时跳过，
             // 避免追加仅含分隔符的空语句）
-            if (sqlLog.indexOf(SymbolConstant.QUESTION_MARK) == -1) {
+            if (sqlLog.indexOf(SymbolConstants.QUESTION_MARK) == -1) {
 
                 String template = SqlTemplateContext.CONTEXT.get();
                 if (StringUtils.isEmpty(template)) {
@@ -140,7 +140,7 @@ public class MybatisPlusLog implements Log {
 
             }
 
-            String parameterLine = s.replace(PARAMETERS_PREFIX, SymbolConstant.EMPTY);
+            String parameterLine = s.replace(PARAMETERS_PREFIX, SymbolConstants.EMPTY);
 
             if (StringUtils.isNotEmpty(parameterLine)) {
 
@@ -150,14 +150,14 @@ public class MybatisPlusLog implements Log {
                 for (String param : params) {
 
                     // 提取 "(" 前的参数值并加单引号；不含 "(类型)" 后缀（如 MyBatis 输出的 null）时保留原值
-                    int typeIndex = param.indexOf(SymbolConstant.LEFT_PARENTHESIS);
+                    int typeIndex = param.indexOf(SymbolConstants.LEFT_PARENTHESIS);
                     String formattedParam = typeIndex != -1
-                            ? SymbolConstant.SINGLE_QUOTE + param.substring(0, typeIndex)
-                                    + SymbolConstant.SINGLE_QUOTE
+                            ? SymbolConstants.SINGLE_QUOTE + param.substring(0, typeIndex)
+                                    + SymbolConstants.SINGLE_QUOTE
                             : param;
 
                     // 替换 SQL 模板中首个 "?" 占位符
-                    int index = sqlLog.indexOf(SymbolConstant.QUESTION_MARK);
+                    int index = sqlLog.indexOf(SymbolConstants.QUESTION_MARK);
                     if (index != -1) {
                         sqlLog.replace(index, index + 1, formattedParam);
                     }
@@ -167,7 +167,7 @@ public class MybatisPlusLog implements Log {
             }
 
             // 单条 SQL 拼接完成后追加分号分隔
-            sqlLog.append(SymbolConstant.SEMICOLON);
+            sqlLog.append(SymbolConstants.SEMICOLON);
 
         }
 

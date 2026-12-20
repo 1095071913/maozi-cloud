@@ -9,7 +9,7 @@ package com.maozi.common.constant;
  * @author maozi
  * @date 2026/11/19
  */
-public final class SymbolConstant {
+public final class SymbolConstants {
 
     /** 空字符串 */
     public static final String EMPTY = "";
@@ -69,6 +69,6 @@ public final class SymbolConstant {
     public static final char QUESTION_MARK_CHAR = '?';
 
     /** 私有构造器，防止常量类被实例化 */
-    private SymbolConstant() {}
+    private SymbolConstants() {}
 
 }

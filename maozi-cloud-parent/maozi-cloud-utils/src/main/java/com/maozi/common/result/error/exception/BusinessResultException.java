@@ -1,6 +1,6 @@
 package com.maozi.common.result.error.exception;
 
-import com.maozi.common.ResultUtil;
+import com.maozi.common.ResultUtils;
 import com.maozi.common.result.error.ErrorResult;
 import com.maozi.common.result.error.code.ErrorCode;
 import com.maozi.common.result.error.code.SystemErrorCode;
@@ -38,7 +38,7 @@ public class BusinessResultException extends RuntimeException {
      */
     public BusinessResultException(String message) {
         super(message);
-        this.errorResult = ResultUtil.error(new ErrorCode(message));
+        this.errorResult = ResultUtils.error(new ErrorCode(message));
     }
 
     /**
@@ -49,7 +49,7 @@ public class BusinessResultException extends RuntimeException {
      */
     public BusinessResultException(Integer code, String message) {
         super(message);
-        this.errorResult = ResultUtil.error(new ErrorCode(code, message));
+        this.errorResult = ResultUtils.error(new ErrorCode(code, message));
     }
 
     /**
@@ -62,7 +62,7 @@ public class BusinessResultException extends RuntimeException {
      */
     public <D> BusinessResultException(Integer code, String message, D data) {
         super(message);
-        this.errorResult = ResultUtil.error(new ErrorCode(code, message), data);
+        this.errorResult = ResultUtils.error(new ErrorCode(code, message), data);
     }
 
     /**
@@ -72,7 +72,7 @@ public class BusinessResultException extends RuntimeException {
      */
     public BusinessResultException(ErrorCode errorCode) {
         super(errorCode.getExceptionMessage());
-        this.errorResult = ResultUtil.error(errorCode);
+        this.errorResult = ResultUtils.error(errorCode);
     }
 
     /**
@@ -86,7 +86,7 @@ public class BusinessResultException extends RuntimeException {
      */
     public BusinessResultException(ErrorCode errorCode, Throwable cause) {
         super(errorCode.getExceptionMessage(), cause);
-        this.errorResult = ResultUtil.error(errorCode);
+        this.errorResult = ResultUtils.error(errorCode);
     }
 
     /**
@@ -98,7 +98,7 @@ public class BusinessResultException extends RuntimeException {
      */
     public <D> BusinessResultException(ErrorCode errorCode, D errorData) {
         super(errorCode.getExceptionMessage());
-        this.errorResult = ResultUtil.error(errorCode, errorData);
+        this.errorResult = ResultUtils.error(errorCode, errorData);
     }
 
     /**
@@ -109,7 +109,7 @@ public class BusinessResultException extends RuntimeException {
      */
     public BusinessResultException(String exceptionMessage, ErrorCode errorCode) {
         super(exceptionMessage);
-        this.errorResult = ResultUtil.error(errorCode).setExceptionMessage(exceptionMessage);
+        this.errorResult = ResultUtils.error(errorCode).setExceptionMessage(exceptionMessage);
     }
 
     /**
@@ -122,7 +122,7 @@ public class BusinessResultException extends RuntimeException {
      */
     public <D> BusinessResultException(String exceptionMessage, ErrorCode errorCode, D errorData) {
         super(exceptionMessage);
-        this.errorResult = ResultUtil.error(errorCode, errorData).setExceptionMessage(exceptionMessage);
+        this.errorResult = ResultUtils.error(errorCode, errorData).setExceptionMessage(exceptionMessage);
     }
 
     /**

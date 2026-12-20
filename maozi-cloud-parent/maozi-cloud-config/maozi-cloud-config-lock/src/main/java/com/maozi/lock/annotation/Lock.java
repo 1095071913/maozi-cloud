@@ -1,6 +1,6 @@
 package com.maozi.lock.annotation;
 
-import com.maozi.common.constant.SymbolConstant;
+import com.maozi.common.constant.SymbolConstants;
 import com.maozi.lock.error.strategy.impl.LockTimeoutStrategyEnum;
 import com.maozi.lock.error.strategy.impl.UnLockTimeoutStrategyEnum;
 import com.maozi.lock.lock.LockTypeEnum;
@@ -25,7 +25,7 @@ import java.lang.annotation.Target;
 public @interface Lock {
 
     /** 锁名称，为空时默认使用 "类全限定名.方法名" */
-    String name() default SymbolConstant.EMPTY;
+    String name() default SymbolConstants.EMPTY;
 
     /** 锁类型，默认可重入锁 */
     LockTypeEnum type() default LockTypeEnum.REENTRANT;

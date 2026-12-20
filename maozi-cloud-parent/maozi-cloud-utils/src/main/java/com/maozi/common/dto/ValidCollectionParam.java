@@ -1,6 +1,6 @@
 package com.maozi.common.dto;
 
-import com.maozi.common.ValidatorUtil;
+import com.maozi.common.ValidatorUtils;
 import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -15,7 +15,7 @@ import java.util.Collection;
  * 集合参数校验包装类
  * <p>
  * 用于将集合类型的参数包装为对象，以触发 Jakarta Validation 的级联校验。
- * 搭配 {@link ValidatorUtil} 使用。
+ * 搭配 {@link ValidatorUtils} 使用。
  * </p>
  *
  * @author maozi

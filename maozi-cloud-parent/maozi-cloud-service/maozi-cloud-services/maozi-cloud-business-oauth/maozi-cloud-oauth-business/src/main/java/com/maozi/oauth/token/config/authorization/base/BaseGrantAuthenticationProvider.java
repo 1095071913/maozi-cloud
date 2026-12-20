@@ -1,7 +1,7 @@
 package com.maozi.oauth.token.config.authorization.base;
 
 import com.baomidou.mybatisplus.core.toolkit.ReflectionKit;
-import com.maozi.common.CollectionUtil;
+import com.maozi.common.CollectionUtils;
 import com.maozi.oauth.token.config.domain.SecurityUserDetails;
 import com.maozi.oauth.token.constant.Oauth2TokenUserClaimConstants;
 import jakarta.annotation.Resource;
@@ -171,7 +171,7 @@ public abstract class BaseGrantAuthenticationProvider<T extends BaseGrantAuthent
         // 保存授权信息
         this.authorizationService.save(authorization);
 
-        Map<String, Object> additionalParameters = CollectionUtil.newHashMap(1);
+        Map<String, Object> additionalParameters = CollectionUtils.newHashMap(1);
         if (idToken != null) {
             // 放入idToken
             additionalParameters.put(OidcParameterNames.ID_TOKEN, idToken.getTokenValue());
@@ -297,13 +297,13 @@ public abstract class BaseGrantAuthenticationProvider<T extends BaseGrantAuthent
         /* JWT 类型令牌在生成器产出的 claims 基础上补充用户权限与附加属性（后者优先）；
          * 不透明令牌直接以用户权限与附加属性构建 claims */
         Map<String, Object> claims = generatedAccessToken instanceof ClaimAccessor claimAccessor
-                ? CollectionUtil.newHashMap(claimAccessor.getClaims())
-                : CollectionUtil.newHashMap(CLAIMS_INIT_CAPACITY);
+                ? CollectionUtils.newHashMap(claimAccessor.getClaims())
+                : CollectionUtils.newHashMap(CLAIMS_INIT_CAPACITY);
         claims.put(Oauth2TokenUserClaimConstants.AUTHORITIES, getAuthorities(userAuthenticationToken));
         if (userAuthenticationToken.getPrincipal() instanceof SecurityUserDetails securityUserDetails) {
             // 用户附加属性可能未设置，判空防止 putAll(null) 抛出空指针
             Map<String, Object> userAttributes = securityUserDetails.getAttributes();
-            if (CollectionUtil.isNotEmpty(userAttributes)) {
+            if (CollectionUtils.isNotEmpty(userAttributes)) {
                 claims.putAll(userAttributes);
             }
         }
@@ -421,11 +421,11 @@ public abstract class BaseGrantAuthenticationProvider<T extends BaseGrantAuthent
 
         // 默认使用客户端配置的scope
         Set<String> authorizedScopes = clientScopes;
-        if (!CollectionUtil.isEmpty(requestedScopes)) {
+        if (!CollectionUtils.isEmpty(requestedScopes)) {
             Set<String> unauthorizedScopes = requestedScopes.stream()
                     .filter(requestedScope -> !clientScopes.contains(requestedScope))
                     .collect(Collectors.toSet());
-            if (!CollectionUtil.isEmpty(unauthorizedScopes)) {
+            if (!CollectionUtils.isEmpty(unauthorizedScopes)) {
                 throw new OAuth2AuthenticationException(new OAuth2Error(OAuth2ErrorCodes.INVALID_REQUEST,
                         "OAuth 2.0 Parameter: " + OAuth2ParameterNames.SCOPE, ERROR_URI));
             }

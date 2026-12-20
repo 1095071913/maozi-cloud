@@ -1,7 +1,7 @@
 package com.maozi.oauth.token.config.service.impl;
 
-import com.maozi.common.CollectionUtil;
-import com.maozi.common.ResultUtil;
+import com.maozi.common.CollectionUtils;
+import com.maozi.common.ResultUtils;
 import com.maozi.common.result.error.ErrorResult;
 import com.maozi.common.result.error.code.SystemErrorCode;
 import com.maozi.common.result.error.exception.BusinessResultException;
@@ -58,14 +58,14 @@ public class UserDetailsServiceImpl implements UserDetailsService {
             /* 远程返回对象的集合字段无契约上的非空保证，判空防止 NPE（为空视为无权限）；
              * 缓存取值结果，避免同一方法内重复调用 */
             List<String> authoritiesResult = oauthUserInfo.getAuthorities();
-            List<String> authorities = CollectionUtil.isEmpty(authoritiesResult)
+            List<String> authorities = CollectionUtils.isEmpty(authoritiesResult)
                     ? List.of() : authoritiesResult;
             // 权限数量已知（等于远程返回的权限数），按此指定初始容量避免扩容
-            List<GrantedAuthority> grantedAuthorities = CollectionUtil.newArrayList(authorities.size());
+            List<GrantedAuthority> grantedAuthorities = CollectionUtils.newArrayList(authorities.size());
             authorities.forEach(permission -> grantedAuthorities.add(new SimpleGrantedAuthority(permission)));
 
             // 将用户ID写入附加属性（颁发令牌时合并进claims），固定仅 1 个 entry 按此指定容量
-            Map<String, Object> attributes = CollectionUtil.newHashMap(1);
+            Map<String, Object> attributes = CollectionUtils.newHashMap(1);
             attributes.put(Oauth2TokenUserClaimConstants.USER_ID, oauthUserInfo.getUserId());
 
             return new SecurityUserDetails(username, oauthUserInfo.getPassword(), grantedAuthorities, attributes);
@@ -76,7 +76,7 @@ public class UserDetailsServiceImpl implements UserDetailsService {
              * 统一重新包装保留原始异常链，维持下游处理器提取异常链的层数不变 */
             ErrorResult<?> errorResult = e.getErrorResult();
             if (errorResult.isBusinessError()) {
-                errorResult = ResultUtil.error(SystemErrorCode.USER_AUTH_ERROR)
+                errorResult = ResultUtils.error(SystemErrorCode.USER_AUTH_ERROR)
                         .setHttpCode(SystemErrorCode.USER_AUTH_ERROR_DEFAULT_CODE);
             }
             throw new BusinessResultException(errorResult, e);

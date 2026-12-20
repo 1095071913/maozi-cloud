@@ -1,7 +1,7 @@
 package com.maozi.service.api.impl.rest;
 
-import com.maozi.common.ObjectUtil;
-import com.maozi.common.ResultUtil;
+import com.maozi.common.ObjectUtils;
+import com.maozi.common.ResultUtils;
 import com.maozi.common.enums.BaseEnum;
 import com.maozi.common.result.AbstractBaseResult;
 import com.maozi.mvc.config.enums.EnumConfig;
@@ -40,7 +40,7 @@ public class RestApplicationCodeService {
      */
     @Get(value = PATH + "/list", description = "列表")
     public AbstractBaseResult<Map<String, List<BaseEnum>>> list() {
-        return ResultUtil.success(EnumConfig.getEnums());
+        return ResultUtils.success(EnumConfig.getEnums());
     }
 
     /**
@@ -55,7 +55,7 @@ public class RestApplicationCodeService {
 
         // 列表接口无数据时返回空集合而不是 null
         List<BaseEnum> enums = EnumConfig.getEnums().get(name);
-        return ResultUtil.success(ObjectUtil.isNull(enums) ? Collections.emptyList() : enums);
+        return ResultUtils.success(ObjectUtils.isNull(enums) ? Collections.emptyList() : enums);
 
     }
 

@@ -1,7 +1,7 @@
 package com.maozi.system.image.api.impl;
 
-import com.maozi.common.CollectionUtil;
-import com.maozi.common.ObjectUtil;
+import com.maozi.common.CollectionUtils;
+import com.maozi.common.ObjectUtils;
 import com.maozi.common.result.error.exception.BusinessResultException;
 import com.maozi.system.image.api.ImageService;
 import com.maozi.system.image.enums.ImageStorageTypeEnum;
@@ -89,11 +89,11 @@ public class ImageServiceImpl implements ImageService {
     public List<ImageUploadResult> upload(ImageUploadParam param) {
 
         // 公共方法无法约束调用方传参，先对参数与文件列表判空防御
-        if (ObjectUtil.isNull(param)) {
+        if (ObjectUtils.isNull(param)) {
             throw new BusinessResultException(UPLOAD_PARAM_NULL_MESSAGE);
         }
         List<MultipartFile> files = param.getFiles();
-        if (CollectionUtil.isEmpty(files)) {
+        if (CollectionUtils.isEmpty(files)) {
             throw new BusinessResultException(UPLOAD_FILES_EMPTY_MESSAGE);
         }
 
@@ -108,7 +108,7 @@ public class ImageServiceImpl implements ImageService {
             throw new BusinessResultException(UNKNOWN_STORAGE_TYPE_MESSAGE_PREFIX + storeTypeCode);
         }
 
-        List<ImageUploadResult> results = CollectionUtil.newArrayList(files.size());
+        List<ImageUploadResult> results = CollectionUtils.newArrayList(files.size());
 
         // 保存路径为所有文件共用的目录前缀，循环外获取一次即可
         String path = param.getPath();

@@ -1,7 +1,7 @@
 package com.maozi.mvc.config.rest;
 
-import com.maozi.common.CollectionUtil;
-import com.maozi.common.ResultUtil;
+import com.maozi.common.CollectionUtils;
+import com.maozi.common.ResultUtils;
 import com.maozi.common.result.error.code.ErrorCode;
 import com.maozi.common.result.error.code.SystemErrorCode;
 import lombok.extern.slf4j.Slf4j;
@@ -26,7 +26,7 @@ import java.util.Map;
  * 全局 REST 异常处理器
  * <p>
  * 使用 {@code @RestControllerAdvice} 统一拦截 Controller 层抛出的各类异常，
- * 将异常转换为标准错误响应格式（通过 {@link ResultUtil#error}），
+ * 将异常转换为标准错误响应格式（通过 {@link ResultUtils#error}），
  * 避免将原始异常堆栈直接暴露给前端；异步请求连接失效异常原样抛出，
  * 交由 Spring 底层异步机制处理。权限不足异常由 maozi-cloud-config-oauth 模块
  * 的 SecurityErrorHandler 负责，本模块不依赖 Spring Security。
@@ -51,7 +51,7 @@ public class RestErrorHandler {
     @ExceptionHandler(NoHandlerFoundException.class)
     @ResponseStatus(HttpStatus.NOT_FOUND)
     public Object handleNoHandlerFoundException() {
-        return ResultUtil.error(SystemErrorCode.NOT_RESOURCE_ERROR);
+        return ResultUtils.error(SystemErrorCode.NOT_RESOURCE_ERROR);
     }
 
     /**
@@ -66,7 +66,7 @@ public class RestErrorHandler {
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
     @ResponseStatus(HttpStatus.METHOD_NOT_ALLOWED)
     public Object handleHttpRequestMethodNotSupportedException() {
-        return ResultUtil.error(SystemErrorCode.REQUEST_METHOD_ERROR);
+        return ResultUtils.error(SystemErrorCode.REQUEST_METHOD_ERROR);
     }
 
     /**
@@ -83,9 +83,9 @@ public class RestErrorHandler {
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public Object handleMethodArgumentNotValidException(MethodArgumentNotValidException e) {
         List<FieldError> fieldErrors = e.getFieldErrors();
-        Map<String, String> errorMap = CollectionUtil.newHashMap(fieldErrors.size());
+        Map<String, String> errorMap = CollectionUtils.newHashMap(fieldErrors.size());
         fieldErrors.forEach(error -> errorMap.put(error.getField(), error.getDefaultMessage()));
-        return ResultUtil.error(SystemErrorCode.PARAM_ERROR, errorMap);
+        return ResultUtils.error(SystemErrorCode.PARAM_ERROR, errorMap);
     }
 
     /**
@@ -99,7 +99,7 @@ public class RestErrorHandler {
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     @ExceptionHandler(MissingServletRequestParameterException.class)
     public Object handleMissingServletRequestParameterException() {
-        return ResultUtil.error(SystemErrorCode.PARAM_ERROR);
+        return ResultUtils.error(SystemErrorCode.PARAM_ERROR);
     }
 
     /**
@@ -112,7 +112,7 @@ public class RestErrorHandler {
      */
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public Object handleHttpMessageNotReadableException() {
-        return ResultUtil.error(SystemErrorCode.PARAM_ERROR);
+        return ResultUtils.error(SystemErrorCode.PARAM_ERROR);
     }
 
     /**
@@ -127,7 +127,7 @@ public class RestErrorHandler {
      */
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public Object handleMethodArgumentTypeMismatchException() {
-        return ResultUtil.error(SystemErrorCode.PARAM_ERROR);
+        return ResultUtils.error(SystemErrorCode.PARAM_ERROR);
     }
 
     /**
@@ -160,7 +160,7 @@ public class RestErrorHandler {
      */
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public Object handleMaxUploadSizeExceededException() {
-        return ResultUtil.error(SystemErrorCode.REQUEST_EXCESSIVE_ERROR);
+        return ResultUtils.error(SystemErrorCode.REQUEST_EXCESSIVE_ERROR);
     }
 
     /**
@@ -178,7 +178,7 @@ public class RestErrorHandler {
     public Object handleGlobalException(Exception e) {
         ErrorCode errorCode = SystemErrorCode.SYSTEM_ERROR;
         log.error(errorCode.getMessage(), e);
-        return ResultUtil.error(errorCode);
+        return ResultUtils.error(errorCode);
     }
 
 }

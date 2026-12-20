@@ -1,6 +1,6 @@
 package com.maozi.common.context;
 
-import com.maozi.common.ObjectUtil;
+import com.maozi.common.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 
 /**
@@ -62,7 +62,7 @@ public final class VersionContext extends AbstractRequestContextHolder<String> {
      * @return 非空白版本号或默认版本
      */
     private String getVersionOrDefault(Object version) {
-        String versionStr = ObjectUtil.isNotNull(version) ? version.toString() : null;
+        String versionStr = ObjectUtils.isNotNull(version) ? version.toString() : null;
         return StringUtils.isNotBlank(versionStr) ? versionStr : APPLICATION_DEFAULT_VERSION;
     }
 

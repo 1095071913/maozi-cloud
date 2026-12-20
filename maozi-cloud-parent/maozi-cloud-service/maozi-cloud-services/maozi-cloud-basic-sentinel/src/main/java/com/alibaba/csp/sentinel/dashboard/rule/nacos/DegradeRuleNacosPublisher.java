@@ -51,7 +51,7 @@ public class DegradeRuleNacosPublisher implements DynamicRulePublisher<List<Degr
 
     /**
      * 将实体转换为 {@link DegradeRule} 后，把应用的熔断规则推送到
-     * 配置分组中的 Nacos 配置 {@code app + }{@link NacosConfigUtil#DEGRADE_DATA_ID_POSTFIX}；
+     * 配置分组中的 Nacos 配置 {@code app + }{@link NacosConfigUtils#DEGRADE_DATA_ID_POSTFIX}；
      * {@code rules} 为 {@code null} 时不做任何操作。
      *
      * @param app   应用名
@@ -66,7 +66,7 @@ public class DegradeRuleNacosPublisher implements DynamicRulePublisher<List<Degr
         List<DegradeRule> degradeRules = rules.stream()
                 .map(DegradeRuleEntity::toRule)
                 .collect(Collectors.toList());
-        NacosConfigUtil.publishJsonConfig(configService, app,
-                NacosConfigUtil.DEGRADE_DATA_ID_POSTFIX, nacosProperties.getGroup(), degradeRules);
+        NacosConfigUtils.publishJsonConfig(configService, app,
+                NacosConfigUtils.DEGRADE_DATA_ID_POSTFIX, nacosProperties.getGroup(), degradeRules);
     }
 }

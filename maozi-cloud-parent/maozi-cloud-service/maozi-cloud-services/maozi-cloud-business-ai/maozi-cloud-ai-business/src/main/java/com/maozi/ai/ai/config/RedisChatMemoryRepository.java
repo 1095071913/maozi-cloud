@@ -3,13 +3,13 @@ package com.maozi.ai.ai.config;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.extra.cglib.CglibUtil;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
-import com.maozi.ai.ai.constant.ChatMessageConstant;
-import com.maozi.common.CollectionUtil;
-import com.maozi.common.JacksonUtil;
-import com.maozi.common.constant.SymbolConstant;
+import com.maozi.ai.ai.constant.ChatMessageConstants;
+import com.maozi.common.CollectionUtils;
+import com.maozi.common.JacksonUtils;
+import com.maozi.common.constant.SymbolConstants;
 import com.maozi.common.result.error.code.SystemErrorCode;
 import com.maozi.common.result.error.exception.BusinessResultException;
-import com.maozi.redis.utils.RedisUtil;
+import com.maozi.redis.utils.RedisUtils;
 import jakarta.annotation.Resource;
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.NotNull;
@@ -46,7 +46,7 @@ import java.util.Set;
 public class RedisChatMemoryRepository implements ChatMemoryRepository {
 
     /** 会话记忆消息主体 key 前缀 */
-    private static final String AI_CHAT_MEMORY_KEY = RedisUtil.REDIS_KEY_PREFIX + "chat:memory:";
+    private static final String AI_CHAT_MEMORY_KEY = RedisUtils.REDIS_KEY_PREFIX + "chat:memory:";
 
     /** 消息顺序索引 key 后缀：ZSET，member = 消息雪花 ID，score = 写入时刻毫秒时间戳 */
     private static final String AI_CHAT_MEMORY_ORDER_KEY_SUFFIX = ":order";
@@ -78,9 +78,9 @@ public class RedisChatMemoryRepository implements ChatMemoryRepository {
     @Override
     public List<String> findConversationIds() {
 
-        String aiChatMemoryKey = AI_CHAT_MEMORY_KEY + SymbolConstant.ASTERISK;
+        String aiChatMemoryKey = AI_CHAT_MEMORY_KEY + SymbolConstants.ASTERISK;
 
-        List<String> conversationIds = CollectionUtil.newArrayList();
+        List<String> conversationIds = CollectionUtils.newArrayList();
         try (Cursor<String> cursor = redisClient.scan(ScanOptions.scanOptions()
                 .match(aiChatMemoryKey)
                 .count(SCAN_BATCH_COUNT)
@@ -90,7 +90,7 @@ public class RedisChatMemoryRepository implements ChatMemoryRepository {
                 if (key.endsWith(AI_CHAT_MEMORY_ORDER_KEY_SUFFIX) || key.endsWith(AI_CHAT_MEMORY_RECORD_KEY_SUFFIX)) {
                     return;
                 }
-                conversationIds.add(StrUtil.replace(key, AI_CHAT_MEMORY_KEY, SymbolConstant.EMPTY));
+                conversationIds.add(StrUtil.replace(key, AI_CHAT_MEMORY_KEY, SymbolConstants.EMPTY));
             });
         }
 
@@ -157,13 +157,13 @@ public class RedisChatMemoryRepository implements ChatMemoryRepository {
         // 从索引 ZSET 中按 score 范围取出消息 ID
         Set<String> messageIds = redisClient.boundZSetOps(aiChatMemoryKey + indexKeySuffix)
                 .rangeByScore(minScore, Double.POSITIVE_INFINITY);
-        if (CollectionUtil.isEmpty(messageIds)) {
+        if (CollectionUtils.isEmpty(messageIds)) {
             return List.of();
         }
 
         // 从消息主体 HASH 中批量取出消息 JSON
         List<String> messages = redisClient.<String, String>boundHashOps(aiChatMemoryKey).multiGet(messageIds);
-        if (CollectionUtil.isEmpty(messages)) {
+        if (CollectionUtils.isEmpty(messages)) {
             return List.of();
         }
 
@@ -193,30 +193,30 @@ public class RedisChatMemoryRepository implements ChatMemoryRepository {
         deleteByConversationId(conversationId);
 
         // 无消息时清空后直接返回：Redis 不接受空的 HMSET / ZADD，继续写入会抛出异常
-        if (CollectionUtil.isEmpty(messages)) {
+        if (CollectionUtils.isEmpty(messages)) {
             return;
         }
 
         int messageCount = messages.size();
-        Map<String, String> messageMap = CollectionUtil.newHashMap(messageCount);
-        Set<ZSetOperations.TypedTuple<String>> orderTuples = CollectionUtil.newHashSet(messageCount);
-        Set<ZSetOperations.TypedTuple<String>> recordTuples = CollectionUtil.newHashSet(messageCount);
+        Map<String, String> messageMap = CollectionUtils.newHashMap(messageCount);
+        Set<ZSetOperations.TypedTuple<String>> orderTuples = CollectionUtils.newHashSet(messageCount);
+        Set<ZSetOperations.TypedTuple<String>> recordTuples = CollectionUtils.newHashSet(messageCount);
         messages.forEach(message -> {
 
             Map<String, Object> metadata = message.getMetadata();
-            String messageId = (String) metadata.get(ChatMessageConstant.ID);
-            String createTime = (String) metadata.get(ChatMessageConstant.CREATE_TIME);
+            String messageId = (String) metadata.get(ChatMessageConstants.ID);
+            String createTime = (String) metadata.get(ChatMessageConstants.CREATE_TIME);
 
             // 写入时间戳缺失（首次写入或历史消息）时补全当前时间，避免后续转分值 NPE
             if (StringUtils.isEmpty(createTime)) {
                 createTime = String.valueOf(System.currentTimeMillis());
-                metadata.put(ChatMessageConstant.CREATE_TIME, createTime);
+                metadata.put(ChatMessageConstants.CREATE_TIME, createTime);
             }
 
             // 首次写入的消息生成雪花 ID 并写入元数据
             if (StringUtils.isEmpty(messageId)) {
                 messageId = String.valueOf(IdWorker.getId());
-                metadata.put(ChatMessageConstant.ID, messageId);
+                metadata.put(ChatMessageConstants.ID, messageId);
             }
 
             messageMap.put(messageId, Objects.requireNonNull(messageToJson(message)));
@@ -299,7 +299,7 @@ public class RedisChatMemoryRepository implements ChatMemoryRepository {
             chatMessage.setToolResponses(toolResponseMessage.getResponses());
         }
 
-        return JacksonUtil.objectToJson(chatMessage);
+        return JacksonUtils.objectToJson(chatMessage);
 
     }
 
@@ -318,7 +318,7 @@ public class RedisChatMemoryRepository implements ChatMemoryRepository {
      */
     private Message jsonToMessage(String json) {
 
-        ChatMessage chatMessage = JacksonUtil.jsonToObject(json, ChatMessage.class);
+        ChatMessage chatMessage = JacksonUtils.jsonToObject(json, ChatMessage.class);
         if (Objects.isNull(chatMessage)) {
             throw new BusinessResultException(SystemErrorCode.SYSTEM_ERROR).setExceptionMessage("AI消息转换失败");
         }

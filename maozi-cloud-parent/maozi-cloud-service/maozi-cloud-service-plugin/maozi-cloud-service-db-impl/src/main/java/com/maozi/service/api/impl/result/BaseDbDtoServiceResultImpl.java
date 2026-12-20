@@ -7,7 +7,7 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
 import com.maozi.base.enums.StatusEnum;
-import com.maozi.base.param.RequestParam;
+import com.maozi.base.param.BaseParam;
 import com.maozi.base.param.SaveUpdateBatch;
 import com.maozi.base.result.DropDownResult;
 import com.maozi.common.CollectionUtils;
@@ -337,7 +337,7 @@ public class BaseDbDtoServiceResultImpl<S extends BaseServiceImpl, D>
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public AbstractBaseResult<Void> updateStatusResult(Long id, RequestParam<StatusEnum> param) {
+    public AbstractBaseResult<Void> updateStatusResult(Long id, BaseParam<StatusEnum> param) {
 
         // 参数与目标 ID 不能为空，否则会执行无更新范围或无状态值的更新
         ObjectUtils.isNullThrowError(param, SystemErrorCode.PARAM_ERROR);

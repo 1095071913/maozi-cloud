@@ -1,6 +1,6 @@
 package com.maozi.system.permission.mapper;
 
-import com.maozi.service.api.IBaseMapper;
+import com.maozi.service.api.BaseMapper;
 import com.maozi.system.permission.domain.RoleDO;
 
 /**
@@ -10,4 +10,4 @@ import com.maozi.system.permission.domain.RoleDO;
  * @author maozi
  * @date 2026/11/08
  */
-public interface RoleMapper extends IBaseMapper<RoleDO> {}
+public interface RoleMapper extends BaseMapper<RoleDO> {}

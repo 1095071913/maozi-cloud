@@ -1,7 +1,7 @@
 package com.maozi.system.permission.api.rest;
 
 import com.maozi.base.enums.StatusEnum;
-import com.maozi.base.param.RequestParam;
+import com.maozi.base.param.BaseParam;
 import com.maozi.base.result.DropDownResult;
 import com.maozi.common.result.AbstractBaseResult;
 import com.maozi.service.annotation.http.Delete;
@@ -122,6 +122,6 @@ public interface RestRoleService {
      */
     @Patch(value = CURRENT_PATH + "/updateStatus", description = "更新状态")
     @RequiresPermission("system:role:update")
-    AbstractBaseResult<Void> updateStatusResult(@PathVariable Long id, @RequestBody RequestParam<StatusEnum> param);
+    AbstractBaseResult<Void> updateStatusResult(@PathVariable Long id, @RequestBody BaseParam<StatusEnum> param);
 
 }

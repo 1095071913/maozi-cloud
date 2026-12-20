@@ -23,7 +23,7 @@ import org.springframework.security.core.AuthenticationException;
  * @date 2026/11/08
  */
 @Slf4j
-public class AuthenticationEntryPoint implements org.springframework.security.web.AuthenticationEntryPoint {
+public class UserAuthenticationEntryPoint implements org.springframework.security.web.AuthenticationEntryPoint {
 
     /**
      * 处理认证异常，返回认证错误响应

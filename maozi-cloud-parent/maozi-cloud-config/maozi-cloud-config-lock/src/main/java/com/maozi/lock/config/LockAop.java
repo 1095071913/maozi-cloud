@@ -5,7 +5,7 @@ import com.maozi.common.CollectionUtils;
 import com.maozi.common.constant.SymbolConstants;
 import com.maozi.lock.annotation.Lock;
 import com.maozi.lock.annotation.LockKey;
-import com.maozi.lock.error.strategy.impl.UnLockTimeoutStrategyEnum;
+import com.maozi.lock.error.strategy.impl.UnlockTimeoutStrategyEnum;
 import com.maozi.lock.lock.LockTypeEnum;
 import com.maozi.lock.properties.LockRedissonProperties;
 import jakarta.annotation.Resource;
@@ -130,7 +130,7 @@ public class LockAop {
      * @param businessException 业务方法抛出的原始异常
      */
     private void unlockOnBusinessFailure(LockTypeEnum type, String lockName,
-            UnLockTimeoutStrategyEnum strategy, Throwable businessException) {
+            UnlockTimeoutStrategyEnum strategy, Throwable businessException) {
         try {
             type.unlock(lockName, strategy);
         } catch (RuntimeException unlockException) {

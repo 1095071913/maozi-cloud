@@ -8,7 +8,7 @@ import com.maozi.common.JacksonUtils;
 import com.maozi.common.ResultUtils;
 import com.maozi.common.result.error.code.ErrorCode;
 import com.maozi.common.result.error.code.SystemErrorCode;
-import com.maozi.mvc.config.rest.RestTemplateBuilder;
+import com.maozi.mvc.config.rest.LogRestTemplateBuilder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpRequest;
@@ -19,7 +19,7 @@ import org.springframework.web.client.RestTemplate;
 /**
  * 分布式 RestTemplate HTTP 客户端配置
  * <p>
- * 通过 {@link RestTemplateBuilder} 构建全局 {@link RestTemplate}（带链路日志增强，400 响应不抛异常），
+ * 通过 {@link LogRestTemplateBuilder} 构建全局 {@link RestTemplate}（带链路日志增强，400 响应不抛异常），
  * 并经 {@code @SentinelRestTemplate} 接入 Sentinel 流量防护，被限流或黑名单拦截时由
  * {@link #handleException} 返回对应错误码的 JSON 响应。
  * </p>
@@ -39,7 +39,7 @@ public class RestTemplateConfig {
     @Bean
     @SentinelRestTemplate(blockHandler = "handleException", blockHandlerClass = RestTemplateConfig.class)
     public RestTemplate restTemplate(org.springframework.boot.web.client.RestTemplateBuilder restTemplateBuilder) {
-        return RestTemplateBuilder.buildRestTemplate(restTemplateBuilder);
+        return LogRestTemplateBuilder.buildRestTemplate(restTemplateBuilder);
     }
 
     /**

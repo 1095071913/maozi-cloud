@@ -69,8 +69,8 @@ public class ResourceServerConfig {
         // 启用 OAuth2 不透明令牌校验，并绑定自定义无权限与未认证处理器
         http.oauth2ResourceServer(resourceServer -> resourceServer
                 .opaqueToken(Customizer.withDefaults())
-                .accessDeniedHandler(new AccessDeniedHandler())
-                .authenticationEntryPoint(new AuthenticationEntryPoint())
+                .accessDeniedHandler(new PermissionDeniedHandler())
+                .authenticationEntryPoint(new UserAuthenticationEntryPoint())
         );
 
         return http.build();

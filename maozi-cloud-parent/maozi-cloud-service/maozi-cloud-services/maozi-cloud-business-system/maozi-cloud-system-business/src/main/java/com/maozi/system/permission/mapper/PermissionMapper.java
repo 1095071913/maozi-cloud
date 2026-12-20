@@ -1,6 +1,6 @@
 package com.maozi.system.permission.mapper;
 
-import com.maozi.service.api.IBaseMapper;
+import com.maozi.service.api.BaseMapper;
 import com.maozi.system.permission.domain.PermissionDO;
 
 /**
@@ -10,4 +10,4 @@ import com.maozi.system.permission.domain.PermissionDO;
  * @author maozi
  * @date 2026/11/08
  */
-public interface PermissionMapper extends IBaseMapper<PermissionDO> {}
+public interface PermissionMapper extends BaseMapper<PermissionDO> {}

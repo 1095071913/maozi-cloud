@@ -2,7 +2,7 @@ package com.maozi.lock.annotation;
 
 import com.maozi.common.constant.SymbolConstants;
 import com.maozi.lock.error.strategy.impl.LockTimeoutStrategyEnum;
-import com.maozi.lock.error.strategy.impl.UnLockTimeoutStrategyEnum;
+import com.maozi.lock.error.strategy.impl.UnlockTimeoutStrategyEnum;
 import com.maozi.lock.lock.LockTypeEnum;
 
 import java.lang.annotation.ElementType;
@@ -43,6 +43,6 @@ public @interface Lock {
     LockTimeoutStrategyEnum lockTimeoutStrategy() default LockTimeoutStrategyEnum.KEEP_ACQUIRE;
 
     /** 释放锁时已超时的处理策略，默认不做处理 */
-    UnLockTimeoutStrategyEnum releaseTimeoutStrategy() default UnLockTimeoutStrategyEnum.NO_OPERATION;
+    UnlockTimeoutStrategyEnum releaseTimeoutStrategy() default UnlockTimeoutStrategyEnum.NO_OPERATION;
 
 }

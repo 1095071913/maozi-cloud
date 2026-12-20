@@ -19,7 +19,7 @@ import java.util.concurrent.TimeUnit;
  * @date 2026/11/08
  */
 @Component
-public class ReadLock implements Lock {
+public class ReadLockImpl implements Lock {
 
     /** Redisson 客户端 */
     @Resource
@@ -54,7 +54,7 @@ public class ReadLock implements Lock {
      * @return 是否成功释放锁
      */
     @Override
-    public boolean unLock(String key) {
+    public boolean unlock(String key) {
 
         RLock lock = redissonClient.getReadWriteLock(key).readLock();
 

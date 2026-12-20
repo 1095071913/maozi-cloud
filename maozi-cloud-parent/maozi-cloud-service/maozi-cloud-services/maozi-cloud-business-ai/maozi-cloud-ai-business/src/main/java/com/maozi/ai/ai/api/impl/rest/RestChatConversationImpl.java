@@ -5,7 +5,7 @@ import com.maozi.ai.ai.api.rest.RestChatConversationService;
 import com.maozi.ai.ai.param.ChatConversationListParam;
 import com.maozi.ai.ai.result.ChatConversationListResult;
 import com.maozi.base.param.PageParam;
-import com.maozi.base.param.RequestParam;
+import com.maozi.base.param.BaseParam;
 import com.maozi.base.result.PageResult;
 import com.maozi.common.ResultUtils;
 import com.maozi.common.result.AbstractBaseResult;
@@ -44,7 +44,7 @@ public class RestChatConversationImpl extends BaseDbServiceResultImpl<ChatConver
      * @return 新建会话 ID 的统一响应结果
      */
     @Override
-    public AbstractBaseResult<Long> createResult(RequestParam<String> param) {
+    public AbstractBaseResult<Long> createResult(BaseParam<String> param) {
         return ResultUtils.success(service.adminSave(param));
     }
 
@@ -56,7 +56,7 @@ public class RestChatConversationImpl extends BaseDbServiceResultImpl<ChatConver
      * @return 无数据的统一响应结果
      */
     @Override
-    public AbstractBaseResult<Void> updateTitleResult(Long conversationId, RequestParam<String> param) {
+    public AbstractBaseResult<Void> updateTitleResult(Long conversationId, BaseParam<String> param) {
         service.adminUpdateTitle(conversationId, param);
         return ResultUtils.success();
     }

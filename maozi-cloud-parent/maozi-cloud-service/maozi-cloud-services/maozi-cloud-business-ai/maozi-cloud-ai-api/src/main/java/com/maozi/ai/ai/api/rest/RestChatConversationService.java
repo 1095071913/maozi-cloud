@@ -3,7 +3,7 @@ package com.maozi.ai.ai.api.rest;
 import com.maozi.ai.ai.param.ChatConversationListParam;
 import com.maozi.ai.ai.result.ChatConversationListResult;
 import com.maozi.base.param.PageParam;
-import com.maozi.base.param.RequestParam;
+import com.maozi.base.param.BaseParam;
 import com.maozi.base.result.PageResult;
 import com.maozi.common.result.AbstractBaseResult;
 import com.maozi.service.annotation.http.Delete;
@@ -42,7 +42,7 @@ public interface RestChatConversationService {
      * @return 返回新建会话的 ID
      */
     @Post(value = PATH + "/create", description = "保存")
-    AbstractBaseResult<Long> createResult(@RequestBody RequestParam<String> param);
+    AbstractBaseResult<Long> createResult(@RequestBody BaseParam<String> param);
 
     /** 当前会话基础路径，携带会话 ID 路径变量 */
     String CURRENT_PATH = PATH + "/{conversationId}";
@@ -56,7 +56,7 @@ public interface RestChatConversationService {
      */
     @Patch(value = CURRENT_PATH + "/updateTitle", description = "更新标题")
     AbstractBaseResult<Void> updateTitleResult(@PathVariable Long conversationId,
-            @RequestBody RequestParam<String> param);
+            @RequestBody BaseParam<String> param);
 
     /**
      * 删除会话

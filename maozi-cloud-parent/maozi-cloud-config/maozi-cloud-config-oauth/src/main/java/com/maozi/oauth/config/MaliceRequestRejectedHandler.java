@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component;
  * @date 2026/11/08
  */
 @Component
-public class RequestRejectedHandler implements org.springframework.security.web.firewall.RequestRejectedHandler {
+public class MaliceRequestRejectedHandler implements org.springframework.security.web.firewall.RequestRejectedHandler {
 
     /**
      * 处理被拒绝的请求，返回恶意请求错误响应

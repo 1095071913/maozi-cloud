@@ -34,7 +34,7 @@ public interface Lock {
      * @param key 锁的键名
      * @return 是否成功释放锁
      */
-    boolean unLock(String key);
+    boolean unlock(String key);
 
     /**
      * 判断锁是否处于锁定状态

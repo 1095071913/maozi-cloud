@@ -2,7 +2,7 @@ package com.maozi.oauth.client.api.rest;
 
 import com.maozi.base.enums.StatusEnum;
 import com.maozi.base.param.PageParam;
-import com.maozi.base.param.RequestParam;
+import com.maozi.base.param.BaseParam;
 import com.maozi.base.result.DropDownResult;
 import com.maozi.base.result.PageResult;
 import com.maozi.common.result.AbstractBaseResult;
@@ -101,7 +101,7 @@ public interface RestClientService {
      */
     @Patch(value = CURRENT_PATH + "/updateStatus", description = "更新状态")
     @RequiresPermission("system:client:update")
-    AbstractBaseResult<Void> updateStatusResult(@PathVariable Long id, @RequestBody RequestParam<StatusEnum> param);
+    AbstractBaseResult<Void> updateStatusResult(@PathVariable Long id, @RequestBody BaseParam<StatusEnum> param);
 
     /**
      * 根据客户端 ID 删除客户端

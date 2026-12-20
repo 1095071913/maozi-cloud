@@ -16,7 +16,7 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.github.yulichang.base.MPJBaseService;
 import com.github.yulichang.toolkit.MPJWrappers;
 import com.github.yulichang.wrapper.MPJLambdaWrapper;
-import com.maozi.service.constant.ResultFunConstants;
+import com.maozi.service.constant.ResultMethodConstants;
 import com.maozi.base.enums.StatusEnum;
 import com.maozi.base.enums.StoreClassTypeEnum;
 import com.maozi.base.param.PageParam;
@@ -46,7 +46,7 @@ import com.maozi.common.result.error.code.SystemErrorCode;
 import com.maozi.common.result.error.exception.BusinessResultException;
 import com.maozi.db.domain.AbstractBaseDomain;
 import com.maozi.db.domain.AbstractBaseNameDomain;
-import com.maozi.service.api.IBaseMapper;
+import com.maozi.service.api.BaseMapper;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -82,7 +82,7 @@ import java.util.stream.Collectors;
  * @date 2026/11/08
  */
 @SuppressWarnings("unchecked")
-public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends AbstractBaseDomain>
+public abstract class BaseServiceImpl<M extends BaseMapper<T>, T extends AbstractBaseDomain>
     extends ServiceImpl<M, T>
     implements MPJBaseService<T> {
 
@@ -1779,7 +1779,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
 
         // 目标字段类型为 List，此处不按接口 List.class 反射字段，直接传空列名数组查目标全部列
         AbstractBaseResult<Map<Long, List<?>>> rpcResult = ReflectUtils.invoke(
-            service, ResultFunConstants.LIST_BY_RELATION_IDS_RESULT, relationIds,
+            service, ResultMethodConstants.LIST_BY_RELATION_IDS_RESULT, relationIds,
             relationFieldName, ALL_COLUMNS);
         Map<Long, List<?>> resultData = rpcResult.getResultNotNullDataThrowError(resourceName);
 
@@ -1818,7 +1818,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
         }
 
         AbstractBaseResult<List<DropDownResult>> rpcResult = ReflectUtils.invoke(
-            service, ResultFunConstants.DROP_DOWN_LIST_RESULT, relationIds);
+            service, ResultMethodConstants.DROP_DOWN_LIST_RESULT, relationIds);
         List<DropDownResult> resultData = rpcResult.getResultNotNullDataThrowError(resourceName);
 
         Map<Long, DropDownResult> relationsMap = toMapByIds(resultData, DropDownResult::getId);
@@ -1847,7 +1847,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
         }
 
         AbstractBaseResult<Map<Long, Object>> rpcResult = ReflectUtils.invoke(
-            service, ResultFunConstants.LIST_BY_IDS_RESULT, relationIds, getColumns(fieldType));
+            service, ResultMethodConstants.LIST_BY_IDS_RESULT, relationIds, getColumns(fieldType));
         Map<Long, Object> resultData = rpcResult.getResultNotNullDataThrowError(resourceName);
 
         fillRelationFieldByKeys(responses, relationKeys, field.getName(), resultData);
@@ -1975,7 +1975,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
 
         // 目标字段类型为 List，此处不按接口 List.class 反射字段，直接传空列名数组查目标全部列
         AbstractBaseResult<List<?>> rpcResult = ReflectUtils.invoke(
-            service, ResultFunConstants.LIST_BY_RELATION_ID_RESULT, id, relationFieldName, ALL_COLUMNS);
+            service, ResultMethodConstants.LIST_BY_RELATION_ID_RESULT, id, relationFieldName, ALL_COLUMNS);
         List<?> resultData = rpcResult.getResultDataThrowError();
 
         if (CollectionUtils.isNotEmpty(resultData)) {
@@ -2001,7 +2001,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
         }
 
         AbstractBaseResult<DropDownResult> rpcResult = ReflectUtils.invoke(
-            service, ResultFunConstants.DROP_DOWN_RESULT, relationId);
+            service, ResultMethodConstants.DROP_DOWN_RESULT, relationId);
         DropDownResult resultData = rpcResult.getResultDataThrowError();
 
         if (ObjectUtils.isNotNull(resultData)) {
@@ -2028,7 +2028,7 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
         }
 
         AbstractBaseResult<Object> rpcResult = ReflectUtils.invoke(
-            service, ResultFunConstants.GET_BY_ID_RESULT, relationId, getColumns(fieldType));
+            service, ResultMethodConstants.GET_BY_ID_RESULT, relationId, getColumns(fieldType));
         Object resultData = rpcResult.getResultDataThrowError();
 
         if (ObjectUtils.isNotNull(resultData)) {

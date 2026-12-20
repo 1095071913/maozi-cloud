@@ -12,7 +12,7 @@ import com.maozi.ai.ai.mapper.ChatConversationMapper;
 import com.maozi.ai.ai.param.ChatConversationListParam;
 import com.maozi.ai.ai.result.ChatConversationListResult;
 import com.maozi.base.param.PageParam;
-import com.maozi.base.param.RequestParam;
+import com.maozi.base.param.BaseParam;
 import com.maozi.base.result.PageResult;
 import com.maozi.common.ObjectUtils;
 import com.maozi.common.context.CurrentUserInfoContext;
@@ -118,7 +118,7 @@ public class ChatConversationServiceImpl
      * @return 新建会话 ID
      * @throws BusinessResultException 消息内容为空时抛出
      */
-    public Long adminSave(RequestParam<String> param) {
+    public Long adminSave(BaseParam<String> param) {
 
         String title = param.getData();
         if (StringUtils.isBlank(title)) {
@@ -147,7 +147,7 @@ public class ChatConversationServiceImpl
      * @throws BusinessResultException 标题为空、长度超过 20 字符，
      * 或会话不存在/不属于当前登录用户时抛出
      */
-    public void adminUpdateTitle(Long conversationId, RequestParam<String> param) {
+    public void adminUpdateTitle(Long conversationId, BaseParam<String> param) {
 
         String title = param.getData();
         if (StringUtils.isBlank(title)) {

@@ -21,7 +21,7 @@ import java.time.LocalDateTime;
  * 数据库实体公共基础字段抽象父类
  * <p>
  * 封装主键、逻辑删除标志、业务状态、创建时间等通用字段，子类继承即可复用；
- * deleted、status、createTime 在插入时由 MetaObjectHandler 自动填充默认值。
+ * deleted、status、createTime 在插入时由 AutoFillMetaObjectHandler 自动填充默认值。
  * </p>
  *
  * @author maozi

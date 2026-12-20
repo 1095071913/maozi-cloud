@@ -10,7 +10,7 @@ package com.maozi.service.constant;
  * @author pengjinlong
  * @date 2026/5/6
  */
-public final class ResultFunConstants {
+public final class ResultMethodConstants {
 
     /** getByIdResult 方法名 */
     public static final String GET_BY_ID_RESULT = "getByIdResult";
@@ -31,6 +31,6 @@ public final class ResultFunConstants {
     public static final String LIST_BY_RELATION_IDS_RESULT = "listByRelationIdsResult";
 
     /** 常量类私有构造，禁止实例化 */
-    private ResultFunConstants() {}
+    private ResultMethodConstants() {}
 
 }

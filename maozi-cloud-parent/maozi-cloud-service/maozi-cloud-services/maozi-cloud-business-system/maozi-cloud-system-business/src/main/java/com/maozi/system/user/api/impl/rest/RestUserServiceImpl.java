@@ -2,7 +2,7 @@ package com.maozi.system.user.api.impl.rest;
 
 import com.maozi.base.enums.StatusEnum;
 import com.maozi.base.param.PageParam;
-import com.maozi.base.param.RequestParam;
+import com.maozi.base.param.BaseParam;
 import com.maozi.base.result.PageResult;
 import com.maozi.common.ObjectUtils;
 import com.maozi.common.ResultUtils;
@@ -80,7 +80,7 @@ public class RestUserServiceImpl extends BaseDbServiceResultImpl<UserServiceImpl
      * @return 操作结果
      */
     @Override
-    public AbstractBaseResult<Void> updateStatusResult(Long id, RequestParam<StatusEnum> param) {
+    public AbstractBaseResult<Void> updateStatusResult(Long id, BaseParam<StatusEnum> param) {
         service.adminUpdateStatus(id, param);
         return ResultUtils.success();
     }

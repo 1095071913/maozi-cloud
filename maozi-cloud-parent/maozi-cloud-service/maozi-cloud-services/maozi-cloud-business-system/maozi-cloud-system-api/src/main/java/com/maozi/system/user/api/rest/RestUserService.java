@@ -2,7 +2,7 @@ package com.maozi.system.user.api.rest;
 
 import com.maozi.base.enums.StatusEnum;
 import com.maozi.base.param.PageParam;
-import com.maozi.base.param.RequestParam;
+import com.maozi.base.param.BaseParam;
 import com.maozi.base.result.PageResult;
 import com.maozi.common.result.AbstractBaseResult;
 import com.maozi.service.annotation.http.Delete;
@@ -102,7 +102,7 @@ public interface RestUserService {
      */
     @Patch(value = CURRENT_PATH + "/updateStatus", description = "更新状态")
     @RequiresPermission("system:user:update")
-    AbstractBaseResult<Void> updateStatusResult(@PathVariable Long id, @RequestBody RequestParam<StatusEnum> param);
+    AbstractBaseResult<Void> updateStatusResult(@PathVariable Long id, @RequestBody BaseParam<StatusEnum> param);
 
     /**
      * 更新用户信息

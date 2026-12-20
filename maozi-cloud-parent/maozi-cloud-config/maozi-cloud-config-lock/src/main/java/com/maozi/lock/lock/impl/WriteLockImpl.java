@@ -9,24 +9,25 @@ import org.springframework.stereotype.Component;
 import java.util.concurrent.TimeUnit;
 
 /**
- * 可重入锁实现
+ * 写锁实现
  * <p>
- * 基于 Redisson 的可重入锁（Reentrant Lock），支持同一线程多次获取同一把锁，
- * 按可重入语义释放当前线程的持有。
+ * 基于 Redisson 的读写锁中的写锁（Write Lock），同一时刻仅允许一个线程持有写锁，
+ * 且在有写锁持有时，所有读锁和写锁请求都将被阻塞。
+ * 适用于数据修改等需要独占访问的场景。
  * </p>
  *
  * @author maozi
  * @date 2026/11/08
  */
 @Component
-public class ReentrantLock implements Lock {
+public class WriteLockImpl implements Lock {
 
     /** Redisson 客户端 */
     @Resource
     private RedissonClient redissonClient;
 
     /**
-     * 尝试获取可重入锁
+     * 尝试获取写锁
      *
      * @param key 锁的键名
      * @param waitTime 等待获取锁的最大时间（秒）
@@ -36,7 +37,7 @@ public class ReentrantLock implements Lock {
     @Override
     public boolean lock(String key, long waitTime, long leaseTime) {
         try {
-            return redissonClient.getLock(key).tryLock(waitTime, leaseTime, TimeUnit.SECONDS);
+            return redissonClient.getReadWriteLock(key).writeLock().tryLock(waitTime, leaseTime, TimeUnit.SECONDS);
         } catch (InterruptedException ignored) {
             // 等待被中断时恢复中断标记，并视为加锁失败
             Thread.currentThread().interrupt();
@@ -45,18 +46,18 @@ public class ReentrantLock implements Lock {
     }
 
     /**
-     * 释放可重入锁
+     * 释放写锁
      * <p>
-     * 仅当锁由当前线程持有时才执行释放操作，避免误释放其他线程的锁。
+     * 仅当写锁由当前线程持有时才执行释放操作。
      * </p>
      *
      * @param key 锁的键名
      * @return 是否成功释放锁
      */
     @Override
-    public boolean unLock(String key) {
+    public boolean unlock(String key) {
 
-        RLock lock = redissonClient.getLock(key);
+        RLock lock = redissonClient.getReadWriteLock(key).writeLock();
 
         // 非当前线程持有的锁不释放
         if (!lock.isHeldByCurrentThread()) {
@@ -75,14 +76,14 @@ public class ReentrantLock implements Lock {
     }
 
     /**
-     * 判断可重入锁是否处于锁定状态
+     * 判断写锁是否处于锁定状态
      *
      * @param key 锁的键名
      * @return 是否处于锁定状态
      */
     @Override
     public boolean isLocked(String key) {
-        return redissonClient.getLock(key).isLocked();
+        return redissonClient.getReadWriteLock(key).writeLock().isLocked();
     }
 
 }

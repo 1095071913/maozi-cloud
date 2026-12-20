@@ -18,7 +18,7 @@ import org.springframework.security.access.AccessDeniedException;
  * @author maozi
  * @date 2026/11/08
  */
-public class AccessDeniedHandler implements org.springframework.security.web.access.AccessDeniedHandler {
+public class PermissionDeniedHandler implements org.springframework.security.web.access.AccessDeniedHandler {
 
     /**
      * 处理访问拒绝异常，返回权限错误响应

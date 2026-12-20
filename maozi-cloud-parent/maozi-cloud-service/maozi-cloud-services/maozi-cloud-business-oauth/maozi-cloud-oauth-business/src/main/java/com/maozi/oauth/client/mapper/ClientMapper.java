@@ -1,7 +1,7 @@
 package com.maozi.oauth.client.mapper;
 
 import com.maozi.oauth.client.domain.ClientDO;
-import com.maozi.service.api.IBaseMapper;
+import com.maozi.service.api.BaseMapper;
 
 /**
  * OAuth2客户端Mapper接口
@@ -12,4 +12,4 @@ import com.maozi.service.api.IBaseMapper;
  * @author maozi
  * @date 2026/11/08
  */
-public interface ClientMapper extends IBaseMapper<ClientDO> {}
+public interface ClientMapper extends BaseMapper<ClientDO> {}

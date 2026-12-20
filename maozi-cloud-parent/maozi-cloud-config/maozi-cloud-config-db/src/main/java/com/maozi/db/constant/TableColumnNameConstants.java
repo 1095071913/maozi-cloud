@@ -9,12 +9,12 @@ package com.maozi.db.constant;
  * @author pengjinlong
  * @date 2026/6/16
  */
-public final class TableColumnName {
+public final class TableColumnNameConstants {
 
     /** 租户标识列名，用作 MyBatis-Plus 多租户隔离字段及 OAuth2 客户端关联字段 */
     public static final String CLIENT_ID = "client_id";
 
     /** 私有构造器，防止常量类被实例化 */
-    private TableColumnName() {}
+    private TableColumnNameConstants() {}
 
 }

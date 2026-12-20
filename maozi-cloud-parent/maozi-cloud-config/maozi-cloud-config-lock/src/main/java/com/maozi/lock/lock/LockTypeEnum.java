@@ -4,11 +4,11 @@ import cn.hutool.extra.spring.SpringUtil;
 import com.maozi.common.constant.SymbolConstants;
 import com.maozi.common.enums.BaseEnum;
 import com.maozi.lock.error.strategy.impl.LockTimeoutStrategyEnum;
-import com.maozi.lock.error.strategy.impl.UnLockTimeoutStrategyEnum;
-import com.maozi.lock.lock.impl.FairLock;
-import com.maozi.lock.lock.impl.ReadLock;
-import com.maozi.lock.lock.impl.ReentrantLock;
-import com.maozi.lock.lock.impl.WriteLock;
+import com.maozi.lock.error.strategy.impl.UnlockTimeoutStrategyEnum;
+import com.maozi.lock.lock.impl.FairLockImpl;
+import com.maozi.lock.lock.impl.ReadLockImpl;
+import com.maozi.lock.lock.impl.ReentrantLockImpl;
+import com.maozi.lock.lock.impl.WriteLockImpl;
 import com.maozi.redis.utils.RedisUtils;
 import lombok.Getter;
 
@@ -28,16 +28,16 @@ import java.util.function.Supplier;
 public enum LockTypeEnum implements BaseEnum {
 
     /** 可重入锁：允许同一线程多次获取同一把锁 */
-    REENTRANT(0, "可重入锁", ReentrantLock.class),
+    REENTRANT(0, "可重入锁", ReentrantLockImpl.class),
 
     /** 公平锁：按请求顺序依次获取锁，避免线程饥饿 */
-    FAIR(1, "公平锁", FairLock.class),
+    FAIR(1, "公平锁", FairLockImpl.class),
 
     /** 读锁：允许多线程并发读取，阻塞写操作 */
-    READ(2, "读锁", ReadLock.class),
+    READ(2, "读锁", ReadLockImpl.class),
 
     /** 写锁：独占锁，阻塞所有读写操作 */
-    WRITE(3, "写锁", WriteLock.class),
+    WRITE(3, "写锁", WriteLockImpl.class),
 
     ;
 
@@ -104,7 +104,7 @@ public enum LockTypeEnum implements BaseEnum {
      */
     public <T> T lock(String key, Supplier<T> supplier) {
         lock(key, DEFAULT_LOCK_TIME, DEFAULT_LOCK_TIME, LockTimeoutStrategyEnum.KEEP_ACQUIRE);
-        return executeWithLock(key, UnLockTimeoutStrategyEnum.NO_OPERATION, supplier);
+        return executeWithLock(key, UnlockTimeoutStrategyEnum.NO_OPERATION, supplier);
     }
 
     /**
@@ -118,7 +118,7 @@ public enum LockTypeEnum implements BaseEnum {
      */
     public <T> T lock(String key, LockTimeoutStrategyEnum strategy, Supplier<T> supplier) {
         lock(key, DEFAULT_LOCK_TIME, DEFAULT_LOCK_TIME, strategy);
-        return executeWithLock(key, UnLockTimeoutStrategyEnum.NO_OPERATION, supplier);
+        return executeWithLock(key, UnlockTimeoutStrategyEnum.NO_OPERATION, supplier);
     }
 
     /**
@@ -126,15 +126,15 @@ public enum LockTypeEnum implements BaseEnum {
      *
      * @param key 锁键名
      * @param lockTimeoutStrategy 加锁超时策略
-     * @param unLockTimeoutStrategy 解锁超时策略
+     * @param unlockTimeoutStrategy 解锁超时策略
      * @param supplier 业务逻辑回调
      * @param <T> 返回值类型
      * @return 业务逻辑执行结果
      */
     public <T> T lock(String key, LockTimeoutStrategyEnum lockTimeoutStrategy,
-            UnLockTimeoutStrategyEnum unLockTimeoutStrategy, Supplier<T> supplier) {
+            UnlockTimeoutStrategyEnum unlockTimeoutStrategy, Supplier<T> supplier) {
         lock(key, DEFAULT_LOCK_TIME, DEFAULT_LOCK_TIME, lockTimeoutStrategy);
-        return executeWithLock(key, unLockTimeoutStrategy, supplier);
+        return executeWithLock(key, unlockTimeoutStrategy, supplier);
     }
 
     /**
@@ -149,7 +149,7 @@ public enum LockTypeEnum implements BaseEnum {
      */
     public <T> T lock(String key, Long waitTime, Long leaseTime, Supplier<T> supplier) {
         lock(key, waitTime, leaseTime, LockTimeoutStrategyEnum.KEEP_ACQUIRE);
-        return executeWithLock(key, UnLockTimeoutStrategyEnum.NO_OPERATION, supplier);
+        return executeWithLock(key, UnlockTimeoutStrategyEnum.NO_OPERATION, supplier);
     }
 
     /**
@@ -160,12 +160,12 @@ public enum LockTypeEnum implements BaseEnum {
      * </p>
      *
      * @param key 锁键名
-     * @param unLockTimeoutStrategy 解锁超时策略
+     * @param unlockTimeoutStrategy 解锁超时策略
      * @param supplier 业务逻辑回调
      * @param <T> 返回值类型
      * @return 业务逻辑执行结果
      */
-    private <T> T executeWithLock(String key, UnLockTimeoutStrategyEnum unLockTimeoutStrategy,
+    private <T> T executeWithLock(String key, UnlockTimeoutStrategyEnum unlockTimeoutStrategy,
             Supplier<T> supplier) {
 
         T result = null;
@@ -180,10 +180,10 @@ public enum LockTypeEnum implements BaseEnum {
         } finally {
             // 回调正常返回时按策略解锁；已抛异常时将解锁异常作为 suppressed 附加
             if (Objects.isNull(businessException)) {
-                unlock(key, unLockTimeoutStrategy);
+                unlock(key, unlockTimeoutStrategy);
             } else {
                 try {
-                    unlock(key, unLockTimeoutStrategy);
+                    unlock(key, unlockTimeoutStrategy);
                 } catch (RuntimeException unlockException) {
                     businessException.addSuppressed(unlockException);
                 }
@@ -251,7 +251,7 @@ public enum LockTypeEnum implements BaseEnum {
      * @param key 锁键名
      */
     public void unlock(String key) {
-        unlock(key, UnLockTimeoutStrategyEnum.NO_OPERATION);
+        unlock(key, UnlockTimeoutStrategyEnum.NO_OPERATION);
     }
 
     /**
@@ -262,9 +262,9 @@ public enum LockTypeEnum implements BaseEnum {
      * </p>
      *
      * @param key 锁键名
-     * @param strategy 解锁超时策略，为 null 时默认 {@link UnLockTimeoutStrategyEnum#NO_OPERATION}
+     * @param strategy 解锁超时策略，为 null 时默认 {@link UnlockTimeoutStrategyEnum#NO_OPERATION}
      */
-    public void unlock(String key, UnLockTimeoutStrategyEnum strategy) {
+    public void unlock(String key, UnlockTimeoutStrategyEnum strategy) {
 
         Lock lock = getLock();
 
@@ -272,11 +272,11 @@ public enum LockTypeEnum implements BaseEnum {
         String lockKey = RedisUtils.REDIS_KEY_PREFIX + LOCK_PREFIX + key;
 
         // 策略为空时兜底为无操作策略
-        UnLockTimeoutStrategyEnum effectiveStrategy =
-                strategy == null ? UnLockTimeoutStrategyEnum.NO_OPERATION : strategy;
+        UnlockTimeoutStrategyEnum effectiveStrategy =
+                strategy == null ? UnlockTimeoutStrategyEnum.NO_OPERATION : strategy;
 
         // 释放失败时交由解锁超时策略处理
-        if (!lock.unLock(lockKey)) {
+        if (!lock.unlock(lockKey)) {
             effectiveStrategy.handle();
         }
 

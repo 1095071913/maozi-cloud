@@ -1,6 +1,6 @@
 package com.maozi.system.user.mapper;
 
-import com.maozi.service.api.IBaseMapper;
+import com.maozi.service.api.BaseMapper;
 import com.maozi.system.user.domain.UserDO;
 
 /**
@@ -12,4 +12,4 @@ import com.maozi.system.user.domain.UserDO;
  * @author maozi
  * @date 2026/11/08
  */
-public interface UserMapper extends IBaseMapper<UserDO> {}
+public interface UserMapper extends BaseMapper<UserDO> {}

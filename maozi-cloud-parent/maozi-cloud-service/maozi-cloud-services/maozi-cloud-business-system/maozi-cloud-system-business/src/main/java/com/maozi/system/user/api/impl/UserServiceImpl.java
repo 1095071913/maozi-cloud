@@ -4,7 +4,7 @@ import cn.hutool.extra.cglib.CglibUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.maozi.base.enums.StatusEnum;
-import com.maozi.base.param.RequestParam;
+import com.maozi.base.param.BaseParam;
 import com.maozi.common.CollectionUtils;
 import com.maozi.common.ObjectUtils;
 import com.maozi.common.context.CurrentUserInfoContext;
@@ -277,7 +277,7 @@ public class UserServiceImpl extends BaseServiceImpl<UserMapper, UserDO> impleme
      * @throws BusinessResultException 参数或目标状态为空、用户不存在时抛出
      */
     @Transactional(rollbackFor = Exception.class)
-    public void adminUpdateStatus(Long id, RequestParam<StatusEnum> param) {
+    public void adminUpdateStatus(Long id, BaseParam<StatusEnum> param) {
 
         // 参数与目标状态不能为空，否则会执行无意义的更新
         ObjectUtils.isNullThrowError(param, SystemErrorCode.PARAM_ERROR);

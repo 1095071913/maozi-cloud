@@ -2,7 +2,7 @@ package com.maozi.system.config.api.rest;
 
 import com.maozi.base.enums.StatusEnum;
 import com.maozi.base.param.PageParam;
-import com.maozi.base.param.RequestParam;
+import com.maozi.base.param.BaseParam;
 import com.maozi.base.result.PageResult;
 import com.maozi.common.result.AbstractBaseResult;
 import com.maozi.service.annotation.http.Delete;
@@ -136,6 +136,6 @@ public interface RestConfigService {
      */
     @Patch(value = CURRENT_PATH + "/updateStatus", description = "配置更新状态")
     @RequiresPermission("system:config:update")
-    AbstractBaseResult<Void> updateStatusResult(@PathVariable Long id, @RequestBody RequestParam<StatusEnum> param);
+    AbstractBaseResult<Void> updateStatusResult(@PathVariable Long id, @RequestBody BaseParam<StatusEnum> param);
 
 }

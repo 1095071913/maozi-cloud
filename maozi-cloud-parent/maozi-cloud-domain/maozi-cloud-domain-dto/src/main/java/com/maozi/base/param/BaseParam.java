@@ -19,7 +19,7 @@ import java.io.Serializable;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-public class RequestParam<D> implements Serializable {
+public class BaseParam<D> implements Serializable {
 
     /** 序列化标识 */
     @Serial

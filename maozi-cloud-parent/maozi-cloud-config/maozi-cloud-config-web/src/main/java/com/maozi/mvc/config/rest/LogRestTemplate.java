@@ -29,7 +29,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * 自定义 RestTemplate
+ * 自定义 LogRestTemplate
  * <p>
  * 扩展 Spring 的 {@link org.springframework.web.client.RestTemplate}，
  * 在 {@link #doExecute} 方法中集成请求日志记录、
@@ -41,7 +41,7 @@ import java.util.Map;
  * @date 2026/11/08
  */
 @Slf4j
-public class RestTemplate extends org.springframework.web.client.RestTemplate {
+public class LogRestTemplate extends org.springframework.web.client.RestTemplate {
 
     /** 请求链路日志 Map 的初始容量 */
     private static final int LOG_MAP_INITIAL_CAPACITY = 16;

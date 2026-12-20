@@ -1,7 +1,7 @@
 package com.maozi.ai.ai.mapper;
 
 import com.maozi.ai.ai.domain.ChatConversationDO;
-import com.maozi.service.api.IBaseMapper;
+import com.maozi.service.api.BaseMapper;
 
 /**
  * AI交互会话Mapper接口
@@ -9,4 +9,4 @@ import com.maozi.service.api.IBaseMapper;
  * @author maozi
  * @date 2026/11/08
  */
-public interface ChatConversationMapper extends IBaseMapper<ChatConversationDO> {}
+public interface ChatConversationMapper extends BaseMapper<ChatConversationDO> {}

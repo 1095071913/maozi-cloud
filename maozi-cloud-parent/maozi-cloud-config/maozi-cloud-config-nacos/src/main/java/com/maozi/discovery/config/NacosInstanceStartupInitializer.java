@@ -17,7 +17,7 @@ import org.springframework.stereotype.Component;
  * @date 2026/11/08
  */
 @Component
-public class NacosInstanceStartupUpInitializer {
+public class NacosInstanceStartupInitializer {
 
     /** 注册中心实例状态：上线 */
     private static final String STATUS_UP = "UP";
@@ -34,7 +34,7 @@ public class NacosInstanceStartupUpInitializer {
      * @param serviceRegistry 注册中心操作入口
      * @param registration 本实例注册信息
      */
-    public NacosInstanceStartupUpInitializer(ServiceRegistry<Registration> serviceRegistry, Registration registration) {
+    public NacosInstanceStartupInitializer(ServiceRegistry<Registration> serviceRegistry, Registration registration) {
         this.serviceRegistry = serviceRegistry;
         this.registration = registration;
     }

@@ -1,7 +1,7 @@
 package com.maozi.service.api.rpc;
 
 import com.maozi.base.enums.StatusEnum;
-import com.maozi.base.param.RequestParam;
+import com.maozi.base.param.BaseParam;
 import com.maozi.base.param.SaveUpdateBatch;
 import com.maozi.base.result.DropDownResult;
 import com.maozi.common.result.AbstractBaseResult;
@@ -99,7 +99,7 @@ public interface BaseDbServiceResult<D> {
      * @throws com.maozi.common.result.error.exception.BusinessResultException
      *         参数、ID 或目标状态为空，或禁用时存在绑定关系时抛出
      */
-    AbstractBaseResult<Void> updateStatusResult(Long id, RequestParam<StatusEnum> param);
+    AbstractBaseResult<Void> updateStatusResult(Long id, BaseParam<StatusEnum> param);
 
     /**
      * 根据 ID 删除记录

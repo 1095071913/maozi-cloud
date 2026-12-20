@@ -9,7 +9,7 @@ package com.maozi.lock.error.strategy;
  * @author maozi
  * @date 2026/11/08
  */
-public interface UnLockTimeoutHandler {
+public interface UnlockTimeoutHandler {
 
     /**
      * 处理解锁失败或超时

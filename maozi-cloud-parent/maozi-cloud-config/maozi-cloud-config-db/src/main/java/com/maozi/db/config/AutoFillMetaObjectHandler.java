@@ -18,7 +18,7 @@ import java.time.LocalDateTime;
  * @date 2026/11/08
  */
 @Component
-public class MetaObjectHandler implements com.baomidou.mybatisplus.core.handlers.MetaObjectHandler {
+public class AutoFillMetaObjectHandler implements com.baomidou.mybatisplus.core.handlers.MetaObjectHandler {
 
     /** 状态字段名 */
     private static final String STATUS = "status";

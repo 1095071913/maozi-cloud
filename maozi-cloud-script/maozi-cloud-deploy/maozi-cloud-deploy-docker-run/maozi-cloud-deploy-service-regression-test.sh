@@ -74,4 +74,27 @@ else
   echo "${HEALTHY_STACK}已启动且健康,继续执行回归测试"
 fi
 
+# nginx 前置检查: 聚合组(monomer)已启动则对应 maozi-cloud-nginx-monomer-docker.yml,
+# 未启动(即微服务组 distributeds)则对应 maozi-cloud-nginx-distributeds-docker.yml;
+# 两者同占 GATEWAY_PORT 端口, 只启动其一. 对应 nginx 容器未运行则拉起,
+# 启动失败直接退出 (无网关时回归测试会整体误报失败)
+if [ "${HEALTHY_STACK}" = "聚合服务组(monomer)" ]; then
+  nginx_mode="monomer"
+else
+  nginx_mode="distributeds"
+fi
+NGINX_COMPOSE_FILE="maozi-cloud-nginx-${nginx_mode}-docker.yml"
+NGINX_CONTAINER="maozi-cloud-nginx-${nginx_mode}-${ENVIRONMENT}-${VERSION}"
+if [ "$(docker inspect -f '{{.State.Running}}' "${NGINX_CONTAINER}" 2>/dev/null)" != "true" ]; then
+  echo "nginx 容器(${NGINX_CONTAINER})未运行,正在启动: ${NGINX_COMPOSE_FILE}"
+  # v1 docker-compose 只从工作目录读 .env (GATEWAY_PORT / ENVIRONMENT 等插值变量),
+  # 需 cd 进 compose 目录执行并显式指定项目名 (与业务 compose 同款项目名);
+  # 子 shell 内 cd, 不改变脚本自身工作目录
+  (cd "$(dirname "${ENV_FILE}")" && docker-compose -p "maozi-cloud-business-docker-${ENVIRONMENT}-${VERSION}" -f "${NGINX_COMPOSE_FILE}" up -d)
+  if [ $? -ne 0 ]; then
+    echo "nginx(${nginx_mode})启动失败"
+    exit 1
+  fi
+fi
+
 apifox run --access-token "${APPLICATION_APIFOX_TOKEN}" -t "${APIFOX_TEST_ID}" -e "${APIFOX_ENVIRONMENT_ID}" -n 1 -r cli --on-error end

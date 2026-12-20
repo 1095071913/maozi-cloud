@@ -109,16 +109,15 @@ public abstract class BaseServiceImpl<M extends IBaseMapper<T>, T extends Abstra
     /** 资源名称后缀：映射关系不存在 */
     private static final String RESOURCE_SUFFIX_MAPPING_NOT_EXIST = "映射关系不存在";
     /** 资源名称后缀：映射关系类型错误 */
-    private static final String RESOURCE_SUFFIX_MAPPING_TYPE_ERROR = "映射关系类型错误";
+    private static final String RESOURCE_SUFFIX_MAPPING_TYPE_ERROR = "映射关系类型异常";
     /** 资源名称后缀：关系字段未设置 */
-    private static final String RESOURCE_SUFFIX_RELATION_FIELD_NOT_SET = "关系字段未设置";
+    private static final String RESOURCE_SUFFIX_RELATION_FIELD_NOT_SET = "关系字段未配置";
     /** 分页默认页码 */
     private static final long DEFAULT_PAGE_CURRENT = 1L;
     /** 分页默认每页条数 */
     private static final long DEFAULT_PAGE_SIZE = 10L;
     /** 领域模型在父类泛型实参数组中的下标（第二个类型参数，如 ServiceImpl&lt;M, T&gt; 中的 T） */
     private static final int DOMAIN_TYPE_ARGUMENT_INDEX = 1;
-
     /** 领域模型（数据库实体）Class 对象，构造时由字段初始化调用 {@link #getDomainClass()} 解析泛型实参后写入 */
     private final Class<T> domainClass = getDomainClass();
 

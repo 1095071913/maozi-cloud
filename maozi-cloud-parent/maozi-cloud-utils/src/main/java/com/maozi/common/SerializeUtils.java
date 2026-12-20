@@ -11,10 +11,7 @@ package com.maozi.common;
  * @date 2026/4/29
  */
 public final class SerializeUtils {
-
-    /** 序列化版本号字段名 */
-    public static final String SERIAL_VERSION_UID_FIELD_NAME = "serialVersionUID";
-
+    
     /** writeReplace 方法名 */
     public static final String WRITE_REPLACE_FIELD_NAME = "writeReplace";
 
